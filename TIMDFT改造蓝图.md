@@ -161,10 +161,10 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **踩坑记录二**：本机 PortableGit 解压后被安全软件批量删除 libexec/exe 文件（`git --exec-path` 指向的 git-core 只剩 75 个文件）；测试环境用 `GIT_EXEC_PATH=<git>\cmd` 兜底跑通 sync 全套。git 仅构建/测试用，产品 sync 功能仍依赖用户机器安装的 git（上游既有依赖）。
 
-**真机验收待办**（接 COM 口华为/H3C）：
-① 串口下发命令不再出现 unrecognized command 回执报错；
-② display current-configuration 多页自动翻完；
-③ reboot / reset saved-configuration 触发 danger 确认弹窗。
+**真机验收已通过**（2026-12-02，COM4 华为 Eudemon1000E-C1，前台模式 MCP 通道）：
+① `display version` 完整返回，**无 `__UT_` 未识别报错**（netdev 静默判定完成生效）；
+② `display current-configuration` 8069 字节全量采集，多页**自动翻页零人工介入**，结尾 `<FZ-FW>` 提示符判定完成；
+③ `reboot` 触发 **DANGER 确认弹窗**，用户拒绝后命令未下发，设备零影响。
 
 **M2 待办**（下一步）：纪律引擎包 `backend/discipline/`（script dry_run/首登备份/按日审计/save 闸门）+ MCP 工具组 timdft_script/backup/audit/save_gate。
 
