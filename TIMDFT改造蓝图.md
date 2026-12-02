@@ -1,0 +1,152 @@
+# TIMDFT 改造蓝图
+
+> **TIMDFT** = **T**elecom **I**nstallation & **M**aintenance · **D**elivery & **F**ault-handling **T**erminal
+> 中文名：电信装维智能交付与故障处理终端
+> 本体：基于 ys-ll/uniterm（Apache 2.0）fork 的 TeleAgent 生态装维专属执行终端
+> 蓝图基线：uniTerm main 分支（v2.0，2026-11-29 发布，经 Gitee 归档 8.2MB zip 落地本目录）
+
+---
+
+## 一、项目定位
+
+一句话：**一个串口/SSH/Telnet 会话，人和 TeleAgent 共用；左边 xterm.js 真终端给人看，右边 AI 经纪律引擎进同一会话，备份/审计/五步法全程兜底。**
+
+三层继承关系：
+
+| 来源 | 继承什么 |
+|---|---|
+| uniTerm（底座） | GUI（五端、xterm.js、分屏、连接管理）、30+ 协议（串口/SSH/Telnet/Mosh/Raw TCP + SFTP/RDP/VNC）、内置 AI Agent、MCP Server（Streamable HTTP 61207 + Bearer Token）、审计 JSONL、GBK 编码 |
+| AITS v3.0（灵魂） | 脚本纪律引擎（dry_run/danger 行/报错即停/y 确认行）、首登自动备份、操作审计日志、厂商提示符词典与分页处理、五步法闸门 |
+| TeleAgent（生态位） | MCP 注册直连、勘察设计交付知识库（274 页 kb_data.json）5 工具、装维工作流（NetCfg 四步） |
+
+## 二、底座勘察结论（已核实的代码事实）
+
+代码规模：Go 506 文件 / 4.2MB + Vue-TS 431 文件 / 4.3MB，全模块带单测。关键模块定位：
+
+| 能力 | 位置 | 状态 |
+|---|---|---|
+| MCP Server | `backend/mcp/`（server/tools/tools_job/tools_file/risk/job/completion） | 现成，HTTP 61207 + token，Env 结构体注入式架构，扩展点干净 |
+| 前台作业（往活终端打字） | `backend/mcp/job.go` + `app_mcp.go:1094 StartForeground` | 现成，含屏幕仿真器/滚回/水印 |
+| 串口会话 | `backend/session/serial_session.go` | 现成，go.bug.st/serial，支持 GBK/GX 换行模式/本地回显/Zmodem |
+| 完成判定 | `backend/mcp/completion.go` | **缺陷点**：给命令追加 `__UT_<token>;` 回执标记，shell 专用；网络设备 CLI 不认识（已在 Eudemon1000E-C1 上实测"报错但不影响操作"） |
+| 风险分级 | `backend/mcp/risk.go` | **缺陷点**：纯 Linux Shell 词典（rm -rf/mkfs/dd）；网络设备命令（reboot/reset saved-configuration/delete）全部漏判 |
+| 确认策略 | `server.go` 四档（ConfirmAll/ConfirmWrite/ConfirmDangerous/Bypass）+ 审批弹窗 | 现成 |
+| 审计 | `tools.go audit()` AuditEntry JSONL | 现成，需扩展为按日文件 + 中文装维口径 |
+| 会话日志 | `backend/session/output_log.go` + `backend/recorder/` | 现成（AITS 备份/兑底可借力） |
+| 持久化 | `backend/store/`（29 个 store） | 现成 |
+| 连接管理导入 | `backend/importer/`（MobaXterm/Xshell 导入） | 现成 |
+| AI Agent | `frontend/src/services/agent.ts`（50KB，规划-执行-观察循环） | 现成，Anthropic/OpenAI 兼容 |
+
+**AITS 网关当年用约 800 行 Python 做的事（开口/收发/多协议/回显），底座全有且带 GUI——fork 决策成立。缺的只有装维纪律层，且都有干净注入口。**
+
+## 三、三期改造路线
+
+### M0 品牌改造 + 首次构建（预计 0.5~1 天）
+
+改造点（构建身份层，≈10 个文件，不碰内部注释）：
+
+| 文件 | 改什么 |
+|---|---|
+| `build/config.yml` | productName/companyName → TIMDFT；productIdentifier → 如 `com.teleagent.timdft`；description 版权声名含 fork 来源 |
+| `wails.json` | name/outputfilename → TIMDFT；author 改本人 |
+| `build/appicon*.png` | 换图标（可后续用绘制工具出新标） |
+| `frontend` 标题/i18n | 应用名 TIMDFT；界面语言裁剪为 简中+英文（其余 9 语言删除，减维护面） |
+| `README.md` | 重写为 TIMDFT 中文 README，**顶部显著标注 Forked from [ys-ll/uniterm](https://github.com/ys-ll/uniterm) (Apache-2.0)**，附改造说明清单 |
+| `NOTICE`（新增） | 按 Apache 2.0 §4(b)-(d)：产品改名声明、上游版权、修改范围概述 |
+
+Apache 2.0 合规三件套必须保留：`LICENSE`、`THIRD_PARTY_NOTICES.md`、上游版权声明。
+
+**module 路径决策（需拍板）**：推荐硬 fork——`go mod edit -module github.com/<你的账号>/timdft` + 全局 import 重写。理由：TIMDFT 改的恰是上游高速迭代的文件（risk/job/tools），保留原 module 路径换不来干净合并，改名换清晰产权。代价：上游有价值特性需 cherry-pick 手工移植。
+
+**工具链 gap（构建前必须补齐）**：
+- Go：本机 1.21.5 → **需升 1.26+**（go.mod 要求 go 1.26.2）
+- git：本机缺失 → 安装（fork 血统管理与上游对照必需）
+- Node：v24.18.0 ✓（要求 20+）
+- wails3 CLI v3.1.0：`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`
+- 构建命令：`cd TIMDFT/frontend && npm install && cd .. && wails3 build`
+
+验收标准：本地构建出 TIMDFT.exe，GUI 可开，TeleAgent 能注册并连上其 MCP（HTTP 61207 + token），原版所有功能不回退。
+
+### M1 网络设备模式（预计 2~3 天）——让底座认识网络设备
+
+| 注入点 | 改造内容 | 移植来源 |
+|---|---|---|
+| `backend/mcp/risk.go` | 新增网络设备命令分级器：danger 词典（reboot / reset saved-configuration / delete ...unreserved / erase / format / restore factory-configuration 等）+ write 词典（system-view/save/undo/批量接口配置）；serial/telnet 会话自动启用该分级器 | AITS danger 行识别口径 |
+| `backend/mcp/completion.go` | 网络设备 CLITerm 策略：**不追加 `__UT_` 标记**，改用"厂商提示符正则 + 静默窗口"双条件（idle_ms 口径）判定行结束；连上设备先空回车探提示符，学习厂商类型 | AITS idle 判定 + 厂商词典 |
+| `backend/mcp/job.go` | 分页处理：检测 `---- More ----` / `请按空格键` 自动发送空格翻页直到结束（display current-configuration 最长 8 页场景） | AITS 自动翻页 |
+| `backend/session/` | 无需改动（serial 已含 GBK/换行/回显） | — |
+
+验收标准（真机，COM 口接华为 Eudemon + H3C）：① 对设备下发命令不再出现 `__UT_` 未识别报错；② display current-configuration 8 页自动翻完无人工介入；③ reboot 类命令触发 danger 弹窗。
+
+### M2 纪律引擎移植（预计 3~5 天）——AITS 灵魂进 Go
+
+新增 `backend/discipline/` 包，四个文件，通过 `Env` 新增函数字段注入 server.go 骨架（零侵入扩展）：
+
+| 文件 | 职责 | 对应 AITS 能力 |
+|---|---|---|
+| `script.go` | 脚本引擎：`#`/`!` 注释行跳过、单独 `y` 确认行、danger 行标红、逐行下发核对回显、报错即停（stop_on_error）、dry_run 默认 true 只出执行计划 | aits_serial_script |
+| `backup.go` | 首登自动备份：首次连上设备自动采集 display current-configuration（经 M1 翻页）存 `backups/设备名_时间戳.cfg` | v2 首登备份 |
+| `audit.go` | 按日操作日志 `operations-YYYYMMDD.log`（中文口径：时间/工具/参数摘要/成败/耗时） | 兑底保障 |
+| `vendor.go` | 厂商词典：提示符正则、分页关闭命令、save 命令、视图切换识别（华为 `[...]`/H3C `[...]`/锐捷 `#`/中兴新旧平台） | 五步法支撑 |
+
+MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timdft_*）：
+`timdft_script`（脚本执行，dry_run 默认）、`timdft_backup`（手动/查询备份）、`timdft_audit`（查操作日志）、**`timdft_save_gate`（save 闸门：任何 save/write 命令单独弹确认，永不进批量脚本）**。
+
+验收标准：与 MCTS 同口径回归——T2 干跑解析正确（8 行→5 条待发行）、T3 只读脚本两步全过、T4 第 2 行伪命令报错即停、首登备份产出 5KB+ 原始配置。真机按五步法完整改一次接口配置（清单→确认→逐行→display 回读→单独 save）。
+
+### M3 知识库 + TeleAgent 深度对接（预计 2~3 天）
+
+| 事项 | 内容 |
+|---|---|
+| 知识库内嵌 | kb_data.json（267KB，274 页主库）以 `embed.FS` 编进 Go；新增 `timdft_kb_search / kb_show / kb_query / kb_docs / kb_images` 五工具，与 AITS 工具语义对齐 |
+| TeleAgent 一键注册 | 设置页加"对接 TeleAgent"按钮：自动生成 MCP 配置（URL+token）复制到剪贴板/导出 JSON |
+| 五步法向导（可选） | 前端新增"交付工作台"面板：工单式引导 清单→确认→执行→回读→save，每步留痕进 audit |
+| 双知识库策略 | 装维库随包分发；华为安全大脑库（17586 节）继续本机个人版，不进分发包（既定口径不变） |
+| AITS 退役路线 | TIMDFT M2 验收通过后，AITS v3.0 停止迭代、归档为应急回退（同 C 版 exe 待遇）；TeleAgent MCP 注册从 aits mcp-server-v2 切换到 TIMDFT |
+
+## 四、改造前后 MCP 工具面全景
+
+| 组 | 工具 | 来源 |
+|---|---|---|
+| 连接 | list_connections / list_sessions / connect（含串口） | 底座原样 |
+| 执行-前台 | uniterm_exec / exec_result / interrupt / capture / collect_output / send_key | 底座（M1 改完成判定） |
+| 执行-后台 | exec_command / get_command_output（SSH 模式） | 底座原样 |
+| 文件 | list_remote_dir / download / upload | 底座原样 |
+| **装维** | **timdft_script / timdft_backup / timdft_audit / timdft_save_gate** | M2 新增 |
+| **知识** | **timdft_kb_search / kb_show / kb_query / kb_docs / kb_images** | M3 新增 |
+
+## 五、风险与对策
+
+| 风险 | 对策 |
+|---|---|
+| 上游迭代快（40+ alpha/半年），合并地狱 | 硬 fork + module 改名；上游有价值特性按 cherry-pick 移植，不追全量 |
+| 247 个文件含 "uniTerm" 字符串 | 只改构建身份层；内部注释/常量不追求清零（不影响产品呈现） |
+| Go 1.26 + wails3 工具链 | M0 一次性装齐；构建失败优先查 WebView2/gcc 环境 |
+| 单机维护精力 | 砍语言包（留中英）、砍用不到的面板（数据库/K8s 面板可后续隐藏不删），聚焦装维 |
+| 知识库合规 | 沿用既定策略：主库脱敏分发、内部手册不外传；凭据保持 RFC5737 口径 |
+
+## 六、决策待定项（已拍板，2026-12-01）
+
+1. **module 改名**：已执行，`com.teleagent.timdft`（硬 fork）。
+2. **语言裁剪**：已执行，11 语言 → 简中+英文（zh-TW 用户回落简中）。
+3. **GitHub 仓库**：不建远端，仅本地开发。
+4. **图标**：已生成全新图标（深蓝→青蓝渐变 + 终端窗口 >_ 提示符 + 齿轮扳手），替换 appicon/tray/favicon 三处。
+
+## 七、M0 完成记录（2026-12-01）
+
+| 事项 | 状态 |
+|---|---|
+| 源码获取 | Gitee 归档 zip（GitHub 超时），8.2MB |
+| 品牌改造 | config.yml/wails.json/go 源/前端/Taskfile/README/NOTICE 全部完成，247 文件级品牌串与 module 路径改写 |
+| 语言裁剪 | 9 个语言 json 已删、i18n/Element locale/LANGUAGE_OPTIONS 同步精简 |
+| 图标 | ImageGen 生成 → System.Drawing 缩放部署 1024/64/256 三处，PNG 验签通过 |
+| 合规 | LICENSE + THIRD_PARTY_NOTICES.md 保留；NOTICE 声明 fork 来源与修改范围；exe 版权字段内嵌 fork 声明 |
+| 工具链 | Go 1.26.2（工作区 tools\go，不污染系统）、wails3 v3.1.0（tools\gopath\bin）、Node 24（TeleAgent runtime）|
+| 构建 | `wails3 build VERSION=1.0.0` 全绿，产出 `bin\TIMDFT.exe` 74.3MB，版本资源五项验证通过 |
+| 保留兼容层 | importer .utm 格式标识、unitermerr 协议、uniterm-* MCP 工具名（TeleAgent 对接兼容）、终端主题 id、web staging 目录 |
+
+**踩坑记录（重要）**：PowerShell 5.1 + [IO.File]::WriteAllText 批量改写在本机曾造成不可再现的字符级损坏（`"`→U、P→r、d→e，疑似终端安全软件挂钩写盘），导致首轮改名产生的 3 个源文件损坏。已改为 Python 脚本重做全部替换并内置读回自验 + 坏特征全树扫描（19 项断言全 PASS）后重新构建通过。**后续所有批量文本改写一律使用 Python 路径。**
+
+**M1 待办**（下一步）：网络设备风险分级器（risk.go 注入 reboot/reset saved-configuration 词典）、厂商提示符完成判定（completion.go CLITerm 策略）、---- More ---- 自动翻页。
+
+> AI生成

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "TIMDFT",
+  "outputfilename": "TIMDFT",
+  "frontend": {
+    "dir": "./frontend",
+    "install": "npm install",
+    "build": "npm run build",
+    "dev": "npm run dev"
+  },
+  "author": {
+    "name": "TIMDFT (TeleAgent ecosystem)",
+    "email": "timdft@local"
+  }
+}

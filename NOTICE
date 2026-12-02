@@ -1,0 +1,22 @@
+TIMDFT (Telecom Installation & Maintenance Delivery & Fault-handling Terminal)
+Copyright (c) 2026 TIMDFT developers
+
+This product includes software developed as part of the uniTerm project
+(https://github.com/ys-ll/uniterm), Copyright ys-ll and uniTerm contributors,
+licensed under the Apache License, Version 2.0.
+
+This product is a modified fork of uniTerm ("uniTerm"). Modifications
+include, but are not limited to:
+
+- Product rebranding from "uniTerm" to "TIMDFT", including application name,
+  window title, data directory, MCP server name and window class
+- Go module path change: github.com/ys-ll/uniterm -> com.teleagent.timdft
+- UI locales trimmed from 11 languages to Simplified Chinese + English
+- Application icon replaced
+- Planned (in progress): network-device command risk classification,
+  vendor CLI prompt detection for Huawei/H3C/Ruijie/ZTE devices, a
+  telecom installation & maintenance discipline engine (dry-run scripts,
+  first-login config backup, per-day audit log, separate save gate)
+
+The upstream Apache License, Version 2.0 is preserved in the LICENSE file.
+Third-party attribution notices are preserved in THIRD_PARTY_NOTICES.md.
