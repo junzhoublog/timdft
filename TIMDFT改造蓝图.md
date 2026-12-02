@@ -187,7 +187,7 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 |---|---|---|
 | 知识库内嵌 | `backend/kb/`（6 份 JSON 共 1.83MB，embed.FS 编进二进制） | 主库 274 页（19 章/86 子节/1586 行）+ 83 附件手册全文 + 375 图片语义 + 同义词表；已脱敏（凭据打码）随包分发 |
 | 五工具组 | `timdft_kb_search / kb_show / kb_query / kb_docs / kb_images` | search：AND/OR + 章限定 + 同义词扩展；show：子节/整章全文；query：三库一次扫；docs：附件全文检索；images：语义找图 |
-| TeleAgent 一键注册 | SettingsTab MCP 区"对接 TeleAgent"卡片 | 一键生成 `{mcpServers:{timdft:{url, headers:{Authorization:Bearer <token>}}}}` 配置复制到剪贴板（刚生成的令牌自动填入，否则占位符） |
+| TeleAgent 一键注册 | 生成令牌弹窗（MCPSetupDialog）第一个客户端 tab | 生成令牌后弹窗默认展示 TeleAgent tab：一键复制 `{mcpServers:{timdft:{url, headers:{Authorization:Bearer <token>}}}}` JSON，粘贴到 TeleAgent MCP 设置即接入（v1.3.1 按用户要求并入弹窗，不再单独卡片） |
 
 真机验证（TeleAgent MCP 通道）：kb_search "二层环路" 章 13 命中 13-15；kb_query "云电脑" 三库全中（主库 02-01 + 附件手册 3 篇 + 图片语义 3 张含拓扑描述）。
 

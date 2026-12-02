@@ -1506,19 +1506,6 @@
               </el-select>
             </div>
           </div>
-
-          <!-- TIMDFT: one-click TeleAgent registration -->
-          <div class="setting-card">
-            <div class="setting-info">
-              <div class="setting-title">{{ t('settings.timdftTeleAgent') }}</div>
-              <div class="setting-desc">{{ t('settings.timdftTeleAgentDesc') }}</div>
-            </div>
-            <div class="setting-control">
-              <el-button type="primary" plain @click="copyTeleAgentConfig">
-                {{ t('settings.timdftTeleAgentCopy') }}
-              </el-button>
-            </div>
-          </div>
         </div>
 
         <h2 class="section-title">{{ t('settings.mcpClientTokens') }}</h2>
@@ -2314,28 +2301,6 @@ async function generateToken() {
 function onMcpSetupClose() {
   mcpSetupVisible.value = false
   mcpTokenCreated.value = ''
-}
-
-// TIMDFT: one-click TeleAgent registration config. Uses the token just
-// created (shown once) when available, otherwise a placeholder the user
-// replaces with their stored token.
-async function copyTeleAgentConfig() {
-  const port = mcpStatus.value.port || 61207
-  const token = mcpTokenCreated.value || '<TIMDFT_TOKEN>'
-  const config = {
-    mcpServers: {
-      timdft: {
-        url: `http://127.0.0.1:${port}/mcp`,
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    },
-  }
-  try {
-    await navigator.clipboard.writeText(JSON.stringify(config, null, 2))
-    msg.success(t('settings.timdftTeleAgentCopied'))
-  } catch {
-    msg.error(t('settings.timdftTeleAgentCopyFailed'))
-  }
 }
 
 async function revokeToken(name: string) {

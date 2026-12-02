@@ -69,13 +69,13 @@ const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
-const activeClient = ref('claude')
+const activeClient = ref('teleagent')
 const copied = ref('')
 const remoteHost = ref('')
 
 watch(() => props.visible, v => {
   if (v) {
-    activeClient.value = 'claude'
+    activeClient.value = 'teleagent'
     copied.value = ''
   }
 })
@@ -87,6 +87,19 @@ const url = computed(() => {
 })
 
 const clients = computed(() => [
+  {
+    id: 'teleagent',
+    label: 'TeleAgent',
+    hint: t('mcp.teleagentHint'),
+    config: JSON.stringify({
+      mcpServers: {
+        timdft: {
+          url: url.value,
+          headers: { Authorization: `Bearer ${props.token}` },
+        },
+      },
+    }, null, 2),
+  },
   {
     id: 'claude',
     label: 'Claude Code',
