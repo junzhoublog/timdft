@@ -291,16 +291,31 @@ func (s *Server) toolUnitermExecFg(ctx context.Context, req *mcp.CallToolRequest
 	netdev := s.env.SessionShell != nil && s.env.SessionShell(in.SessionID) == ""
 	if netdev {
 		risk = classifyNetdevCommand(in.Command)
-	}
-	if err := s.gateExec(ctx, req, in.SessionID, in.Command, risk); err != nil {
+		// Network-device sessions gate inside execNetdevCommand (view.go)
+		// so danger commands are approved exactly once.
+	} else if err := s.gateExec(ctx, req, in.SessionID, in.Command, risk); err != nil {
 		return nil, unitermExecOut{}, err
 	}
-	// Network-device sessions: align the terminal's view with what the
-	// command expects before sending it (view.go) — save/ping from a config
-	// view step back first, interface/vlan from the user view enter the
-	// system view first.
+	// Network-device sessions: full view alignment with probe-and-climb
+	// (view.go execNetdevCommand) — works from any view state, returns the
+	// completed output inline (netdev completions are prompt-based and
+	// fast; no polling needed).
 	if netdev {
-		s.sendPreamble(ctx, in.SessionID, s.alignBeforeExec(in.SessionID, in.Command))
+		stdout, err := s.execNetdevCommand(ctx, req, in.SessionID, in.Command)
+		out := unitermExecOut{Mode: ModeForeground, State: "exited", Stdout: stdout}
+		if err != nil {
+			out.State = "error"
+		}
+		if bp, ok, berr := s.autoBackupIfFirst(in.SessionID); berr == nil && ok {
+			out.SavedBackup = bp
+			s.opsAppend("timdft_backup", "auto first-login backup", "ok")
+		}
+		result := "ok"
+		if err != nil {
+			result = "failed"
+		}
+		s.opsAppend("uniterm_exec", in.Command, result)
+		return nil, out, err
 	}
 	if err := validateLineLimits(in.HeadLines, in.TailLines); err != nil {
 		return nil, unitermExecOut{}, err

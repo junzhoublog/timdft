@@ -200,21 +200,18 @@ func (s *Server) pollForeground(ctx context.Context, jobID string, timeoutMs int
 // expects (view.go) so a script can start from any view state.
 func (s *Server) execOneLine(ctx context.Context, req *mcp.CallToolRequest, sessionID string, line discipline.ScriptLine) (string, error) {
 	if line.Kind == discipline.KindCommand {
-		risk := classifyNetdevCommand(line.Command)
-		if risk != RiskRead {
-			if err := s.gateExec(ctx, req, sessionID, line.Command, risk); err != nil {
-				return "", err
-			}
-		}
-		s.sendPreamble(ctx, sessionID, s.alignBeforeExec(sessionID, line.Command))
+		// Full view alignment with probe-and-climb (view.go): works from
+		// any view state, no command dictionary.
+		return s.execNetdevCommand(ctx, req, sessionID, line.Command)
 	}
+	// Confirmation line ('y'): sent verbatim without grading or alignment.
 	jobID, err := s.env.Foreground.StartForeground(sessionID, line.Command, 30000)
 	if err != nil {
 		return "", err
 	}
 	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, 35000)
 	if state != StateExited {
-		return "", fmt.Errorf("command did not complete (state=%s)", state)
+		return "", fmt.Errorf("confirmation did not complete (state=%s)", state)
 	}
 	return string(stdout), nil
 }

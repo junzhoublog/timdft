@@ -2,7 +2,11 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"strings"
+
+	"github.com/junzhoublog/timdft/backend/discipline"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // ── View alignment (TIMDFT) ───────────────────────────────────────────
@@ -13,6 +17,15 @@ import (
 // a script line or a single command, align the terminal's actual view with
 // what the command expects: capture the prompt, infer the view, and send a
 // preamble (return / system-view / both) when they disagree.
+//
+// Strategy (dynamic, not a brittle command dictionary):
+//   - User-view-only commands (save / return / quit / reboot …) sent from
+//     any configuration view → preamble "return"
+//   - EVERYTHING ELSE is assumed to be a system-view (or deeper) command:
+//     from the user view → preamble "system-view"; from a deep view →
+//     preamble "return\nsystem-view"; already in the system view → none.
+//     This covers every vendor container (security-policy, aaa, interface,
+//     vlan, …) without maintaining a dictionary that always misses some.
 
 // viewState is the coarse view a vendor prompt implies.
 type viewState int
@@ -67,22 +80,12 @@ func parseView(prompt, deviceName string) (viewState, string) {
 	return viewUnknown, ""
 }
 
-// userViewCommands only work from the user view (save, return, …).
+// userViewCommands only work from the user view (save, return, quit,
+// reboot …). Everything else defaults to the system view — no dictionary to
+// keep in sync with every vendor release.
 var userViewCommands = map[string]bool{
 	"save": true, "return": true, "quit": true, "startup": true,
-}
-
-// systemViewCommands only work from the system (or nested) view.
-var systemViewCommands = map[string]bool{
-	"interface": true, "vlan": true, "aaa": true, "acl": true, "nat": true,
-	"firewall": true, "ospf": true, "bgp": true, "isis": true, "rip": true,
-	"dhcp": true, "stp": true, "mstp": true, "lldp": true, "ntp-service": true,
-	"snmp-agent": true, "user-interface": true, "line": true, "username": true,
-	"local-user": true, "radius": true, "hwtacacs": true, "qos": true,
-	"mpls": true, "info-center": true, "ip": true, "ipv6": true,
-	"undo": true, "no": true, "apply": true, "commit": true,
-	"clock": true, "header": true, "banner": true, "description": true,
-	"shutdown": true, "sysname": true, "vlanif": true, "zone": true,
+	"reboot": true, "reload": true,
 }
 
 // capturePrompt returns the vendor prompt line the terminal sits at.
@@ -104,13 +107,11 @@ func (s *Server) capturePrompt(sessionID string) string {
 // sequentially.
 //
 // Rules:
-//   - user-view-only commands (save/return/quit) sent from any config view
-//     (system or deeper) → preamble "return"
-//   - system-view commands (interface/vlan/…) sent from the user view      → preamble "system-view"
-//   - system-view commands sent from a DEEP view (policy-rule, interface,
-//     vlan…) → preamble "return\nsystem-view" (return jumps straight to
-//     the user view on Huawei/H3C; then re-enter the system view)
-//   - system-view commands already in the system view → no preamble
+//   - user-view-only commands (save/return/quit/reboot) sent from any
+//     configuration view (system or deeper) → preamble "return"
+//   - every other command (assumed system-view or deeper) from the
+//     user view → preamble "system-view"; from a deep view → "return\nsystem-view"
+//   - everything already in the right place → no preamble
 //   - anything undeterminable → no preamble (send the command as-is; the
 //     echo check still catches a wrong-view error)
 func (s *Server) alignBeforeExec(sessionID, cmd string) string {
@@ -123,32 +124,129 @@ func (s *Server) alignBeforeExec(sessionID, cmd string) string {
 	if i := strings.IndexByte(head, ' '); i >= 0 {
 		head = head[:i]
 	}
-	switch {
-	case userViewCommands[strings.ToLower(head)]:
+	if userViewCommands[strings.ToLower(head)] {
 		if state == viewSystem || state == viewDeep {
 			return "return"
 		}
-	case systemViewCommands[strings.ToLower(head)]:
-		switch state {
-		case viewUser:
-			return "system-view"
-		case viewDeep:
-			return "return\nsystem-view"
-		}
+		return ""
+	}
+	switch state {
+	case viewUser:
+		return "system-view"
+	case viewDeep:
+		return "return\nsystem-view"
 	}
 	return ""
 }
 
-// sendPreamble sends the alignment command(s) and waits for them to settle.
-// Failures are ignored — the command itself still goes out and the echo
-// check decides.
-func (s *Server) sendPreamble(ctx context.Context, sessionID, preamble string) {
+// isAlignmentOnly reports commands whose alignment preamble IS the action
+// (quit / return): once "return" has stepped back to the user view, sending
+// quit again at the user view is at best redundant and on some devices
+// disconnects the console — the caller sends the preamble and stops.
+func isAlignmentOnly(cmd string) bool {
+	head := cmd
+	if i := strings.IndexByte(head, ' '); i >= 0 {
+		head = head[:i]
+	}
+	return strings.EqualFold(head, "quit") || strings.EqualFold(head, "return")
+}
+
+// runForeground sends one command through the job engine and collects its
+// output (used by the alignment helpers).
+func (s *Server) runForeground(ctx context.Context, sessionID, cmd string, timeoutMs int) (string, error) {
+	jobID, err := s.env.Foreground.StartForeground(sessionID, cmd, timeoutMs)
+	if err != nil {
+		return "", err
+	}
+	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, timeoutMs+5000)
+	if state != StateExited {
+		return string(stdout), fmt.Errorf("command did not complete (state=%s)", state)
+	}
+	return string(stdout), nil
+}
+
+// tryAfter sends preamble then cmd, returning cmd's output.
+func (s *Server) tryAfter(ctx context.Context, sessionID, preamble, cmd string) (string, error) {
+	s.sendPreamble(ctx, sessionID, preamble)
+	return s.runForeground(ctx, sessionID, cmd, 30000)
+}
+
+// execNetdevCommand sends cmd on a network-device session with full view
+// alignment — no command dictionary to fall out of sync with vendor
+// releases:
+//   - user-view-only commands (save/return/quit/reboot) from a config view
+//     → "return" first (quit/return themselves are alignment-only: the
+//     preamble IS the action, never re-sent at the user view)
+//   - anything else from the user view → "system-view" first (configuration
+//     commands never work at the user view)
+//   - system or deep view → send as-is (probe): container-internal commands
+//     (rule, action, source-zone …) belong exactly here; on a vendor error
+//     from a DEEP view climb the ladder: "return" → retry, then
+//     "system-view" → retry — interface/security-policy style commands land
+//     one level up; two misses report the failure honestly.
+func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest, sessionID, cmd string) (string, error) {
+	// Danger gate first: reboot / reset saved-configuration need explicit
+	// approval no matter which view they are sent from.
+	if risk := classifyNetdevCommand(cmd); risk != RiskRead {
+		if err := s.gateExec(ctx, req, sessionID, cmd, risk); err != nil {
+			return "", err
+		}
+	}
+	head := cmd
+	if i := strings.IndexByte(head, ' '); i >= 0 {
+		head = head[:i]
+	}
+	head = strings.ToLower(head)
+	state, _ := parseView(s.capturePrompt(sessionID), s.deviceName(sessionID))
+
+	if userViewCommands[head] {
+		switch state {
+		case viewSystem, viewDeep:
+			if isAlignmentOnly(cmd) {
+				return s.sendPreamble(ctx, sessionID, "return"), nil
+			}
+			s.sendPreamble(ctx, sessionID, "return")
+			return s.runForeground(ctx, sessionID, cmd, 30000)
+		default:
+			return s.runForeground(ctx, sessionID, cmd, 30000)
+		}
+	}
+	switch state {
+	case viewUser:
+		s.sendPreamble(ctx, sessionID, "system-view")
+		return s.runForeground(ctx, sessionID, cmd, 30000)
+	case viewSystem:
+		return s.runForeground(ctx, sessionID, cmd, 30000)
+	default: // viewDeep (or unknown): probe as-is, climb on vendor error
+		stdout, err := s.runForeground(ctx, sessionID, cmd, 30000)
+		if err == nil && !discipline.LooksLikeVendorError(stdout) {
+			return stdout, nil
+		}
+		if out, err := s.tryAfter(ctx, sessionID, "return", cmd); err == nil &&
+			!discipline.LooksLikeVendorError(out) {
+			return out, nil
+		}
+		if out, err := s.tryAfter(ctx, sessionID, "system-view", cmd); err == nil &&
+			!discipline.LooksLikeVendorError(out) {
+			return out, nil
+		}
+		if err != nil {
+			return stdout, err
+		}
+		return stdout, fmt.Errorf("command %q not valid from any view", cmd)
+	}
+}
+
+// sendPreamble sends the alignment command(s) and waits for them to settle,
+// returning the collected output (best-effort; "" on any failure).
+func (s *Server) sendPreamble(ctx context.Context, sessionID, preamble string) string {
 	if preamble == "" || s.env.Foreground == nil {
-		return
+		return ""
 	}
 	jobID, err := s.env.Foreground.StartForeground(sessionID, preamble, 10000)
 	if err != nil {
-		return
+		return ""
 	}
-	s.pollForeground(ctx, jobID, 12000)
+	stdout, _, _, _, _ := s.pollForeground(ctx, jobID, 12000)
+	return string(stdout)
 }

@@ -38,8 +38,8 @@ func TestAlignBeforeExecRules(t *testing.T) {
 	if p := s.alignBeforeExec("s1", "interface GigabitEthernet0/0/1"); p != "system-view" {
 		t.Errorf("interface from user view needs system-view preamble, got %q", p)
 	}
-	if p := s.alignBeforeExec("s1", "display version"); p != "" {
-		t.Errorf("display needs no preamble, got %q", p)
+	if p := s.alignBeforeExec("s1", "display version"); p != "system-view" {
+		t.Errorf("display from user view gets system-view preamble under the dynamic strategy, got %q", p)
 	}
 
 	// Sitting in the system view.
@@ -62,5 +62,14 @@ func TestAlignBeforeExecRules(t *testing.T) {
 	}
 	if p := s.alignBeforeExec("s1", "interface GigabitEthernet0/0/3"); p != "return\nsystem-view" {
 		t.Errorf("interface from deep view needs return+system-view preamble, got %q", p)
+	}
+	if p := s.alignBeforeExec("s1", "security-policy"); p != "return\nsystem-view" {
+		t.Errorf("security-policy from deep view needs return+system-view preamble, got %q", p)
+	}
+	if p := s.alignBeforeExec("s1", "reboot"); p != "return" {
+		t.Errorf("reboot from deep view needs return preamble, got %q", p)
+	}
+	if p := s.alignBeforeExec("s1", "return"); p != "return" {
+		t.Errorf("return from deep view needs return preamble, got %q", p)
 	}
 }
