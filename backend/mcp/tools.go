@@ -77,6 +77,9 @@ func (s *Server) registerTools(srv *mcp.Server) {
 
 	// ── TIMDFT skills group (list / read built-in telecom I&M skills) ──
 	s.registerSkillTools(srv)
+
+	// ── TIMDFT draw.io group (topology create / png / pdf) ──
+	s.registerDrawioTools(srv)
 }
 
 // ── Inputs / outputs ────────────────────────────────────────────

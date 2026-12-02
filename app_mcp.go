@@ -73,6 +73,8 @@ SessionShell:    a.mcpSessionShell,
 			BackupsDir:       a.mcpBackupsDir,
 			SkillsList:       a.mcpListSkills,
 			SkillRead:        a.mcpReadSkill,
+			DrawioDir:        a.mcpDrawioDir,
+			DrawioOutputDir:  a.mcpDrawioOutputDir,
 		}
 		a.mcpServer = mcp.NewServer(env)
 	})
@@ -438,6 +440,29 @@ func (a *App) mcpReadSkill(name, relPath string) (string, error) {
 		relPath = "SKILL.md"
 	}
 	return a.skillsStore.GetSkillFile(name, relPath)
+}
+
+// mcpDrawioDir returns the materialized 拓智图 draw.io CLI directory
+// (materialized on first use from the embedded skill asset).
+func (a *App) mcpDrawioDir() string {
+	if dir, err := os.UserConfigDir(); err == nil {
+		dst := filepath.Join(dir, "TIMDFT", "drawio")
+		if _, statErr := os.Stat(filepath.Join(dst, "cli.mjs")); statErr == nil {
+			return dst
+		}
+		if materialized := materializeDrawioTool(filepath.Join(dir, "TIMDFT")); materialized != "" {
+			return materialized
+		}
+	}
+	return ""
+}
+
+// mcpDrawioOutputDir returns where drawing deliverables are written.
+func (a *App) mcpDrawioOutputDir() string {
+	if dir, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(dir, "TIMDFT", "drawio-output")
+	}
+	return ""
 }
 
 // mcpBackupsDir returns the first-login backup directory.

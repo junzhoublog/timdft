@@ -151,6 +151,10 @@ type Env struct {
 	SkillsList func() ([]SkillMeta, error)
 	// SkillRead returns one file inside a skill (SKILL.md by default).
 	SkillRead func(name, relPath string) (string, error)
+	// DrawioDir returns the materialized 拓智图 draw.io CLI directory; "" disables drawing tools.
+	DrawioDir func() string
+	// DrawioOutputDir returns where drawing deliverables are written; "" disables.
+	DrawioOutputDir func() string
 }
 
 // ForegroundJobs is the unified async-job surface for the live-PTY (foreground)

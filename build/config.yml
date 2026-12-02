@@ -11,7 +11,7 @@ info:
   description: "TIMDFT - Telecom Installation & Maintenance Delivery & Fault-handling Terminal"
   copyright: "(c) TIMDFT. Based on uniTerm by ys-ll (Apache-2.0)"
   comments: "TIMDFT"
-  version: "1.4.3"
+  version: "1.5.0"
   # cfBundleIconName: "appicon" # The macOS icon name in Assets.car icon bundles (optional)
   #                               # Should match the name of your .icon file without the extension
   #                               # If not set and Assets.car exists, defaults to "appicon"
