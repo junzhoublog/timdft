@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick, watch, type WatchStopHandle } from 'vue'
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   DisableSessionOutputLog: vi.fn(async () => {}),
   RegisterSessionForPanel: vi.fn(async () => {}),
   UnregisterSession: vi.fn(async () => {}),

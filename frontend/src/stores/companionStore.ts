@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { CreateSession, CloseSession, ListSessions, SetMonitorSections } from '../../bindings/com.teleagent.timdft/app'
+import { CreateSession, CloseSession, ListSessions, SetMonitorSections } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { usePanelStore } from './panelStore'
 import { useSessionStore } from './sessionStore'
 import { useTabStore } from './tabStore'

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { reactive, shallowReactive } from 'vue'
 import type { Panel, PanelStatus, ConnectionConfig } from '../types/workspace'
-import { DisableSessionOutputLog, RegisterSessionForPanel, UnregisterSession } from '../../bindings/com.teleagent.timdft/app'
+import { DisableSessionOutputLog, RegisterSessionForPanel, UnregisterSession } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 export interface TransferFileState {
   path: string

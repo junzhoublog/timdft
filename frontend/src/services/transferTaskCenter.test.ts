@@ -14,7 +14,7 @@ vi.mock('@wailsio/runtime', () => ({
 // panelStore imports Wails app bindings, which pull in @wailsio/runtime
 // exports beyond Events (Create/Models...) that the mock above omits. Mock the
 // bindings module outright (same pattern as utils/quickConnect.test.ts).
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   DisableSessionOutputLog: vi.fn(),
   RegisterSessionForPanel: vi.fn(),
   UnregisterSession: vi.fn(),

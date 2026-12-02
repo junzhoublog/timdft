@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { OpenFileDialogFiltered } from '../../bindings/com.teleagent.timdft/app'
+import { OpenFileDialogFiltered } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { isWebServerMode, pickAndStageLocalFileInBrowser } from '../services/webSftpBridge'
 import { useI18n } from '../i18n'
 import { loadImage } from '../services/containerClient'

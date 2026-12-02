@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/utils"
 )
 
 // skillsListCacheTTL bounds how long a merged List result is reused before

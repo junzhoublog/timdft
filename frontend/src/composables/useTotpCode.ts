@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { GetTOTPCode } from '../../bindings/com.teleagent.timdft/app'
+import { GetTOTPCode } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { backendErrorText } from '../utils/backendError'
 
 // The backend owns the RFC 6238 implementation (backend/session/totp.go), so

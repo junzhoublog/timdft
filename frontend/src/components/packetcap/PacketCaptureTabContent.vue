@@ -240,7 +240,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { Events } from '@wailsio/runtime'
-import { ListCaptureInterfaces, StartCapture, StartRemoteCapture, StopCapture, ListRemoteInterfaces, SaveFileDialogFiltered, WriteFileBase64 } from '../../../bindings/com.teleagent.timdft/app'
+import { ListCaptureInterfaces, StartCapture, StartRemoteCapture, StopCapture, ListRemoteInterfaces, SaveFileDialogFiltered, WriteFileBase64 } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { msg } from '../../services/message'
 import { useI18n } from '../../i18n'
 import { uiPx } from '../../utils/uiScale'

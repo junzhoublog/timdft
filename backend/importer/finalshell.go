@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // FormatFinalShell imports connections from a FinalShell conn directory (one

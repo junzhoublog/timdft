@@ -158,7 +158,7 @@ import { usePanelStore } from '../stores/panelStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import { monitorSectionEnabled } from '../types/settings'
 import { Events } from '@wailsio/runtime'
-import { SetMonitorActiveTab, SetMonitorPaused, GetDisks } from '../../bindings/com.teleagent.timdft/app'
+import { SetMonitorActiveTab, SetMonitorPaused, GetDisks } from '../../bindings/github.com/junzhoublog/timdft/app'
 const { t } = useI18n()
 const settingsStore = useSettingsStore()
 

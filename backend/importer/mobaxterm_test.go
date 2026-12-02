@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 func TestParseMobaXterm(t *testing.T) {

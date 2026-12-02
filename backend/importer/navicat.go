@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 	"golang.org/x/crypto/blowfish"
 )
 

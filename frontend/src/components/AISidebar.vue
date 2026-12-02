@@ -357,7 +357,7 @@ import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'
 import { useI18n } from '../i18n'
 import { runAgent, approveTool, rejectTool, continueAgent, answerQuestion, dismissQuestion } from '../services/agent'
-import { CancelChatStream, CancelAICompaction, SaveFileDialogFiltered, WriteFileBase64, ReadLocalAttachmentFile, ClipboardGetFiles, ClipboardReadFileChunkByID } from '../../bindings/com.teleagent.timdft/app'
+import { CancelChatStream, CancelAICompaction, SaveFileDialogFiltered, WriteFileBase64, ReadLocalAttachmentFile, ClipboardGetFiles, ClipboardReadFileChunkByID } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { AIAttachment, ExecutionMode, AIReasoningPreference, AIReasoningEffort } from '../types/ai'
 import { REASONING_EFFORTS, normalizeReasoning } from '../services/aiReasoning'
 import {

@@ -10,7 +10,7 @@ import {
   OpenDirectoryDialog,
   OpenMultipleFilesDialog,
   GetSaveTempPath,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import { useZmodemStore } from '../stores/zmodemStore'
 import { isWebServerMode, pickBrowserFiles, stageLocalFilesInBrowser, downloadStagedFileInBrowser } from './webSftpBridge'

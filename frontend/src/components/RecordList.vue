@@ -72,7 +72,7 @@ import { ref, computed } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { useI18n } from '../i18n'
 import { msg } from '../services/message'
-import { RecorderList, RecorderDelete, RecorderOpenDir } from '../../bindings/com.teleagent.timdft/app'
+import { RecorderList, RecorderDelete, RecorderOpenDir } from '../../bindings/github.com/junzhoublog/timdft/app'
 import TerminalPlayer from './TerminalPlayer.vue'
 
 interface RecordingInfo {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // maxK8sResponseBytes caps the size of any single REST response body so

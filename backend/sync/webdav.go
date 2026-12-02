@@ -5,7 +5,7 @@ import (
 	"path"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // webdavFS adapts a WebDAV file session to RemoteFS, so WebDAV sync goes

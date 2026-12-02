@@ -8,7 +8,7 @@ import {
   K8sStartLogStream,
   K8sStopLogStream,
   K8sExecSession,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import type { K8sContextInfo, K8sWatchEvent } from '../types/k8s'
 

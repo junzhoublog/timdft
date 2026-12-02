@@ -46,7 +46,7 @@ import { useConnectionStore } from '../stores/connectionStore'
 import type { WorkspaceTab } from '../types/workspace'
 import { useDuplicateSession } from '../composables/useDuplicateSession'
 import PanelGrid from './PanelGrid.vue'
-import { CloseSession } from '../../bindings/com.teleagent.timdft/app'
+import { CloseSession } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { ElMessageBox } from 'element-plus'
 import { useI18n } from '../i18n'
 

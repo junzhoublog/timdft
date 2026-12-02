@@ -5,7 +5,7 @@ import {
   GetSessionOutputLogInfo,
   OpenSessionLogDir,
   OpenPathInExplorer,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { msg } from '../services/message'
 import { usePanelStore } from '../stores/panelStore'
 import { useI18n } from '../i18n'

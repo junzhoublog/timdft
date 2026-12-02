@@ -12,7 +12,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // "custom" is handled separately below — it is not a preset key.

@@ -5,7 +5,7 @@ import {
   K8sExecSession,
   ContainerExecSession,
   SessionStart,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { usePanelStore } from '../stores/panelStore'
 import { useTabStore } from '../stores/tabStore'
 import { useSessionStore } from '../stores/sessionStore'

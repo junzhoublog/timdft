@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/store"
 )
 
 // fakeSession stands in for *mcp.ClientSession in tests; it returns a fixed tool

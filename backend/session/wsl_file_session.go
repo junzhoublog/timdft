@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"com.teleagent.timdft/backend/platform"
+	"github.com/junzhoublog/timdft/backend/platform"
 )
 
 // The wsl.localhost 9P share cannot report Linux symbolic links: they surface

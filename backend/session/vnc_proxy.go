@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/gorilla/websocket"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // VNCProxy bridges WebSocket (frontend noVNC) to TCP (VNC server).

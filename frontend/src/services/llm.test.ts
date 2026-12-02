@@ -7,11 +7,11 @@ const { settings, local, ai } = vi.hoisted(() => ({
   ai: { currentSessionId: 'session' },
 }))
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}) } }))
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({ ChatCompletion: vi.fn() }))
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({ ChatCompletion: vi.fn() }))
 vi.mock('../stores/settingsStore', () => ({ useSettingsStore: () => settings }))
 vi.mock('../stores/localStateStore', () => ({ useLocalStateStore: () => local }))
 vi.mock('../stores/aiStore', () => ({ useAIStore: () => ai }))
-import { ChatCompletion } from '../../bindings/com.teleagent.timdft/app'
+import { ChatCompletion } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { captureChatConfiguration, chat } from './llm'
 
 beforeEach(() => {

@@ -165,7 +165,7 @@ import { useI18n } from '../i18n'
 import type { ConnectionConfig } from '../types/session'
 import { CreateSession, CloseSession, FrontendLog, ClipboardGetFiles, ClipboardReadFileChunkByID,
   ClipboardBeginFileTransfer, ClipboardWriteFileChunk, ClipboardFinishFileTransfer,
-  ClipboardAbortFileTransfer, SetRDPKeyboardCapture } from '../../bindings/com.teleagent.timdft/app'
+  ClipboardAbortFileTransfer, SetRDPKeyboardCapture } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { backendErrorText, backendErrorTextOf } from '../utils/backendError'
 import { Events } from '@wailsio/runtime'
 import { usePanelStore } from '../stores/panelStore'

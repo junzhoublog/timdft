@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // FormatRDM is Devolutions Remote Desktop Manager's .rdm export

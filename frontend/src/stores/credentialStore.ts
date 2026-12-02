@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import {
   GetDataDirInfo, SetDataDir, GetCredentialStatus, SetupCredentials,
   UnlockCredentials, SwitchCredentialMode, ChangeMasterPassword, ResetCredentials,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import type { DataDirInfo, CredentialStatus } from '../types/credentials'
 

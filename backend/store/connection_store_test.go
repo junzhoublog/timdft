@@ -10,8 +10,8 @@ import (
 	"reflect"
 	"testing"
 
-	"com.teleagent.timdft/backend/credentials"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 func mustConnStore(t *testing.T) *ConnectionStore {

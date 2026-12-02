@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"com.teleagent.timdft/backend/k8s"
-	"com.teleagent.timdft/backend/serverpolicy"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/k8s"
+	"github.com/junzhoublog/timdft/backend/serverpolicy"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 func setTenantHome(t *testing.T) string {

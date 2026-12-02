@@ -3,8 +3,8 @@ package main
 import (
 	"errors"
 
-	"com.teleagent.timdft/backend/siwc"
-	"com.teleagent.timdft/backend/sync"
+	"github.com/junzhoublog/timdft/backend/siwc"
+	"github.com/junzhoublog/timdft/backend/sync"
 )
 
 // chatGPTAuthManager is desktop-only: ChatGPT subscription credentials belong

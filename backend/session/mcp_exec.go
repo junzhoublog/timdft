@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/ssh"
 
-	"com.teleagent.timdft/backend/commandlimit"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/commandlimit"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // MCP exec support: run commands on an authenticated SSH client over a

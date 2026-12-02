@@ -61,7 +61,7 @@ import { useTabStore } from '../stores/tabStore'
 import { useConnectionStore } from '../stores/connectionStore'
 import { isWorkspaceHostType } from '../composables/createWorkspace'
 import { openWorkspaceNameDialog } from '../composables/workspaceNameDialog'
-import { GetPlatform, LaunchMstsc } from '../../bindings/com.teleagent.timdft/app'
+import { GetPlatform, LaunchMstsc } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 // kind selects a companion view (file browser / monitor / WSL files) whose
 // session type is not derivable from config.type.

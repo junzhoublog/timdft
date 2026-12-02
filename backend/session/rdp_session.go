@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"github.com/gorilla/websocket"
 	utls "github.com/refraction-networking/utls"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 	"io"
 	"net"
 	"net/http"

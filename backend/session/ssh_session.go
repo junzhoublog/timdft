@@ -22,8 +22,8 @@ import (
 	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/transform"
 
-	"com.teleagent.timdft/backend/credentials"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 const (

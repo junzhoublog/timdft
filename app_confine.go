@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"com.teleagent.timdft/backend/recorder"
-	"com.teleagent.timdft/backend/serverpolicy"
+	"github.com/junzhoublog/timdft/backend/recorder"
+	"github.com/junzhoublog/timdft/backend/serverpolicy"
 )
 
 // tenantLocalRoots returns the local filesystem roots a server-mode tenant may

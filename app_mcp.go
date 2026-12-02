@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
-	"com.teleagent.timdft/backend/log"
-	"com.teleagent.timdft/backend/mcp"
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/mcp"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/store"
 )
 
 // MCP server wiring: settings persistence (mcp.json), token management, the

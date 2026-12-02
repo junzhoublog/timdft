@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"com.teleagent.timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/credentials"
 )
 
 const (

@@ -356,7 +356,7 @@ import {
   RedisSwitchDB,
   RedisKeyspaceInfo,
   RedisDBCount,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { RedisKeyInfo, FieldEntry, ScoredMember, ScanResult, KeyNode } from '../types/redis'
 
 const props = defineProps<{ sessionId: string; keySeparator?: string }>()

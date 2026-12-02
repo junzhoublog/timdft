@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { SaveTerminalHistory, LoadTerminalHistory, LoadShellHistory } from '../../bindings/com.teleagent.timdft/app'
+import { SaveTerminalHistory, LoadTerminalHistory, LoadShellHistory } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { chat } from '../services/llm'
 import { useQuickCommandStore } from '../stores/quickCommandStore'
 import { useI18n } from '../i18n'

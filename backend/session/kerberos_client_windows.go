@@ -5,7 +5,7 @@ package session
 import (
 	"os"
 
-	unitermkrb5 "com.teleagent.timdft/backend/krb5"
+	unitermkrb5 "github.com/junzhoublog/timdft/backend/krb5"
 	"golang.org/x/crypto/ssh"
 )
 

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"com.teleagent.timdft/backend/database"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/database"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 type DatabaseSession struct {

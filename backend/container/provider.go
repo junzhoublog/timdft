@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 type Provider struct {

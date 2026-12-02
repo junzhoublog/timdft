@@ -8,14 +8,14 @@ vi.hoisted(() => {
 })
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}) } }))
 vi.mock('../i18n', () => ({ setLocale: vi.fn() }))
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   LoadSettings: vi.fn(), SaveSettings: vi.fn(), LoadLocalState: vi.fn(), SaveLocalState: vi.fn(),
   LoadAIModels: vi.fn(), SaveAIModels: vi.fn(), GetAvailableShells: vi.fn(), SetDefaultSessionLogDir: vi.fn(),
 }))
 vi.mock('./connectionLauncher', () => ({ launchConnection: vi.fn() }))
 vi.mock('./savedWorkspace', () => ({ openSavedWorkspace: vi.fn(), serializeWorkspaceState: vi.fn() }))
 
-import { LoadSettings, LoadLocalState, SaveLocalState, LoadAIModels, GetAvailableShells, SetDefaultSessionLogDir } from '../../bindings/com.teleagent.timdft/app'
+import { LoadSettings, LoadLocalState, SaveLocalState, LoadAIModels, GetAvailableShells, SetDefaultSessionLogDir } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useLocalStateStore } from '../stores/localStateStore'
 import { useConnectionStore } from '../stores/connectionStore'

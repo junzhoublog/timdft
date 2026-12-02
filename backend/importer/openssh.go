@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/kevinburke/ssh_config"
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/utils"
 )
 
 // NOTE: corrected against ssh_config v1.2.0's real API — Host.Patterns is a

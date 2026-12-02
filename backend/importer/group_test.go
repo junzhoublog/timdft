@@ -3,7 +3,7 @@ package importer
 import (
 	"testing"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 func TestEnsureGroupPathReusesSamePath(t *testing.T) {

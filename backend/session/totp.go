@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	"com.teleagent.timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/credentials"
 	"golang.org/x/crypto/ssh"
 )
 

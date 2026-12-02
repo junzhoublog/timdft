@@ -1,4 +1,4 @@
-import { CaptureScreen, SendKey, StartForegroundCapture, InterruptForeground, PollForeground, StartForeground } from '../../bindings/com.teleagent.timdft/app'
+import { CaptureScreen, SendKey, StartForegroundCapture, InterruptForeground, PollForeground, StartForeground } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'
 import { useSessionStore } from '../stores/sessionStore'

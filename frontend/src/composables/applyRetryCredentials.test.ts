@@ -3,9 +3,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import type { ConnectionConfig } from '../types/session'
 
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}) } }))
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({ SaveConnections: vi.fn(), LoadConnections: vi.fn() }))
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({ SaveConnections: vi.fn(), LoadConnections: vi.fn() }))
 
-import { LoadConnections, SaveConnections } from '../../bindings/com.teleagent.timdft/app'
+import { LoadConnections, SaveConnections } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useConnectionStore } from '../stores/connectionStore'
 import { applyRetryCredentials } from './applyRetryCredentials'
 

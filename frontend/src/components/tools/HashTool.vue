@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '../../i18n'
-import { HashString, EncodeString } from '../../../bindings/com.teleagent.timdft/app'
+import { HashString, EncodeString } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { useCopyText } from '../../composables/useCopyText'
 
 const { t } = useI18n()

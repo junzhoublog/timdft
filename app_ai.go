@@ -25,10 +25,10 @@ import (
 	_ "image/png"  // registered for image.DecodeConfig
 
 	"github.com/mattn/go-ieproxy"
-	"com.teleagent.timdft/backend/log"
-	"com.teleagent.timdft/backend/mcpclient"
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/mcpclient"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/store"
 )
 
 // llmProxy is the Proxy function for the shared LLM transport. It resolves

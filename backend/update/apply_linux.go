@@ -9,7 +9,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // applyPlatform installs the staged update. Portable (tar.gz) installs replace

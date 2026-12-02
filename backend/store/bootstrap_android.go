@@ -5,7 +5,7 @@ package store
 import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/utils"
 )
 
 // androidFilesDir is a var so device tests can stub the bridge call. The real

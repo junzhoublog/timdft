@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"com.teleagent.timdft/backend/kdf"
+	"github.com/junzhoublog/timdft/backend/kdf"
 )
 
 type fakeKeychain struct {

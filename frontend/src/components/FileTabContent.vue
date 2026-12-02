@@ -179,7 +179,7 @@ import {
   SftpChangeRemoteDir, SftpChangeLocalDir,
   SftpOpenExternalEditor, OpenExternalEditorLocal, ListSessions,
   SftpOpenWithSystem, OpenWithSystemLocal,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { isWebServerMode } from '../services/webSftpBridge'
 
 import FileList from './FileList.vue'

@@ -59,7 +59,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { useI18n } from '../i18n'
 
-import { RecorderGetContent } from '../../bindings/com.teleagent.timdft/app'
+import { RecorderGetContent } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { parseCastContent, type CastEvent, type ParsedCastHeader } from '../services/terminalRecorder'
 import { getXtermTheme } from '../composables/useTerminal'
 import { useSettingsStore } from '../stores/settingsStore'

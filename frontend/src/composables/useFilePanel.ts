@@ -10,7 +10,7 @@ import {
   SftpCancelTransfer, SftpPauseTransfer, SftpResumeTransfer,
   SftpRetryTransfer, SftpDismissTransfer, SftpListLocal,
   OpenMultipleFilesDialog, OpenDirectoryDialog,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import { useLocalStateStore } from '../stores/localStateStore'
 import { useSettingsStore } from '../stores/settingsStore'

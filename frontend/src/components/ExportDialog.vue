@@ -24,7 +24,7 @@
 import { ref, watch } from 'vue'
 import { useI18n } from '../i18n'
 import { msg } from '../services/message'
-import { ExportConnections, ExportConnectionsData, SaveFileDialogFiltered } from '../../bindings/com.teleagent.timdft/app'
+import { ExportConnections, ExportConnectionsData, SaveFileDialogFiltered } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { androidSaveAvailable, finishAndroidSave, stageAndroidSave } from '../utils/androidSave'
 import { isWebServerMode, saveBase64FileInBrowser } from '../services/webSftpBridge'
 

@@ -47,7 +47,7 @@
 
 | 文件 | 改什么 |
 |---|---|
-| `build/config.yml` | productName/companyName → TIMDFT；productIdentifier → 如 `com.teleagent.timdft`；description 版权声名含 fork 来源 |
+| `build/config.yml` | productName/companyName → TIMDFT；productIdentifier → 如 `github.com/junzhoublog/timdft`；description 版权声名含 fork 来源 |
 | `wails.json` | name/outputfilename → TIMDFT；author 改本人 |
 | `build/appicon*.png` | 换图标（可后续用绘制工具出新标） |
 | `frontend` 标题/i18n | 应用名 TIMDFT；界面语言裁剪为 简中+英文（其余 9 语言删除，减维护面） |
@@ -127,7 +127,7 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 ## 六、决策待定项（已拍板，2026-12-01）
 
-1. **module 改名**：已执行，`com.teleagent.timdft`（硬 fork）。
+1. **module 改名**：已执行，`github.com/junzhoublog/timdft`（硬 fork）。
 2. **语言裁剪**：已执行，11 语言 → 简中+英文（zh-TW 用户回落简中）。
 3. **GitHub 仓库**：不建远端，仅本地开发。
 4. **图标**：已生成全新图标（深蓝→青蓝渐变 + 终端窗口 >_ 提示符 + 齿轮扳手），替换 appicon/tray/favicon 三处。

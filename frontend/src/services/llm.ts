@@ -1,4 +1,4 @@
-import { ChatCompletion } from '../../bindings/com.teleagent.timdft/app'
+import { ChatCompletion } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useAIStore } from '../stores/aiStore'

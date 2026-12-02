@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // EsIndexInfo holds cat/indices row fields used by the UI.

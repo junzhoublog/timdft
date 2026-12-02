@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 func TestProxyStoreRoundTrip(t *testing.T) {

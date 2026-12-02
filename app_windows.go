@@ -23,8 +23,8 @@ import (
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"com.teleagent.timdft/backend/platform"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/platform"
+	"github.com/junzhoublog/timdft/backend/session"
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )

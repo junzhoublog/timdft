@@ -1,4 +1,4 @@
-import { SessionWrite } from '../../bindings/com.teleagent.timdft/app'
+import { SessionWrite } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 // Wails v3 dispatches every JS binding call in its own goroutine
 // (pkg/application/application.go: `event := <-windowMessageBuffer;

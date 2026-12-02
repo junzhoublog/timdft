@@ -24,7 +24,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useI18n } from '../i18n'
-import { QuitApp } from '../../bindings/com.teleagent.timdft/app'
+import { QuitApp } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useCredentialStore } from '../stores/credentialStore'
 
 defineProps<{ visible: boolean }>()

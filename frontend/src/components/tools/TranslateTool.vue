@@ -36,7 +36,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '../../i18n'
 import { useCopyText } from '../../composables/useCopyText'
-import { TranslateText } from '../../../bindings/com.teleagent.timdft/app'
+import { TranslateText } from '../../../bindings/github.com/junzhoublog/timdft/app'
 
 const { t } = useI18n()
 const copy = useCopyText()

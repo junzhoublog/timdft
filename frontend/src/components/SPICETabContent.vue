@@ -113,7 +113,7 @@ import { usePanelStore } from '../stores/panelStore'
 import { useSessionStore } from '../stores/sessionStore'
 import type { ConnectionConfig } from '../types/session'
 import { Events } from '@wailsio/runtime'
-import { CreateSession, CloseSession, SetSPICEKeyboardCapture } from '../../bindings/com.teleagent.timdft/app'
+import { CreateSession, CloseSession, SetSPICEKeyboardCapture } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { resolveIdentityCredentials } from '../utils/identityCredentials'
 import { useIdentityStore } from '../stores/identityStore'
 const { t } = useI18n()

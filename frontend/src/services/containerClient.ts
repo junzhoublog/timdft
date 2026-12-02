@@ -7,7 +7,7 @@ import {
   ContainerImageInspect, ContainerImageHistory, ContainerRegistryLogin,
   ContainerRuntimeInfo, ContainerStopStream, ContainerExecSession,
   ContainerPrepareImageOperation, ContainerCancelImageOperation, ContainerLoadImage, ContainerCommitImage,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import type {
   ContainerInfo, InspectResult, ContainerImage, ContainerStats as ContainerStatsInfo, ContainerCreateOptions,

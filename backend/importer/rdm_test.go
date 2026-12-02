@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 const rdmSample = `<?xml version="1.0" encoding="utf-8"?>

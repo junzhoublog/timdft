@@ -134,7 +134,7 @@ import { isMobilePlatform } from '../utils/platform'
 import {
   SftpGetContent, SftpLocalGetContent, SftpPutContent, SftpLocalPutContent,
   SftpOpenExternalEditor, OpenExternalEditorLocal,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import SyntaxEditor from './SyntaxEditor.vue'
 import Menu from './Menu.vue'
 import MenuItem from './MenuItem.vue'

@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/store"
 	"golang.org/x/crypto/ssh"
 )
 

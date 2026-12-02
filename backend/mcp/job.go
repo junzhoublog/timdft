@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"com.teleagent.timdft/backend/commandlimit"
+	"github.com/junzhoublog/timdft/backend/commandlimit"
 )
 
 // Job states shared by both modes. The MCP tool layer maps these onto the

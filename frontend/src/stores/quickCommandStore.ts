@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { SaveQuickCommands, LoadQuickCommands } from '../../bindings/com.teleagent.timdft/app'
+import { SaveQuickCommands, LoadQuickCommands } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 export interface QuickCommand {
   id: string

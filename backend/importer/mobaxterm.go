@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // MobaXterm bookmark values look like `#<icon>#<subtype>%<field>%...`. The

@@ -4,8 +4,8 @@ package main
 
 import (
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"com.teleagent.timdft/backend/credentials"
-	"com.teleagent.timdft/backend/sync"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/sync"
 )
 
 // serverMode lets shared (untagged) code branch on the -tags server build.

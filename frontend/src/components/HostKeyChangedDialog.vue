@@ -48,7 +48,7 @@ import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { TriangleAlert } from '@lucide/vue'
 import { Events } from '@wailsio/runtime'
 import { useI18n } from '../i18n'
-import { AcceptHostKeyChange, AcceptHostKeyOnce } from '../../bindings/com.teleagent.timdft/app'
+import { AcceptHostKeyChange, AcceptHostKeyOnce } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { writeClipboard } from '../composables/useClipboardWrite'
 import { msg } from '../services/message'
 

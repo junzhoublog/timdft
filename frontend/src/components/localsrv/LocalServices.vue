@@ -215,7 +215,7 @@ import {
   StartHTTPServer, StartTFTPServer, StartSSHServer, StartFTPServer,
   StartTelnetServer, StartNFSServer, StartS3Server,
   StopLocalServer, OpenDirectoryDialog
-} from '../../../bindings/com.teleagent.timdft/app'
+} from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { useI18n } from '../../i18n'
 import { msg } from '../../services/message'
 import { useLocalStateStore } from '../../stores/localStateStore'

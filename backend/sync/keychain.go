@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"com.teleagent.timdft/backend/credentials"
-	"com.teleagent.timdft/backend/kdf"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/kdf"
 	"github.com/zalando/go-keyring"
 )
 

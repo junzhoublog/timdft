@@ -4,7 +4,7 @@ package main
 
 import (
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"com.teleagent.timdft/backend/serverpolicy"
+	"github.com/junzhoublog/timdft/backend/serverpolicy"
 )
 
 // currentServerPolicy on desktop is allow-all: the desktop process is not the

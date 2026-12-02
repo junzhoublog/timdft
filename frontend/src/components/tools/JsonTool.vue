@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from '../../i18n'
-import { FormatJSON } from '../../../bindings/com.teleagent.timdft/app'
+import { FormatJSON } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { useCopyText } from '../../composables/useCopyText'
 import { highlightJSON } from '../../utils/jsonHighlight'
 

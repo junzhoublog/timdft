@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/utils"
 	"github.com/zalando/go-keyring"
 )
 

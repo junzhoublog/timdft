@@ -12,7 +12,7 @@ import (
 
 	"github.com/FZambia/sentinel"
 	"github.com/gomodule/redigo/redis"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // errRedisNil mirrors go-redis' redis.Nil error message so frontend error

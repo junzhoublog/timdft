@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"com.teleagent.timdft/backend/platform"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/platform"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 type desktopCaptureTestSession struct {

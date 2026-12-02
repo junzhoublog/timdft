@@ -1,4 +1,4 @@
-import { ListMCPTools, CallMCPTool } from '../../bindings/com.teleagent.timdft/app'
+import { ListMCPTools, CallMCPTool } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 /**
  * External MCP client tools.

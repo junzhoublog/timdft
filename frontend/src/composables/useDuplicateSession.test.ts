@@ -12,7 +12,7 @@ const { duplicateMock, sessionStartMock, createSessionMock } = vi.hoisted(() => 
   createSessionMock: vi.fn(),
 }))
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   DuplicateSSHChannel: duplicateMock,
   SessionStart: sessionStartMock,
   CreateSession: createSessionMock,

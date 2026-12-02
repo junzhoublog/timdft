@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 	"golang.org/x/crypto/pbkdf2"
 )
 

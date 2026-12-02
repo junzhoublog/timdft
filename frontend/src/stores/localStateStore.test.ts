@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({ LoadLocalState: vi.fn(), SaveLocalState: vi.fn() }))
-import { LoadLocalState, SaveLocalState } from '../../bindings/com.teleagent.timdft/app'
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({ LoadLocalState: vi.fn(), SaveLocalState: vi.fn() }))
+import { LoadLocalState, SaveLocalState } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useLocalStateStore } from './localStateStore'
 
 beforeEach(() => {

@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // LegacyPasswordSource reads secrets from the legacy keychain entries

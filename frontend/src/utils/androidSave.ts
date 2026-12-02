@@ -7,7 +7,7 @@
 // event. Desktop platforms never take this path; callers fall through to
 // the native save dialog.
 import { Events } from '@wailsio/runtime'
-import { GetSaveTempPath, WriteFileBase64 } from '../../bindings/com.teleagent.timdft/app'
+import { GetSaveTempPath, WriteFileBase64 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { detectPlatformSync } from './platform'
 
 export type AndroidSaveOutcome = 'saved' | 'cancelled' | 'fallback'

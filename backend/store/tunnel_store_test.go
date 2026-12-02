@@ -3,7 +3,7 @@ package store
 import (
 	"testing"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // TestTunnelStoreSyncRoundTrip pins the sync exchange contract for

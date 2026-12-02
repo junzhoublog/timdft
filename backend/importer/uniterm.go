@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 
-	"com.teleagent.timdft/backend/credentials"
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/store"
 )
 
 const unitermFormat = "uniterm"

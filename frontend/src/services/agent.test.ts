@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const { settings } = vi.hoisted(() => ({ settings: { ai: { maxTurns: 0 } } }))
 
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}), Off: vi.fn() } }))
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   SaveAISessions: vi.fn().mockResolvedValue(undefined),
   LoadAISessions: vi.fn().mockResolvedValue({ sessions: [], currentSessionId: '' }),
   ChatCompletion: vi.fn(), SummarizeAIContext: vi.fn(), GetSkillFile: vi.fn(), ListSkillFiles: vi.fn(),
@@ -26,7 +26,7 @@ vi.mock('./terminalAgent', () => ({
 }))
 vi.mock('./llm', async (original) => ({ ...await original<typeof import('./llm')>(), chat: vi.fn() }))
 
-import { GetSkillFile, SaveAISessions } from '../../bindings/com.teleagent.timdft/app'
+import { GetSkillFile, SaveAISessions } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useAIStore } from '../stores/aiStore'
 import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'

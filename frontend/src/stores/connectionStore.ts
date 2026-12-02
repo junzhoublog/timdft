@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { SaveConnections, LoadConnections } from '../../bindings/com.teleagent.timdft/app'
+import { SaveConnections, LoadConnections } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import { msg } from '../services/message'
 import { backendErrorText } from '../utils/backendError'

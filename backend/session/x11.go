@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 const vcxsrvReadyTimeout = 5 * time.Second

@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 const deepLinkScheme = "timdft"

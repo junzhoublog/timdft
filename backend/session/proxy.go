@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"com.teleagent.timdft/backend/database"
+	"github.com/junzhoublog/timdft/backend/database"
 )
 
 // Proxy is a reusable outbound proxy (SOCKS5/HTTP) stored in proxies.json,

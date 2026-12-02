@@ -29,7 +29,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '../../i18n'
-import { CronNextRuns } from '../../../bindings/com.teleagent.timdft/app'
+import { CronNextRuns } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import cronstrueEn from 'cronstrue'
 import cronstrueZh from 'cronstrue/locales/zh_CN'
 

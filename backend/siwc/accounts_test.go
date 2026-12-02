@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"com.teleagent.timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/credentials"
 )
 
 type memorySecrets struct {

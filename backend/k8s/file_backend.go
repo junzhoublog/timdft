@@ -8,7 +8,7 @@ import (
 	"path"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // FileBackend 实现 session.ContainerFileBackend 接口，把 Pod 容器内的文件

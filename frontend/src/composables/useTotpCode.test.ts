@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({ GetTOTPCode: vi.fn() }))
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({ GetTOTPCode: vi.fn() }))
 
-import { GetTOTPCode } from '../../bindings/com.teleagent.timdft/app'
+import { GetTOTPCode } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useTotpCode } from './useTotpCode'
 
 type State = ReturnType<typeof useTotpCode>

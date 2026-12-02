@@ -16,9 +16,9 @@ import (
 
 	"github.com/go-git/go-git/v5/plumbing"
 	ggittransport "github.com/go-git/go-git/v5/plumbing/transport"
-	"com.teleagent.timdft/backend/log"
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/utils"
 )
 
 var ErrWrongSyncPassword = errors.New("WRONG_SYNC_PASSWORD")

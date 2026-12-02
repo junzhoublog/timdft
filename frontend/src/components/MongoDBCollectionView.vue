@@ -224,7 +224,7 @@ import {
   MongoListIndexes,
   MongoCreateIndex,
   MongoDropIndex,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { MongoIndexInfo, MongoQueryResult } from '../types/mongodb'
 import SyntaxEditor from './SyntaxEditor.vue'
 

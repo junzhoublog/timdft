@@ -10,7 +10,7 @@ import (
 
 	"github.com/UserExistsError/conpty"
 
-	"com.teleagent.timdft/backend/platform"
+	"github.com/junzhoublog/timdft/backend/platform"
 )
 
 // setHideWindow delegates to the shared platform helper so every console

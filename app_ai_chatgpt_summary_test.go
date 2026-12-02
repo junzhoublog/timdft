@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"com.teleagent.timdft/backend/siwc"
+	"github.com/junzhoublog/timdft/backend/siwc"
 )
 
 func TestSummarizeAIContextChatGPTUsesStatelessStreaming(t *testing.T) {

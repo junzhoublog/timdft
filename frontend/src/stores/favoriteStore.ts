@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { GetFavoriteConnections, SaveFavoriteConnections } from '../../bindings/com.teleagent.timdft/app'
+import { GetFavoriteConnections, SaveFavoriteConnections } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 
 // Module-level un-subscriber for the cross-window store:favorites:changed listener.

@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/store"
 )
 
 func TestAIReasoningParametersReachEachProtocol(t *testing.T) {

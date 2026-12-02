@@ -3,7 +3,7 @@ package importer
 import (
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // ensureGroupPath find-or-creates a nested group for `path` (ordered ancestor→leaf

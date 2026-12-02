@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   ListMCPTools: async () => [
     {
       server: 'fs',
@@ -40,7 +40,7 @@ describe('mcpTools adapter', () => {
 
   it('degrades to an empty list when the binding errors', async () => {
     vi.resetModules()
-    vi.doMock('../../bindings/com.teleagent.timdft/app', () => ({
+    vi.doMock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
       ListMCPTools: async () => { throw new Error('offline') },
     }))
     const mod = await import('./mcpTools')

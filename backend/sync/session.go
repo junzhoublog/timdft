@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // sessionFS is the slice of the file-transfer sessions the remote shims

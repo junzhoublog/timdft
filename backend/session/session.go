@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 type SessionStatus string

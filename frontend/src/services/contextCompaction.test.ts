@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}), Off: vi.fn() } }))
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   SummarizeAIContext: vi.fn(), ChatCompletion: vi.fn(),
   LoadAISessions: vi.fn().mockResolvedValue({ sessions: [] }),
   SaveAISessions: vi.fn().mockResolvedValue(undefined),
@@ -15,7 +15,7 @@ vi.mock('../stores/settingsStore', () => ({ useSettingsStore: () => ({ ai: prefe
   apiKey: 'test', baseURL: 'https://example.invalid/v1', model: 'test', protocol: 'openai',
 } }) }))
 
-import { LoadAISessions, SaveAISessions, SummarizeAIContext } from '../../bindings/com.teleagent.timdft/app'
+import { LoadAISessions, SaveAISessions, SummarizeAIContext } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useAIStore } from '../stores/aiStore'
 import { prepareAgentContext } from './contextCompaction'
 import { estimateRequestTokens } from './aiContext'

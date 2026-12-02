@@ -349,7 +349,7 @@ func TestCheckKeepsAssetsForReleaseWithChecksums(t *testing.T) {
 
 func TestAllowedDownloadURLRules(t *testing.T) {
 	ok := []string{
-		"https://com.teleagent.timdft/releases/download/v1.0.0/uniterm-linux-amd64.tar.gz",
+		"https://github.com/junzhoublog/timdft/releases/download/v1.0.0/uniterm-linux-amd64.tar.gz",
 		"https://gitee.com/ys-l/uniterm/releases/download/v1.0.0/uniterm-linux-amd64.tar.gz",
 	}
 	for _, u := range ok {
@@ -358,9 +358,9 @@ func TestAllowedDownloadURLRules(t *testing.T) {
 		}
 	}
 	bad := []string{
-		"http://com.teleagent.timdft/releases/download/v1/x",
+		"http://github.com/junzhoublog/timdft/releases/download/v1/x",
 		"https://github.com/evil/releases/download/v1/x",
-		"https://com.teleagent.timdft/releases/latest",
+		"https://github.com/junzhoublog/timdft/releases/latest",
 		"https://gitee.com/ys-l/other/releases/download/v1/x",
 		"https://evil.example/x",
 		"https://github.com.evil.example/ys-ll/uniterm/releases/download/v1/x",

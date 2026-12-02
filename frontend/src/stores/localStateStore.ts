@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { LoadLocalState, SaveLocalState } from '../../bindings/com.teleagent.timdft/app'
+import { LoadLocalState, SaveLocalState } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { MCPSettings } from '../types/mcp'
 import { DEFAULT_MCP_SETTINGS } from '../types/mcp'
 import type { SavedTabsSnapshot } from '../types/tabSnapshot'

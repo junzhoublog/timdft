@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // s3FS adapts an S3 session to the sync engine's RemoteFS. Object keys are

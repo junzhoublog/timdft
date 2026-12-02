@@ -30,7 +30,7 @@ import (
 	"github.com/cloudsoda/go-smb2"
 	"go.mongodb.org/mongo-driver/mongo"
 
-	"com.teleagent.timdft/backend/database"
+	"github.com/junzhoublog/timdft/backend/database"
 )
 
 // ProbeConnection dispatches a connectivity probe by config.Type.

@@ -3,7 +3,7 @@ package session
 import (
 	"sync"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // Foreground keepalive. On Android the app process is frozen a few seconds

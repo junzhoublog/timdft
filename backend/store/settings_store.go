@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"sync"
 
-	"com.teleagent.timdft/backend/commandlimit"
+	"github.com/junzhoublog/timdft/backend/commandlimit"
 )
 
 const settingsFileName = "settings.json"

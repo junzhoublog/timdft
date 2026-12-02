@@ -266,7 +266,7 @@ import MenuItem from './MenuItem.vue'
 import MenuSubmenu from './MenuSubmenu.vue'
 import MenuDivider from './MenuDivider.vue'
 import { Application, Screens, System, Window } from '@wailsio/runtime'
-import { SaveWindowState } from '../../bindings/com.teleagent.timdft/app'
+import { SaveWindowState } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 const { t } = useI18n()
 const tabStore = useTabStore()

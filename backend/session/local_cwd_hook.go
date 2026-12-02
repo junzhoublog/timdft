@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // wslCwdHookRowCleanup is prepended to the hook body (phase 2, echo off) to

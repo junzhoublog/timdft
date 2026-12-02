@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // release mirrors the GitHub/Gitee release payload subset. Both APIs expose
@@ -304,7 +304,7 @@ func sourceReleaseURL(source string) string {
 	if source == "gitee" {
 		return "https://gitee.com/ys-l/uniterm/releases/latest"
 	}
-	return "https://com.teleagent.timdft/releases/latest"
+	return "https://github.com/junzhoublog/timdft/releases/latest"
 }
 
 // fetchRelease fetches the latest release from a source, honouring the

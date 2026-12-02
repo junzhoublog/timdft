@@ -22,7 +22,7 @@ import (
 	"unicode"
 
 	"github.com/robfig/cron/v3"
-	"com.teleagent.timdft/backend/localsrv"
+	"github.com/junzhoublog/timdft/backend/localsrv"
 	"golang.org/x/net/publicsuffix"
 	"gopkg.in/yaml.v3"
 )

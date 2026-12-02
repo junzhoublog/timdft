@@ -15,11 +15,11 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
-	"com.teleagent.timdft/backend/filedrop"
-	"com.teleagent.timdft/backend/log"
-	"com.teleagent.timdft/backend/packetcap"
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/filedrop"
+	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/packetcap"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/store"
 )
 
 var Version = "dev"

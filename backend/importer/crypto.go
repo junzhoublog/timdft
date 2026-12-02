@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 
-	"com.teleagent.timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/credentials"
 	"golang.org/x/crypto/pbkdf2"
 )
 

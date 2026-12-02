@@ -21,7 +21,7 @@ vi.hoisted(() => {
   })
 })
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   ChatCompletion: vi.fn(),
   GetSkillFile: vi.fn(),
   ListSkillFiles: vi.fn(),

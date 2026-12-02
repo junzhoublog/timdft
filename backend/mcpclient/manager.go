@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"com.teleagent.timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/store"
 	"io"
 	"net/http"
 	"os/exec"
@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // Session is the subset of *mcp.ClientSession the Manager needs. Extracted as

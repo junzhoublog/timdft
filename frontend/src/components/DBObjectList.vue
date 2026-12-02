@@ -111,7 +111,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { Table, Eye, Eraser, Trash2, Plus, ChevronLeft, ChevronRight } from '@lucide/vue'
 import { useI18n } from '../i18n'
-import { GetTables, GetTablePage, GetSchemas, GetDBCapabilities, CreateTable, DropTable, DropView, TruncateTable } from '../../bindings/com.teleagent.timdft/app'
+import { GetTables, GetTablePage, GetSchemas, GetDBCapabilities, CreateTable, DropTable, DropView, TruncateTable } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { msg } from '../services/message'
 import type { TableInfo } from '../types/database'
 

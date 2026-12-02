@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"com.teleagent.timdft/backend/credentials"
-	keychainsync "com.teleagent.timdft/backend/sync"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	keychainsync "github.com/junzhoublog/timdft/backend/sync"
 	"github.com/zalando/go-keyring"
 )
 

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/pkg/sftp"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // sftpFS adapts an SFTP session to the sync engine's RemoteFS. Paths are

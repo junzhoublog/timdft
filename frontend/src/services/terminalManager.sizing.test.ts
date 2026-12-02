@@ -72,7 +72,7 @@ vi.mock('@xterm/addon-progress', () => ({
 vi.mock('@wailsio/runtime', () => ({
   Events: { On: () => () => {} },
 }))
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   SessionResize: vi.fn(() => Promise.resolve()),
   // sessionWriter binds SessionWrite at import time.
   SessionWrite: vi.fn(() => Promise.resolve()),
@@ -107,7 +107,7 @@ vi.mock('../stores/tabStore', () => ({
 }))
 
 import { getTerminalSize, waitForTerminalSize, acquireTerminal, attachTerminal, disposeTerminal } from './terminalManager'
-import { SessionResize } from '../../bindings/com.teleagent.timdft/app'
+import { SessionResize } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 // attachTerminal waits for ensureFontsLoaded (document.fonts.load), then two
 // rAFs, before fitting. The stub's font set has neither load() nor

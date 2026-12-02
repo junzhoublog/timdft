@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/minio/selfupdate"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // Apply installs the staged update in place and reports progress. The caller

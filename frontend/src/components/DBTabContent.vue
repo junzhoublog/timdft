@@ -223,7 +223,7 @@ import DBTreePanel from './DBTreePanel.vue'
 import DBTableStructure from './DBTableStructure.vue'
 import DBQueryEditor from './DBQueryEditor.vue'
 import DBObjectList from './DBObjectList.vue'
-import { GetTableSchema, LogMessage } from '../../bindings/com.teleagent.timdft/app'
+import { GetTableSchema, LogMessage } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { ColumnInfo } from '../types/database'
 
 defineOptions({ name: 'DBTabContent' })

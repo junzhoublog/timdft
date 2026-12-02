@@ -1,6 +1,6 @@
 package importer
 
-import "com.teleagent.timdft/backend/session"
+import "github.com/junzhoublog/timdft/backend/session"
 
 // Format names match the frontend import-type dropdown values verbatim.
 const (

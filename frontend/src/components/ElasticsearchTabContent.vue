@@ -326,7 +326,7 @@ import {
   EsOpenIndex,
   EsCloseIndex,
   EsRest,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { EsIndexInfo, EsClusterHealth as EsHealth, EsClusterInfo as EsInfo, EsRestResult } from '../types/elasticsearch'
 
 const props = defineProps<{ sessionId: string }>()

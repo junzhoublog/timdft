@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // FormatDBeaver imports DBeaver connections straight from a workspace's

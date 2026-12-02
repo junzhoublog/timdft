@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"com.teleagent.timdft/backend/serverpolicy"
+	"github.com/junzhoublog/timdft/backend/serverpolicy"
 )
 
 // resetServerPolicy reloads the package-level policy snapshot for the test.

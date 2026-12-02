@@ -28,8 +28,8 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"com.teleagent.timdft/backend/credentials"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // RemoteFileTransferSession defines the interface that uniTerm's backend/session

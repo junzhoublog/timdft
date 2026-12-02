@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { SaveNotes, LoadNotes } from '../../bindings/com.teleagent.timdft/app'
+import { SaveNotes, LoadNotes } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 
 export interface Note {

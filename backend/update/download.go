@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // downloadHTTPClient tolerates large assets: no overall timeout, but bounded

@@ -6,7 +6,7 @@ import { useRemoteDesktopPreferences } from './useRemoteDesktopPreferences'
 import type { ConnectionConfig } from '../types/session'
 
 const disk = vi.hoisted(() => ({ data: { connections: [], groups: [] } as any, writes: 0 }))
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   SaveConnections: vi.fn(async (data: unknown) => { disk.data = JSON.parse(JSON.stringify(data)); disk.writes++ }),
   LoadConnections: vi.fn(async () => structuredClone(disk.data)),
 }))

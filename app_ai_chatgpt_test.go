@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"com.teleagent.timdft/backend/credentials"
-	"com.teleagent.timdft/backend/siwc"
+	"github.com/junzhoublog/timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/siwc"
 )
 
 type chatGPTTestSecrets map[string]string

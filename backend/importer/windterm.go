@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/utils"
 	"golang.org/x/crypto/pbkdf2"
 )
 

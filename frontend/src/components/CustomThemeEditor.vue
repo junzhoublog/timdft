@@ -101,7 +101,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 import { useI18n } from '../i18n'
 import type { CustomTerminalTheme, TerminalThemeColors } from '../types/settings'
 import { parseItermColors, buildItermColors } from '../composables/itermcolorsParser'
-import { OpenFileDialogFiltered, SaveFileDialogFiltered, ReadFileBase64, WriteFileBase64 } from '../../bindings/com.teleagent.timdft/app'
+import { OpenFileDialogFiltered, SaveFileDialogFiltered, ReadFileBase64, WriteFileBase64 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { tryAndroidSave } from '../utils/androidSave'
 
 const props = defineProps<{

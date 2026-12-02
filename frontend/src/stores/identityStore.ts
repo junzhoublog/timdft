@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { LoadIdentities, SaveIdentities } from '../../bindings/com.teleagent.timdft/app'
+import { LoadIdentities, SaveIdentities } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import type { Identity, IdentityStoreData } from '../types/identity'
 

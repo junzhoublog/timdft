@@ -68,7 +68,7 @@ vi.mock('@wailsio/runtime', () => ({
   },
 }))
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   AppendFileBase64: mockAppendFileBase64,
   FileSize: mockFileSize,
   OpenDirectoryDialog: mockOpenDirectoryDialog,

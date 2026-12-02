@@ -6,9 +6,9 @@ import (
 	"sort"
 	"time"
 
-	"com.teleagent.timdft/backend/database"
-	"com.teleagent.timdft/backend/log"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/database"
+	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // ── Database methods ──

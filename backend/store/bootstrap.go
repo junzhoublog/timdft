@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 const bootstrapFileName = "bootstrap.json"

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 // jsonLines 逐行解析 line-delimited JSON；坏行跳过并记日志。

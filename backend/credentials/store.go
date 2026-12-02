@@ -13,7 +13,7 @@ import (
 	"strings"
 	stdsync "sync"
 
-	"com.teleagent.timdft/backend/kdf"
+	"github.com/junzhoublog/timdft/backend/kdf"
 )
 
 // Keychain is the subset of sync.Keychain this package needs.

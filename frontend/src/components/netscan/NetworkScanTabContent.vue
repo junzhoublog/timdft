@@ -290,7 +290,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { Search, CircleCheck } from '@lucide/vue'
-import { StartIPScan, StopIPScan, StartPortScan, StopPortScan, SaveFileDialogFiltered, WriteFileBase64, GetLocalSubnet } from '../../../bindings/com.teleagent.timdft/app'
+import { StartIPScan, StopIPScan, StartPortScan, StopPortScan, SaveFileDialogFiltered, WriteFileBase64, GetLocalSubnet } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { msg } from '../../services/message'
 import { useI18n } from '../../i18n'
 import { uiPx } from '../../utils/uiScale'

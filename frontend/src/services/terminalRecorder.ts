@@ -18,7 +18,7 @@ import {
   RecorderWriteData,
   RecorderStop,
   RecorderIsRecording,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { msg } from './message'
 
 let sensitiveWarned = false

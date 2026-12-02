@@ -55,7 +55,7 @@
 import { ref, watch } from 'vue'
 import { useI18n } from '../i18n'
 import { msg } from '../services/message'
-import { ParseImportFile, ApplyImport, OpenFileDialogFiltered, OpenDirectoryDialog } from '../../bindings/com.teleagent.timdft/app'
+import { ParseImportFile, ApplyImport, OpenFileDialogFiltered, OpenDirectoryDialog } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { isWebServerMode, pickAndStageLocalFileInBrowser } from '../services/webSftpBridge'
 
 const props = defineProps<{ visible: boolean }>()

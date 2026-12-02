@@ -1,4 +1,4 @@
-import { SummarizeAIContext } from '../../bindings/com.teleagent.timdft/app'
+import { SummarizeAIContext } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useAIStore } from '../stores/aiStore'
 import { useSettingsStore } from '../stores/settingsStore'
 import type { AIContextSummary } from '../types/ai'

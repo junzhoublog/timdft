@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/pkg/sftp"
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 	"golang.org/x/crypto/ssh"
 )
 

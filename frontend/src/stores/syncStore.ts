@@ -13,9 +13,9 @@ import {
   SyncUpdateRemotePassword,
   SyncChangePassword,
   SyncDeleteRepo,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
-import { SyncConfig } from '../../bindings/com.teleagent.timdft/backend/sync/models'
+import { SyncConfig } from '../../bindings/github.com/junzhoublog/timdft/backend/sync/models'
 import { backendErrorText } from '../utils/backendError'
 // Module-level un-subscribers for sync:conflict / sync:completed listeners.
 // Tracked at module scope so re-imports under HMR can detach the previous

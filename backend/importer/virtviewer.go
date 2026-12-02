@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // parseVirtViewer imports a .vv connection file — the INI format SPICE/VNC

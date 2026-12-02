@@ -183,7 +183,7 @@ import {
   EsIndexDoc,
   EsUpdateDoc,
   EsDeleteDoc,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { EsSearchResult } from '../types/elasticsearch'
 import SyntaxEditor from './SyntaxEditor.vue'
 

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { AIModelConfig } from '../types/settings'
 import { DEFAULT_SETTINGS, normalizeContextTokenBudget } from '../types/settings'
-import { LoadAIModels, SaveAIModels } from '../../bindings/com.teleagent.timdft/app'
+import { LoadAIModels, SaveAIModels } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 // aiConfigStore backs ai.json — the syncable slice of the AI settings
 // (model catalog, agent turn limit and context preferences). settingsStore composes this into

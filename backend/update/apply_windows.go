@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"com.teleagent.timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/log"
 )
 
 func (m *Manager) applyPlatform(pend *PendingUpdate, onProgress func(Progress)) error {

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // remoteDialConfig converts a ResolvedSSH into a session.ConnectionConfig for

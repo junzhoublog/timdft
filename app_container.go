@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"com.teleagent.timdft/backend/container"
-	"com.teleagent.timdft/backend/k8s"
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/container"
+	"github.com/junzhoublog/timdft/backend/k8s"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 // K8sContextInfo 是前端可见的 context 元信息。

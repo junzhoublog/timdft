@@ -9,7 +9,7 @@ const { createSessionMock, recordRecentMock } = vi.hoisted(() => ({
   recordRecentMock: vi.fn(),
 }))
 
-vi.mock('../../bindings/com.teleagent.timdft/app', () => ({
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   CreateSession: createSessionMock,
   RecordRecentConnection: recordRecentMock,
   SaveConnections: vi.fn(async () => {}),

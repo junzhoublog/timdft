@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { LoadProxies, SaveProxies } from '../../bindings/com.teleagent.timdft/app'
+import { LoadProxies, SaveProxies } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import type { Proxy, ProxyStoreData } from '../types/proxy'
 

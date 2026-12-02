@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"com.teleagent.timdft/backend/credentials"
+	"github.com/junzhoublog/timdft/backend/credentials"
 )
 
 // This file is the single source of truth for which JSON config files carry

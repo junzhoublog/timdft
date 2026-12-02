@@ -15,7 +15,7 @@ import { usePanelStore } from '../stores/panelStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useSkillStore } from '../stores/skillStore'
 import { loadRemoteMCPTools, toAgentToolEntry, callRemoteMCPTool, isRemoteMCPTool } from './mcpTools'
-import { GetSkillFile, ListSkillFiles } from '../../bindings/com.teleagent.timdft/app'
+import { GetSkillFile, ListSkillFiles } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { AIAttachment, AIMessage } from '../types/ai'
 import { Events } from '@wailsio/runtime'
 import {

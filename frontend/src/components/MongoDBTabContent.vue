@@ -299,7 +299,7 @@ import {
   MongoCreateCollection,
   MongoDropCollection,
   MongoDropDatabase,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import MongoDBCollectionView from './MongoDBCollectionView.vue'
 import Menu from './Menu.vue'
 import MenuItem from './MenuItem.vue'

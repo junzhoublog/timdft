@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/utils"
 )
 
 // ConfigureRepoRemote sets up (or adopts) a snapshot remote for any of the

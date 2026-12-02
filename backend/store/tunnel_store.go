@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"com.teleagent.timdft/backend/session"
+	"github.com/junzhoublog/timdft/backend/session"
 )
 
 const tunnelsFileName = "tunnels.json"

@@ -26,7 +26,7 @@ func (s *policyBindingService) ServiceStartup(context.Context, application.Servi
 }
 
 func policyBindingFQN(method string) string {
-	return "com.teleagent.timdft/backend/serverpolicy.policyBindingService." + method
+	return "github.com/junzhoublog/timdft/backend/serverpolicy.policyBindingService." + method
 }
 
 func policyBindingID(method string) uint32 {

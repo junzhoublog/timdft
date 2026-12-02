@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"com.teleagent.timdft/backend/log"
-	"com.teleagent.timdft/backend/utils"
+	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/utils"
 )
 
 // syncSnapshot runs one sync cycle against a snapshot backend. The

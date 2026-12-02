@@ -1,4 +1,4 @@
-module com.teleagent.timdft
+module github.com/junzhoublog/timdft
 
 go 1.26.2
 

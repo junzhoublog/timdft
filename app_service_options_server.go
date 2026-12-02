@@ -6,8 +6,8 @@ import (
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"com.teleagent.timdft/backend/log"
-	"com.teleagent.timdft/backend/serverpolicy"
+	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/serverpolicy"
 )
 
 // The operator policy is loaded exactly once, when the App service is

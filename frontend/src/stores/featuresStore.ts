@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { GetAppInfo } from '../../bindings/com.teleagent.timdft/app'
+import { GetAppInfo } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 // Feature availability as reported by the backend's server policy
 // (AppInfo.features, keyed by serverpolicy group name).

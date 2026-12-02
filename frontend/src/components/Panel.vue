@@ -177,7 +177,7 @@ import {
   K8sExecSession,
   ContainerExecSession,
   SessionStart,
-} from '../../bindings/com.teleagent.timdft/app'
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { msg } from '../services/message'
 import { useI18n } from '../i18n'
 import type { Panel } from '../types/workspace'
