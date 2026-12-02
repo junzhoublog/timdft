@@ -155,9 +155,9 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 | 网络设备命令分级 | `netdev.go` `classifyNetdevCommand` | danger：reboot/reload/reset saved-configuration/delete /unreserved/erase/format/factory-reset；write：save/interface/undo/vlan/ip/sysname 等配置动词；**serial/telnet 会话自动启用**，SSH/Linux 分级零影响 |
 | 提示符+静默完成判定 | `job.go` netdevTracker | 串口/Telnet **不再追加 `__UT_` 回执标记**（设备不再报 unrecognized command）；700ms 静默 + 光标行提示符双条件，400ms 最小运行时间防误判 |
 | 自动翻页 | `netdev.go` + `job.go` | 检测 `---- More ----` / `--More--` / `Press ENTER` 自动发空格，600ms 节流；display current-configuration 多页零人工介入 |
-| 会话类型感知 | `Env.SessionKind` + `ptyAdapter.NetdevConsole` | 工具层按会话类型选分级器；无 shell 回执的会话走 netdev 完成路径 |
+| 会话类型感知 | `Env.SessionShell` + 种子提示符判定 | 工具层按会话选分级器；无 shell 回执的会话（串口/Telnet/SSH→厂商 CLI）走 netdev 完成路径 |
 
-回归：backend 全域 20 包测试全过；新增 netdev 单测 4 组。构建 v1.1.0（74.4MB）。
+回归：backend 全域 20 包测试全过；新增 netdev 单测 4 组。构建 v1.1.0（74.4MB）。v1.1.1 扩展 SSH→厂商 CLI 场景（种子提示符判定 + 单测）。
 
 **踩坑记录二**：本机 PortableGit 解压后被安全软件批量删除 libexec/exe 文件（`git --exec-path` 指向的 git-core 只剩 75 个文件）；测试环境用 `GIT_EXEC_PATH=<git>\cmd` 兜底跑通 sync 全套。git 仅构建/测试用，产品 sync 功能仍依赖用户机器安装的 git（上游既有依赖）。
 
@@ -166,6 +166,19 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 ② `display current-configuration` 8069 字节全量采集，多页**自动翻页零人工介入**，结尾 `<FZ-FW>` 提示符判定完成；
 ③ `reboot` 触发 **DANGER 确认弹窗**，用户拒绝后命令未下发，设备零影响。
 
-**M2 待办**（下一步）：纪律引擎包 `backend/discipline/`（script dry_run/首登备份/按日审计/save 闸门）+ MCP 工具组 timdft_script/backup/audit/save_gate。
+## 九、M2 完成记录（2026-12-02，v1.2.0）——纪律引擎
+
+| 能力 | 实现位置 | 说明 |
+|---|---|---|
+| 脚本纪律引擎 | `backend/discipline/script.go` + `backend/mcp/tools_discipline.go` | NetCfg 口径：`#`/`!` 注释行跳过、空行跳过、单独 `y` 确认行原样发送、**save 行从脚本中拆出**（永不进批量脚本）；逐行下发核对回显，vendor 报错即停（stop_on_error），返回已执行/失败行/剩余行 |
+| dry_run 默认开 | `timdft_script` | 默认只解析出执行计划（行号/命令/风险级/danger 标记/save 行清单），确认后 dry_run=false 才逐行执行 |
+| 首登自动备份 | `discipline/backup.go` + `autoBackupIfFirst` | 串口/Telnet 会话首次执行命令前自动采集 `display current-configuration` 存 `~/AppData/Roaming/TIMDFT/backups/<设备>_<时间戳>.cfg`；已有备份不重复；`timdft_backup` 手动备份/查询 |
+| 按日中文审计 | `discipline/audit.go` | `operations-YYYYMMDD.log`，每行 `时间 | 工具 | 摘要 | 成败`；四个装维工具 + netdev 执行全部留痕；`timdft_audit` 查日志尾 |
+| save 闸门 | `timdft_save_gate` | save 单独确认下发（write 级审批），设备 y/n 提示自动应答 `y`；脚本永不携带 save |
+| 厂商分级器归一 | `discipline/grading.go` | 从 mcp 迁入共享包，mcp 工具层与脚本引擎同一套 danger/write 词典 |
+
+回归：backend 全域 20 包测试全过（discipline 新增 parse/grading/error 单测）。构建 v1.2.0（74.5MB）。
+
+**M3 待办**（下一步）：知识库内嵌（kb_data.json embed.FS + 五工具）+ TeleAgent 一键注册 + 五步法向导面板。
 
 > AI生成

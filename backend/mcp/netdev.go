@@ -5,6 +5,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/junzhoublog/timdft/backend/discipline"
 )
 
 // ── Network-device CLI support (TIMDFT) ─────────────────────────────────
@@ -60,89 +62,18 @@ func isNetdevPromptLine(line string) bool {
 	return false
 }
 
-// ── Risk classification for vendor commands ─────────────────────────────
-
-// netdevDangerVerbs are single-token destructive commands (matched as the
-// whole first token).
-var netdevDangerVerbs = []string{"reboot", "reload", "factory-reset"}
-
-// netdevDangerPhrases are destructive multi-word commands, matched as a
-// prefix so trailing arguments do not escape the grade.
-var netdevDangerPhrases = []string{
-	"reset saved-configuration",
-	"reset current-configuration",
-	"reset recycle-bin",
-	"erase startup-config",
-	"erase nvram:",
-	"erase flash:",
-	"restore factory-configuration",
-	"delete /unreserved",
-	"delete /force",
-	"delete flash:",
-}
-
-func isNetdevDanger(low string) bool {
-	head := low
-	if i := strings.IndexByte(low, ' '); i >= 0 {
-		head = low[:i]
-	}
-	for _, v := range netdevDangerVerbs {
-		if head == v {
-			return true
-		}
-	}
-	if low == "format" || strings.HasPrefix(low, "format ") || strings.HasPrefix(low, "format:") {
-		return true
-	}
-	for _, p := range netdevDangerPhrases {
-		if low == p || strings.HasPrefix(low, p) {
-			return true
-		}
-	}
-	return false
-}
-
-// netdevWriteVerbs are configuration-level commands: they modify device state
-// and default to requiring write-level confirmation.
-var netdevWriteVerbs = []string{
-	"save", "startup", "clock", "header", "banner", "description", "shutdown",
-	"sysname", "interface", "vlan", "acl", "nat", "aaa", "ospf", "bgp", "isis", "rip",
-	"dhcp", "stp", "mstp", "lldp", "ntp-service", "snmp-agent",
-	"user-interface", "line", "username", "local-user", "radius",
-	"hwtacacs", "qos", "mpls", "info-center", "ip", "ipv6",
-	"undo", "no", "apply", "commit",
-}
-
-func isNetdevWrite(low string) bool {
-	head := low
-	if i := strings.IndexByte(low, ' '); i >= 0 {
-		head = low[:i]
-	}
-	for _, v := range netdevWriteVerbs {
-		if head == v {
-			return true
-		}
-	}
-	return false
-}
-
-// classifyNetdevCommand grades a command line typed on a network-device CLI.
-// Same shape as classifyCommand: per-segment, worst class wins.
+// classifyNetdevCommand grades a vendor-CLI command via the shared
+// discipline classifier (mcp tool calls and the script engine use the same
+// vocabulary).
 func classifyNetdevCommand(cmd string) RiskClass {
-	overall := RiskRead
-	for _, seg := range splitSegments(cmd) {
-		low := strings.ToLower(strings.TrimSpace(seg))
-		if low == "" {
-			continue
-		}
-		if isNetdevDanger(low) {
-			return RiskDangerous
-		}
-		if isNetdevWrite(low) {
-			overall = RiskWrite
-		}
+	switch discipline.ClassifyNetdevCommand(cmd) {
+	case discipline.RiskDangerous:
+		return RiskDangerous
+	case discipline.RiskWrite:
+		return RiskWrite
+	default:
+		return RiskRead
 	}
-	return overall
 }
 
 // ── Pagination ──────────────────────────────────────────────────────────

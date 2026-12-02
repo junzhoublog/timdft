@@ -68,6 +68,9 @@ func (s *Server) registerTools(srv *mcp.Server) {
 	s.registerJobTools(srv)
 
 	s.registerFileTools(srv)
+
+	// ── TIMDFT discipline group (script / backup / audit / save gate) ──
+	s.registerDisciplineTools(srv)
 }
 
 // ── Inputs / outputs ────────────────────────────────────────────

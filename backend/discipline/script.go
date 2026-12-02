@@ -1,0 +1,149 @@
+// Package discipline implements the telecom installation & maintenance
+// discipline layer: NetCfg-style script execution with dry-run plans,
+// first-login configuration backups, per-day operation logs and a separate
+// save gate. The mcp tool layer (backend/mcp) drives it; this package holds
+// the pure logic so it stays testable without a live terminal.
+package discipline
+
+import (
+	"strings"
+)
+
+// Risk mirrors mcp's risk classes but is declared here so the package has no
+// dependency on mcp (mcp imports discipline for the vendor classifier).
+type Risk int
+
+const (
+	RiskRead      Risk = iota // display / ping / show — no confirmation
+	RiskWrite                 // configuration change — write-level policy
+	RiskDangerous             // reboot / reset / delete — explicit approval
+)
+
+func (r Risk) String() string {
+	switch r {
+	case RiskDangerous:
+		return "danger"
+	case RiskWrite:
+		return "write"
+	default:
+		return "read"
+	}
+}
+
+// LineKind classifies one parsed script line.
+type LineKind int
+
+const (
+	KindCommand LineKind = iota // a command to send
+	KindConfirm                 // a bare "y" confirmation line, sent as-is
+	KindSave                    // a save line — never executed inside a script
+)
+
+// ScriptLine is one parsed line of a NetCfg-style script.
+type ScriptLine struct {
+	No      int      `json:"no"`      // 1-based line number in the script
+	Raw     string   `json:"raw"`     // original line text
+	Kind    LineKind `json:"kind"`    // command / confirm / save
+	Command string   `json:"command"` // the command to send (KindCommand)
+	Risk    Risk     `json:"risk"`    // graded risk of the command
+}
+
+// ParseScript parses a NetCfg-style script:
+//   - '#' or '!' prefixed lines are comments (skipped)
+//   - blank lines are skipped
+//   - a lone "y" / "yes" (trimmed, case-insensitive) is a confirmation line
+//   - a line whose first token is save/startup is a save line: it is pulled
+//     out of the execution plan and must go through the save gate instead
+//   - everything else is a command, graded by the vendor classifier
+func ParseScript(text string) []ScriptLine {
+	var out []ScriptLine
+	no := 0
+	for _, raw := range strings.Split(text, "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "!") {
+			continue
+		}
+		no++
+		sl := ScriptLine{No: no, Raw: raw}
+		switch {
+		case isConfirmLine(line):
+			sl.Kind = KindConfirm
+			sl.Command = line
+		case isSaveLine(line):
+			sl.Kind = KindSave
+			sl.Command = line
+		default:
+			sl.Kind = KindCommand
+			sl.Command = line
+			sl.Risk = ClassifyNetdevCommand(line)
+		}
+		out = append(out, sl)
+	}
+	return out
+}
+
+func isConfirmLine(line string) bool {
+	return strings.EqualFold(strings.TrimSpace(line), "y") ||
+		strings.EqualFold(strings.TrimSpace(line), "yes")
+}
+
+func isSaveLine(line string) bool {
+	head := line
+	if i := strings.IndexByte(line, ' '); i >= 0 {
+		head = line[:i]
+	}
+	return strings.EqualFold(head, "save") || strings.EqualFold(head, "startup")
+}
+
+// CommandLines returns the executable lines (confirm lines are sent verbatim
+// by the executor; save lines are excluded entirely).
+func CommandLines(lines []ScriptLine) []ScriptLine {
+	var out []ScriptLine
+	for _, l := range lines {
+		if l.Kind == KindSave {
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// SaveLines returns the save lines a script pulled out (each must be run
+// through the save gate after verification).
+func SaveLines(lines []ScriptLine) []ScriptLine {
+	var out []ScriptLine
+	for _, l := range lines {
+		if l.Kind == KindSave {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// VendorErrorMarkers are vendor error phrasings that mark a failed command
+// line. Stopping the script on the first marker is the conservative
+// discipline behavior (a real error mid-script rarely self-heals).
+var VendorErrorMarkers = []string{
+	"unrecognized command",
+	"incomplete command",
+	"invalid input",
+	"wrong parameter",
+	"% error",
+	"% invalid",
+	"error: unrecognized",
+	"error: incorrect",
+	"error: ambiguous",
+	"error: too many",
+	"failed to",
+}
+
+// LooksLikeVendorError reports whether output contains a vendor error marker.
+func LooksLikeVendorError(output string) bool {
+	low := strings.ToLower(output)
+	for _, m := range VendorErrorMarkers {
+		if strings.Contains(low, m) {
+			return true
+		}
+	}
+	return false
+}

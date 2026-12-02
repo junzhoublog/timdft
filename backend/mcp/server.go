@@ -127,6 +127,16 @@ type Env struct {
 	// sessions to network-device CLIs. Used to pick the network-device command
 	// risk classifier on vendor CLIs.
 	SessionShell func(sessionID string) string
+	// DeviceName returns the device's name for a session (parsed from its
+	// vendor prompt, falling back to the session title). Used for backup
+	// file naming; "" when unknown.
+	DeviceName func(sessionID string) string
+	// OpsLogDir returns the directory for TIMDFT's per-day Chinese operation
+	// log (operations-YYYYMMDD.log); "" disables the log.
+	OpsLogDir func() string
+	// BackupsDir returns the directory for first-login configuration
+	// backups; "" disables backups.
+	BackupsDir func() string
 }
 
 // ForegroundJobs is the unified async-job surface for the live-PTY (foreground)

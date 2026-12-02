@@ -68,6 +68,9 @@ func (a *App) ensureMCPServer() *mcp.Server {
 			SendKey:         a.SendKey,
 			Collect:         a.StartForegroundCapture,
 			SessionShell:    a.mcpSessionShell,
+			DeviceName:      a.mcpDeviceName,
+			OpsLogDir:       a.mcpOpsDir,
+			BackupsDir:      a.mcpBackupsDir,
 		}
 		a.mcpServer = mcp.NewServer(env)
 	})
@@ -324,6 +327,90 @@ func (a *App) mcpSessionShell(sessionID string) string {
 	// shell; everything else reports its detected shell (bash, powershell, …).
 	if shell, ok := s.(interface{ ForegroundShell() string }); ok {
 		return shell.ForegroundShell()
+	}
+	return ""
+}
+
+// mcpDeviceName resolves the device's name from the session: the vendor
+// hostname in its login prompt (from the capture emulator's seed or a fresh
+// screen capture), falling back to the session title. Used for backup file
+// naming.
+func (a *App) mcpDeviceName(sessionID string) string {
+	if a.sessionManager == nil {
+		return ""
+	}
+	s, ok := a.sessionManager.Get(sessionID)
+	if !ok {
+		return ""
+	}
+	if cap := a.sessionCaptureFor(s); cap != nil {
+		cap.mu.Lock()
+		seed := cap.screen.PromptSeed()
+		cap.mu.Unlock()
+		if name := vendorHostname(seed.Line); name != "" {
+			return name
+		}
+	}
+	if txt, err := a.CaptureScreen(sessionID, 5); err == nil {
+		if name := vendorHostname(lastLineOf(txt)); name != "" {
+			return name
+		}
+	}
+	return s.Title()
+}
+
+// vendorHostname extracts the device hostname from a vendor prompt line:
+// "<FZ-FW>" → FZ-FW, "[H3C-GigabitEthernet0/0/1]" → H3C, "Switch#" → Switch.
+func vendorHostname(prompt string) string {
+	p := strings.TrimSpace(prompt)
+	if p == "" {
+		return ""
+	}
+	switch {
+	case strings.HasPrefix(p, "<") && strings.HasSuffix(p, ">"):
+		return strings.TrimSuffix(strings.TrimPrefix(p, "<"), ">")
+	case strings.HasPrefix(p, "["):
+		inner := strings.TrimPrefix(strings.TrimSuffix(p, "]"), "[")
+		inner = strings.TrimPrefix(inner, "~")
+		if i := strings.Index(inner, "-"); i > 0 {
+			head := inner[:i]
+			if strings.Contains(inner[i+1:], "/") || strings.Contains(inner[i+1:], "Gigabit") {
+				return head
+			}
+		}
+		return inner
+	default:
+		if i := strings.IndexAny(p, "#>"); i > 0 {
+			name := p[:i]
+			if j := strings.Index(name, "("); j > 0 {
+				name = name[:j]
+			}
+			return strings.TrimSpace(name)
+		}
+	}
+	return ""
+}
+
+func lastLineOf(s string) string {
+	if i := strings.LastIndex(s, "\n"); i >= 0 {
+		return s[i+1:]
+	}
+	return s
+}
+
+// mcpOpsDir returns the per-day operation log directory under the app's
+// config dir.
+func (a *App) mcpOpsDir() string {
+	if dir, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(dir, "TIMDFT", "operations")
+	}
+	return ""
+}
+
+// mcpBackupsDir returns the first-login backup directory.
+func (a *App) mcpBackupsDir() string {
+	if dir, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(dir, "TIMDFT", "backups")
 	}
 	return ""
 }

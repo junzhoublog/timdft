@@ -134,6 +134,9 @@ type unitermExecOut struct {
 	Stderr    string `json:"stderr,omitempty"`
 	ExitCode  int    `json:"exit_code"`
 	Truncated bool   `json:"truncated,omitempty"`
+	// SavedBackup is set when this execution triggered TIMDFT's first-login
+	// auto-backup (serial/telnet sessions with no backup yet).
+	SavedBackup string `json:"saved_backup,omitempty"`
 }
 
 type unitermResultIn struct {
@@ -294,9 +297,19 @@ func (s *Server) toolUnitermExecFg(ctx context.Context, req *mcp.CallToolRequest
 	if err := validateLineLimits(in.HeadLines, in.TailLines); err != nil {
 		return nil, unitermExecOut{}, err
 	}
+	// First-login auto-backup: serial/telnet sessions with no backup yet
+	// collect display current-configuration before the user's command runs.
+	autoBackup := ""
+	if bp, ok, berr := s.autoBackupIfFirst(in.SessionID); berr == nil && ok {
+		autoBackup = bp
+		s.opsAppend("timdft_backup", "auto first-login backup", "ok")
+	}
 	_, out, err := s.execForeground(ctx, req, in.SessionID, in.Command, in.TimeoutMs)
 	if err == nil {
 		s.rememberOutputOptions(out.JobID, in.HeadLines, in.TailLines, 50)
+	}
+	if autoBackup != "" {
+		out.SavedBackup = autoBackup
 	}
 	return nil, out, err
 }
