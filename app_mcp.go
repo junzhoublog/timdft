@@ -12,11 +12,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 	"github.com/junzhoublog/timdft/backend/log"
 	"github.com/junzhoublog/timdft/backend/mcp"
 	"github.com/junzhoublog/timdft/backend/session"
 	"github.com/junzhoublog/timdft/backend/store"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 // MCP server wiring: settings persistence (mcp.json), token management, the
@@ -67,7 +67,7 @@ func (a *App) ensureMCPServer() *mcp.Server {
 			Capture:         a.CaptureScreen,
 			SendKey:         a.SendKey,
 			Collect:         a.StartForegroundCapture,
-			SessionKind:     a.mcpSessionKind,
+			SessionShell:    a.mcpSessionShell,
 		}
 		a.mcpServer = mcp.NewServer(env)
 	})
@@ -312,7 +312,7 @@ func (a *App) mcpCommandOwner(commandID string) (string, mcp.SSHExecutor, bool) 
 	return "", nil, false
 }
 
-func (a *App) mcpSessionKind(sessionID string) string {
+func (a *App) mcpSessionShell(sessionID string) string {
 	if a.sessionManager == nil {
 		return ""
 	}
@@ -320,7 +320,12 @@ func (a *App) mcpSessionKind(sessionID string) string {
 	if !ok {
 		return ""
 	}
-	return s.Type()
+	// Serial/telnet consoles and SSH sessions to network-device CLIs have no
+	// shell; everything else reports its detected shell (bash, powershell, …).
+	if shell, ok := s.(interface{ ForegroundShell() string }); ok {
+		return shell.ForegroundShell()
+	}
+	return ""
 }
 
 func (a *App) mcpListSessions() []mcp.SessionSummary {

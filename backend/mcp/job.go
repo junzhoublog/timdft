@@ -276,6 +276,13 @@ func (r *Registry) start(pty Pty, sessionID, command, newline string, hardLimit 
 				// cursor-line vendor prompt plus a quiet window, and long
 				// output is paginated automatically.
 				job.netdev = newNetdevTracker(r.now())
+			} else if len(seed) > 0 && isNetdevPromptLine(seed[0].Line) {
+				// Any other transport (SSH to a vendor CLI, …) whose login
+				// prompt is a network-device prompt: same treatment. SSH
+				// sessions to Linux hosts carry a shell name and never reach
+				// this branch; their prompts (user@host:~$ …) are not vendor
+				// prompts.
+				job.netdev = newNetdevTracker(r.now())
 			} else if wrapped, scanner, supported := CompletionCommand(command, "", "", job.ID, newline); supported {
 				// Unchanged upstream fallback for shells the session layer
 				// could not identify: bare-echo acknowledgement markers.
@@ -788,9 +795,9 @@ type Screen struct {
 	// rows (pre-job screen content a stream scroll displaced) are marked
 	// false and lineAt reports them not-ok, so a scroll at the bottom of a
 	// fresh grid can't emit the pre-job screen as phantom lines.
-	absTop            int
-	scrollback        []string
-	sbDeclared        []bool
+	absTop     int
+	scrollback []string
+	sbDeclared []bool
 
 	// declared[i] marks grid row i as part of the logical line stream: the
 	// cursor entered it via a linefeed/scroll boundary (or runes were painted

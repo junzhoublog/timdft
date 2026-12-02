@@ -108,6 +108,57 @@ func TestNetdevPageDetection(t *testing.T) {
 	}
 }
 
+// seedPty is a Pty without a ForegroundShell: models SSH sessions to
+// network-device CLIs (no shell) and serial/telnet consoles.
+type seedPty struct{}
+
+func (f *seedPty) Write(data []byte) error                      { return nil }
+func (f *seedPty) OnData(cb func(data []byte)) func()           { return func() {} }
+func (f *seedPty) OnStatusChange(cb func(status string)) func() { return func() {} }
+func (f *seedPty) Alive() bool                                  { return true }
+
+// TestStartUsesNetdevForVendorPromptSeed covers sessions whose transport is
+// not serial/telnet (e.g. SSH to a Huawei CLI) but whose login prompt is a
+// vendor prompt: the job must use the netdev tracker instead of the echo
+// fallback, so no __UT_ markers are typed into the device.
+func TestStartUsesNetdevForVendorPromptSeed(t *testing.T) {
+	base := time.Now()
+	r := NewRegistry()
+	r.now = func() time.Time { return base }
+
+	job, err := r.StartWithScreen(
+		&seedPty{}, "s-seed", "display version", "\n",
+		time.Minute, DefaultMaxOutput, 120, 30,
+		ScreenSeed{Line: "<Huawei>", X: 7, Y: 29},
+	)
+	if err != nil {
+		t.Fatalf("start failed: %v", err)
+	}
+	if job.netdev == nil {
+		t.Fatal("SSH session with vendor prompt seed did not use the netdev tracker")
+	}
+	if job.completion != nil {
+		t.Fatal("netdev job must not carry a shell completion scanner")
+	}
+	// A Linux prompt seed must keep the upstream echo fallback.
+	job2, err := r.StartWithScreen(
+		&seedPty{}, "s-seed2", "uname -a", "\n",
+		time.Minute, DefaultMaxOutput, 120, 30,
+		ScreenSeed{Line: "user@host:~$", X: 10, Y: 29},
+	)
+	if err != nil {
+		t.Fatalf("start failed: %v", err)
+	}
+	if job2.netdev != nil {
+		t.Fatal("Linux prompt seed must not use the netdev tracker")
+	}
+	if job2.completion == nil {
+		t.Fatal("Linux prompt seed job lost its echo completion scanner")
+	}
+	r.Interrupt(job.ID)
+	r.Interrupt(job2.ID)
+}
+
 func TestNetdevTrackerIdleAndPageGap(t *testing.T) {
 	base := time.Now()
 	tr := newNetdevTracker(base)

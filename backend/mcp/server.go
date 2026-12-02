@@ -24,8 +24,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // DefaultPort is the MCP endpoint's listen port. Uncommon on purpose; the
@@ -122,10 +122,11 @@ type Env struct {
 	SendKey func(sessionID, text, control string, sendEnter bool) error
 	// Collect starts read-only output observation using the foreground job engine.
 	Collect func(sessionID string, hardLimitMs int) (string, error)
-	// SessionKind returns the live session's type string ("serial", "telnet",
-	// "ssh", "local", "wsl", "tcp", …); "" when the session is unknown. Used
-	// to pick the network-device command risk classifier on vendor CLIs.
-	SessionKind func(sessionID string) string
+	// SessionShell returns the live session's detected shell name (bash, zsh,
+	// powershell, …) or "" when it has none — serial/telnet consoles and SSH
+	// sessions to network-device CLIs. Used to pick the network-device command
+	// risk classifier on vendor CLIs.
+	SessionShell func(sessionID string) string
 }
 
 // ForegroundJobs is the unified async-job surface for the live-PTY (foreground)

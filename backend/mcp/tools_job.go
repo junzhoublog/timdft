@@ -280,14 +280,13 @@ func (s *Server) toolUnitermExecFg(ctx context.Context, req *mcp.CallToolRequest
 	if classifyDownloadPipe(in.Command) {
 		risk = RiskDangerous
 	}
-	// Network-device consoles (serial / telnet) are graded by the vendor-CLI
-	// classifier: reboot / reset saved-configuration are destructive there
-	// even though the shell classifier has never heard of them.
-	if s.env.SessionKind != nil {
-		switch s.env.SessionKind(in.SessionID) {
-		case "serial", "telnet":
-			risk = classifyNetdevCommand(in.Command)
-		}
+	// Sessions without a detected shell (serial/telnet consoles, SSH sessions to
+	// network-device CLIs) are graded by the vendor-CLI classifier: reboot /
+	// reset saved-configuration are destructive there even though the shell
+	// classifier has never heard of them. Sessions with a shell (SSH to
+	// Linux, local terminals) keep the shell classifier.
+	if s.env.SessionShell != nil && s.env.SessionShell(in.SessionID) == "" {
+		risk = classifyNetdevCommand(in.Command)
 	}
 	if err := s.gateExec(ctx, req, in.SessionID, in.Command, risk); err != nil {
 		return nil, unitermExecOut{}, err
