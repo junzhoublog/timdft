@@ -17,37 +17,37 @@ import (
 // reading the skill docs first.
 func (s *Server) registerDrawioTools(srv *mcp.Server) {
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "timdft_topology",
+		Name:        "timdft_topology",
 		Description: "Create a draw.io topology from mxGraphModel XML (generate the XML per the 拓智图 rules: Cisco19 icons, straight layered layout, interface labels). Validates the XML and saves a .drawio file; returns the file path. Use timdft_topology_png / timdft_topology_pdf to render it.",
 	}, s.toolTopologyCreate)
 
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "timdft_topology_png",
+		Name:        "timdft_topology_png",
 		Description: "Render a .drawio topology to a white-background high-resolution PNG (拓智图 deliverable).",
 	}, s.toolTopologyPNG)
 
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "timdft_topology_pdf",
+		Name:        "timdft_topology_pdf",
 		Description: "Render a .drawio topology to a local PDF (拓智图 deliverable).",
 	}, s.toolTopologyPDF)
 
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "timdft_topology_edit",
+		Name:        "timdft_topology_edit",
 		Description: "Edit cells in a .drawio file (add/update/delete mxCells). ops is a JSON array of edit operations; page optionally targets a specific page.",
 	}, s.toolTopologyEdit)
 
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "timdft_topology_pages",
+		Name:        "timdft_topology_pages",
 		Description: "Multi-page management: list / add / rename / delete pages in a .drawio file. action=list|add|rename|delete; name for add/rename; page selector for rename/delete; xml for add's starting content.",
 	}, s.toolTopologyPages)
 
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "timdft_drawio_library",
+		Name:        "timdft_drawio_library",
 		Description: "Query icon libraries: list all available libraries, or get icon names for one library (e.g. huawei). Use before generating topology XML to get correct icon style names.",
 	}, s.toolTopologyLibrary)
 
 	mcp.AddTool(srv, &mcp.Tool{
-		Name: "timdft_topology_preview",
+		Name:        "timdft_topology_preview",
 		Description: "Start a local HTTP server for real-time browser preview of a .drawio file. Returns the URL — open it in a browser to see the live canvas.",
 	}, s.toolTopologyPreview)
 }
@@ -105,6 +105,21 @@ func findNode() string {
 	return ""
 }
 
+// sanitizeTopoName strips path separators and parent references from a
+// user-supplied output name so the built .drawio lands inside the output
+// directory (path-traversal guard for timdft_topology).
+func sanitizeTopoName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	r := strings.NewReplacer(
+		"/", "_", "\\", "_", ":", "_", "*", "_", "?", "_",
+		"\"", "_", "<", "_", ">", "_", "|", "_",
+	)
+	return r.Replace(strings.TrimSpace(filepath.Base(name)))
+}
+
 // runDrawio executes one drawio CLI command, returning stdout.
 func (s *Server) runDrawio(ctx context.Context, dir string, args ...string) (string, error) {
 	node := findNode()
@@ -132,7 +147,7 @@ func (s *Server) toolTopologyCreate(ctx context.Context, req *mcp.CallToolReques
 	if dir == "" {
 		return nil, topoCreateOut{}, fmt.Errorf("draw.io CLI not available")
 	}
-	name := strings.TrimSpace(in.Name)
+	name := sanitizeTopoName(strings.TrimSpace(in.Name))
 	if name == "" {
 		name = "topology"
 	}
@@ -143,8 +158,12 @@ func (s *Server) toolTopologyCreate(ctx context.Context, req *mcp.CallToolReques
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return nil, topoCreateOut{}, err
 	}
-	srcFile := filepath.Join(outDir, name+".src.drawio")
+	// Path-traversal guard: the built file must stay inside outDir.
 	dstFile := filepath.Join(outDir, name+".drawio")
+	if filepath.Dir(dstFile) != outDir {
+		return nil, topoCreateOut{}, fmt.Errorf("invalid name: %q", in.Name)
+	}
+	srcFile := dstFile + ".src"
 	if err := os.WriteFile(srcFile, []byte(in.XML), 0o644); err != nil {
 		return nil, topoCreateOut{}, err
 	}
@@ -349,13 +368,15 @@ type topoPreviewIn struct {
 }
 
 type topoPreviewOut struct {
-	URL   string `json:"url"`
-	Port  string `json:"port"`
+	URL  string `json:"url"`
+	Port string `json:"port"`
 }
 
 // toolTopologyPreview implements timdft_topology_preview: start a local HTTP
-// server for real-time browser preview. The server runs in the background;
-// the tool returns the URL immediately.
+// server for real-time browser preview. The preview process is registered in
+// the server's preview table: starting another preview on the same port kills
+// the previous one (no process leaks), and the process deliberately does NOT
+// bind to the request context (which dies when the MCP call returns).
 func (s *Server) toolTopologyPreview(ctx context.Context, req *mcp.CallToolRequest, in topoPreviewIn) (*mcp.CallToolResult, topoPreviewOut, error) {
 	if strings.TrimSpace(in.File) == "" {
 		return nil, topoPreviewOut{}, fmt.Errorf("file is required")
@@ -379,16 +400,36 @@ func (s *Server) toolTopologyPreview(ctx context.Context, req *mcp.CallToolReque
 	if node == "" {
 		return nil, topoPreviewOut{}, fmt.Errorf("node.exe not found")
 	}
-	// Start preview server as a detached background process.
-	cmd := exec.CommandContext(ctx, node, "cli.mjs", "preview", "--file", abs, "--port", port)
+	// Kill any previous preview on this port (one preview per port).
+	s.stopPreviewLocked(port)
+	// Detached: context.Background() so the server outlives the MCP call.
+	cmd := exec.CommandContext(context.Background(), node, "cli.mjs", "preview", "--file", abs, "--port", port)
 	cmd.Dir = dir
 	if err := cmd.Start(); err != nil {
 		return nil, topoPreviewOut{}, fmt.Errorf("failed to start preview: %w", err)
 	}
-	// Don't wait — server runs until killed.
+	s.mu.Lock()
+	if s.previews == nil {
+		s.previews = map[string]*exec.Cmd{}
+	}
+	s.previews[port] = cmd
+	s.mu.Unlock()
 	s.opsAppend("timdft_topology_preview", filepath.Base(abs), "ok")
 	return nil, topoPreviewOut{
 		URL:  fmt.Sprintf("http://127.0.0.1:%s", port),
 		Port: port,
 	}, nil
+}
+
+// stopPreviewLocked kills the preview server on the given port, if any.
+func (s *Server) stopPreviewLocked(port string) {
+	s.mu.Lock()
+	cmd, ok := s.previews[port]
+	s.mu.Unlock()
+	if ok && cmd != nil && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+		s.mu.Lock()
+		delete(s.previews, port)
+		s.mu.Unlock()
+	}
 }

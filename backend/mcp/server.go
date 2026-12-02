@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os/exec"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -279,6 +280,9 @@ type Server struct {
 	// uniterm_exec_result poll path (keyed by bg- jobId).
 	finishedBg       map[string]finishedBackground
 	foregroundOutput map[string]terminalOutputOptions
+	// previews tracks live draw.io preview servers by port (killed/replaced
+	// by timdft_topology_preview; no orphaned node processes).
+	previews map[string]*exec.Cmd
 }
 
 // TokenInfo is the stored form of one client token.
