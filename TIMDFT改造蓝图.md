@@ -181,6 +181,18 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **现场修复（v1.2.1 / v1.2.2 / v1.2.3）**：① 审计日志截断 bug——`OpsLog.Append` 改 O_APPEND 追加模式（并发写入不再互相覆盖），补 20 路并发回归测试；② save 闸门视图检测——save_gate 先 capture 提示符，配置视图自动先发 `return`；③ **全命令视图对齐（view.go）**——任何命令（脚本行或单命令）下发前 capture 提示符推断实际视图：save/return/quit 等用户视图命令在配置视图 → 自动先发 `return`；interface/vlan 等配置命令在用户视图 → 自动先发 `system-view`；display 等全视图命令不动。批量刷配置可从任意视图状态安全执行。
 
-**M3 待办**（下一步）：知识库内嵌（kb_data.json embed.FS + 五工具）+ TeleAgent 一键注册 + 五步法向导面板。
+**M3 完成记录（2026-12-02，v1.3.0）——知识库 + TeleAgent 对接**
+
+| 能力 | 实现位置 | 说明 |
+|---|---|---|
+| 知识库内嵌 | `backend/kb/`（6 份 JSON 共 1.83MB，embed.FS 编进二进制） | 主库 274 页（19 章/86 子节/1586 行）+ 83 附件手册全文 + 375 图片语义 + 同义词表；已脱敏（凭据打码）随包分发 |
+| 五工具组 | `timdft_kb_search / kb_show / kb_query / kb_docs / kb_images` | search：AND/OR + 章限定 + 同义词扩展；show：子节/整章全文；query：三库一次扫；docs：附件全文检索；images：语义找图 |
+| TeleAgent 一键注册 | SettingsTab MCP 区"对接 TeleAgent"卡片 | 一键生成 `{mcpServers:{timdft:{url, headers:{Authorization:Bearer <token>}}}}` 配置复制到剪贴板（刚生成的令牌自动填入，否则占位符） |
+
+真机验证（TeleAgent MCP 通道）：kb_search "二层环路" 章 13 命中 13-15；kb_query "云电脑" 三库全中（主库 02-01 + 附件手册 3 篇 + 图片语义 3 张含拓扑描述）。
+
+**五步法向导面板**：未做前端面板——五步法已通过 MCP 工具链完全可操作（dry_run→执行→回读→save 闸门→审计），面板属 UI 糖，按需再做。
+
+**M3 之后**：NSIS 安装包（等用户拍板）、AITS 退役切换（TIMDFT 已可全面替代）、五步法向导面板（可选）。
 
 > AI生成
