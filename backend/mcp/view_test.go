@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestParseView(t *testing.T) {
@@ -338,29 +339,309 @@ func TestExecNetdevUnknownPromptProbeOnlyNeverClimbs(t *testing.T) {
 	}
 }
 
-// save is Y/N-interactive: it pre-aligns to the user view (return echo
-// included in the output) and its confirmation is answered inline the
-// moment the prompt appears.
-func TestExecNetdevSavePrealignsAndAnswersInline(t *testing.T) {
-	dev := newFakeDevice("[H3C]")
-	dev.on("return", "[H3C]return\n<H3C>")
-	dev.on("save", "The current configuration will be written to the device. Continue? [Y/N]")
-	s := newNetdevTestServer(dev)
+// ── convDevice: scripted multi-prompt conversations ──────────────
+//
+// The earlier save test drove a single Y/N prompt with the old fakeDevice,
+// which also returns the SAME full output on every poll regardless of
+// offset — invisible to the old code (which never accumulated), but a
+// contract violation that would defeat the accumulating save loop. convDevice
+// honors the offset contract: polls return the job output FROM the offset,
+// and save jobs dribble it out 3 bytes at a time, splitting every prompt
+// text across chunk boundaries exactly like a slow serial console — so the
+// accumulation and the boundary-proof detection are exercised for real.
 
-	out, _ := s.execNetdevCommand(context.Background(), nil, "s1", "save")
+type convStep struct {
+	out     string // output appended when the step fires
+	trigger string // key token the step waits for ("" fires immediately)
+}
 
-	want := []string{"return", "save"}
-	if wires := dev.wires(); !reflect.DeepEqual(wires, want) {
-		t.Fatalf("wire = %q, want %q", wires, want)
+type convDevice struct {
+	mu      sync.Mutex
+	prompt  string
+	started []string
+	keys    []string
+	script  map[string][]convStep
+
+	cmd      string // active job's command
+	active   bool
+	full     string // accumulated output of the active job
+	step     int    // next fireable step index
+	keyCursor int   // next key token to consume (dialogs consume answers in order)
+}
+
+func newConvDevice(prompt string) *convDevice {
+	return &convDevice{prompt: prompt, script: map[string][]convStep{}}
+}
+
+func (f *convDevice) conv(cmd string, steps ...convStep) *convDevice {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.script[cmd] = steps
+	return f
+}
+
+func (f *convDevice) wires() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.started...)
+}
+
+func (f *convDevice) keyTokens() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.keys...)
+}
+
+func (f *convDevice) StartForeground(sessionID, cmd string, hardLimitMs int) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.started = append(f.started, cmd)
+	f.cmd, f.active, f.full, f.step, f.keyCursor = cmd, true, "", 0, 0
+	switch cmd {
+	case "return":
+		f.prompt = "<H3C>"
+	case "system-view":
+		f.prompt = "[H3C]"
 	}
-	if !reflect.DeepEqual(dev.keys, []string{"y"}) {
-		t.Fatalf("keys = %q, want [y] answered inline", dev.keys)
+	return "conv-job", nil
+}
+
+// nextKeyIs consumes the next typed token when it matches trigger — a real
+// dialog consumes answers in order, so a THIRD step waiting for "y" must not
+// be satisfied by the "y" that answered the FIRST prompt.
+func (f *convDevice) nextKeyIs(trigger string) bool {
+	if f.keyCursor < len(f.keys) && f.keys[f.keyCursor] == trigger {
+		f.keyCursor++
+		return true
 	}
-	if !strings.Contains(out, "return") {
-		t.Fatalf("preamble echo missing from returned output: %q", out)
+	return false
+}
+
+func (f *convDevice) PollForeground(jobID string, offset, max int) ([]byte, []byte, int, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.active {
+		return nil, nil, 1, StateError, fmt.Errorf("no active job")
 	}
-	if !strings.Contains(out, "Continue? [Y/N]") {
-		t.Fatalf("confirmation prompt missing from returned output: %q", out)
+	for f.step < len(f.script[f.cmd]) {
+		st := f.script[f.cmd][f.step]
+		if st.trigger != "" && !f.nextKeyIs(st.trigger) {
+			break
+		}
+		f.full += st.out
+		f.step++
+	}
+	chunk := 3 // save dribbles 3 bytes per poll: every prompt text splits
+	if f.cmd != "save" {
+		chunk = len(f.full) + 1 // settle jobs deliver in one shot
+	}
+	out := ""
+	if offset < len(f.full) {
+		avail := f.full[offset:]
+		if len(avail) > chunk {
+			avail = avail[:chunk]
+		}
+		if max > 0 && len(avail) > max {
+			avail = avail[:max]
+		}
+		out = avail
+	}
+	if f.step >= len(f.script[f.cmd]) && offset+len(out) >= len(f.full) {
+		f.active = false
+		return []byte(out), nil, 0, StateExited, nil
+	}
+	return []byte(out), nil, 0, StateRunning, nil
+}
+
+func (f *convDevice) InterruptForeground(jobID, signal string) error { return nil }
+
+func (f *convDevice) SendKey(sessionID, text, control string, sendEnter bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch {
+	case control == "enter":
+		f.keys = append(f.keys, "<enter>")
+	case control != "":
+		f.keys = append(f.keys, control)
+	case text == "":
+		f.keys = append(f.keys, "<enter>")
+	default:
+		f.keys = append(f.keys, text)
+	}
+	return nil
+}
+
+func (f *convDevice) Capture(sessionID string, tailLines int) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.prompt + " \n", nil
+}
+
+func newConvServer(dev *convDevice) *Server {
+	return &Server{env: Env{
+		Foreground:   dev,
+		SendKey:      dev.SendKey,
+		Capture:      dev.Capture,
+		DeviceName:   func(string) string { return "H3C" },
+		SessionShell: func(string) string { return "" },
+		Policy:       func() Policy { return PolicyBypass },
+	}}
+}
+
+// speedUpSaveFlow shortens the save-flow tunables for tests.
+func speedUpSaveFlow(t *testing.T) {
+	t.Helper()
+	oldIdle, oldEvery, oldSettle := saveFlowIdleLimit, saveFlowPollEvery, saveFlowSettle
+	saveFlowIdleLimit, saveFlowPollEvery, saveFlowSettle = 300*time.Millisecond, 5*time.Millisecond, 20*time.Millisecond
+	t.Cleanup(func() {
+		saveFlowIdleLimit, saveFlowPollEvery, saveFlowSettle = oldIdle, oldEvery, oldSettle
+	})
+}
+
+// h3cSaveDevice builds the full H3C MSR1008 three-prompt save dialog
+// (verbatim from the 2026-12-02 console session).
+func h3cSaveDevice() *convDevice {
+	dev := newConvDevice("[H3C]")
+	dev.conv("return", convStep{out: "[H3C]return\r\n<H3C>"})
+	dev.conv("save",
+		convStep{out: "The current configuration will be written to the device. Continue? [Y/N]"},
+		convStep{out: "\r\nPlease input the file name(*.cfg)[flash:/startup.cfg]\r\n(To leave the existing filename unchanged, press the enter key):", trigger: "y"},
+		convStep{out: "\r\nflash:/startup.cfg exists, overwrite? [Y/N]:", trigger: "<enter>"},
+		convStep{out: "\r\nValidating file. Please wait...\r\nSaved the current configuration to mainboard device successfully.\r\n[H3C]", trigger: "y"},
+	)
+	return dev
+}
+
+// Regression for the 2026-12-02 save-gate incident: the H3C save dialog is
+// THREE prompts (Y/N → file name → overwrite Y/N). Every prompt must be
+// answered inline (y / Enter keeping the default / y), and the returned
+// output must contain the FULL byte stream (the old loop dropped all but
+// the last chunk and answered only the first question, leaving the console
+// in input mode).
+func TestExecNetdevSaveH3CThreePromptFlow(t *testing.T) {
+	speedUpSaveFlow(t)
+	dev := h3cSaveDevice()
+	s := newConvServer(dev)
+
+	out, err := s.execNetdevCommand(context.Background(), nil, "s1", "save")
+	if err != nil {
+		t.Fatalf("err = %v, want nil (full H3C flow)", err)
+	}
+	if wires := dev.wires(); !reflect.DeepEqual(wires, []string{"return", "save"}) {
+		t.Fatalf("wire = %q, want [return save]", wires)
+	}
+	if keys := dev.keyTokens(); !reflect.DeepEqual(keys, []string{"y", "<enter>", "y"}) {
+		t.Fatalf("keys = %q, want [y <enter> y] (every prompt answered)", keys)
+	}
+	for _, want := range []string{"return", "Continue? [Y/N]", "input the file name", "overwrite? [Y/N]", "successfully"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("full output missing %q (accumulation/preamble bug): %q", want, out)
+		}
+	}
+}
+
+// Huawei-style single-prompt save: one y, success marker, no file-name
+// question.
+func TestExecNetdevSaveHuaweiSinglePrompt(t *testing.T) {
+	speedUpSaveFlow(t)
+	dev := newConvDevice("<H3C>") // user view → no preamble
+	dev.conv("save",
+		convStep{out: "Info: The current configuration will be written to the device. Continue? [Y/N]"},
+		convStep{out: "\r\nNow saving the current configuration to the device...\r\nInfo: Save the configuration successfully.\r\n<H3C>", trigger: "y"},
+	)
+	s := newConvServer(dev)
+
+	out, err := s.execNetdevCommand(context.Background(), nil, "s1", "save")
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if wires := dev.wires(); !reflect.DeepEqual(wires, []string{"save"}) {
+		t.Fatalf("wire = %q, want [save] with no preamble from user view", wires)
+	}
+	if keys := dev.keyTokens(); !reflect.DeepEqual(keys, []string{"y"}) {
+		t.Fatalf("keys = %q, want [y]", keys)
+	}
+	if !strings.Contains(out, "successfully") {
+		t.Fatalf("output missing success marker: %q", out)
+	}
+}
+
+// A device that stops producing output mid-dialog must produce an honest
+// error naming the pending prompt — and the unanswered line must NEVER be
+// answered twice (the echo/progress guard): a second y typed into a file
+// name entry would have been taken as the file name.
+func TestSaveFlowStuckDeviceNoDoubleAnswer(t *testing.T) {
+	speedUpSaveFlow(t)
+	dev := newConvDevice("<H3C>")
+	dev.conv("save",
+		convStep{out: "Save current configuration? [Y/N]"},
+		convStep{out: "\r\nnever reached", trigger: "x"}, // never fires
+	)
+	s := newConvServer(dev)
+
+	out, err := s.execNetdevCommand(context.Background(), nil, "s1", "save")
+	if err == nil || !strings.Contains(err.Error(), "incomplete") {
+		t.Fatalf("err = %v, want honest incomplete naming the pending prompt", err)
+	}
+	if !strings.Contains(err.Error(), "[Y/N]") {
+		t.Fatalf("err should name the pending prompt: %v", err)
+	}
+	if keys := dev.keyTokens(); !reflect.DeepEqual(keys, []string{"y"}) {
+		t.Fatalf("keys = %q, want exactly one y (same line never answered twice)", keys)
+	}
+	if !strings.Contains(out, "[Y/N]") {
+		t.Fatalf("output lost: %q", out)
+	}
+}
+
+// The save gate only reports success when the flow verified: device back
+// at its prompt AND a recognized success marker. A dialog that completes
+// silently (no marker) is an error, not an ok.
+func TestSaveGateVerifiedOnlyOnSuccessMarker(t *testing.T) {
+	speedUpSaveFlow(t)
+
+	ok := newConvServer(h3cSaveDevice())
+	_, out, err := ok.toolTimdftSaveGate(context.Background(), nil, saveGateIn{SessionID: "s1"})
+	if err != nil || !out.Answered {
+		t.Fatalf("complete H3C flow: err=%v answered=%v, want nil/true", err, out.Answered)
+	}
+	if !strings.Contains(out.Stdout, "successfully") {
+		t.Fatalf("save gate stdout missing success marker: %q", out.Stdout)
+	}
+
+	dev := newConvDevice("<H3C>")
+	dev.conv("save",
+		convStep{out: "Save? [Y/N]"},
+		convStep{out: "\r\nConfiguration archived.\r\n<H3C>", trigger: "y"}, // no marker
+	)
+	bad := newConvServer(dev)
+	_, _, err2 := bad.toolTimdftSaveGate(context.Background(), nil, saveGateIn{SessionID: "s1"})
+	if err2 == nil || !strings.Contains(err2.Error(), "success marker") {
+		t.Fatalf("unverified save must fail honestly, got %v", err2)
+	}
+}
+
+// capturePrompt must NOT parse mid-output screen text as a prompt
+// ("Description: GE0/0/3 --> PC" is not a user view) — a non-prompt last
+// line yields "" (undeterminable view); only real vendor prompt lines pass.
+func TestCapturePromptRejectsNonPromptLines(t *testing.T) {
+	s := &Server{env: Env{}}
+	s.env.DeviceName = func(sessionID string) string { return "H3C" }
+	s.env.Capture = func(sessionID string, tailLines int) (string, error) {
+		return "Description: GE0/0/3 --> PC\n", nil
+	}
+	if p := s.capturePrompt("s1"); p != "" {
+		t.Fatalf("mid-output text parsed as prompt: %q", p)
+	}
+	if state, _ := parseView(s.capturePrompt("s1"), "H3C"); state != viewUnknown {
+		t.Fatalf("state = %v, want viewUnknown for a mid-output screen", state)
+	}
+
+	s.env.Capture = func(sessionID string, tailLines int) (string, error) {
+		return "some output line\r\n[H3C-GigabitEthernet0/0/1]\n", nil
+	}
+	if p := s.capturePrompt("s1"); p != "[H3C-GigabitEthernet0/0/1]" {
+		t.Fatalf("real vendor prompt rejected: %q", p)
 	}
 }
 

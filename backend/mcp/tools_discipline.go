@@ -344,13 +344,19 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 	// configuration view ([FZ-FW] / [FZ-FW-GigabitEthernet0/0/1]) — sending
 	// save there gets "Error: Unrecognized command". The shared view
 	// aligner (view.go) steps back to the user view first. saveWithPrompt-
-	// Answer then sends save and answers the device's Y/N prompt the
-	// moment it appears (race fix: answering after the job "completes" lost
-	// to the device's own timeout, which defaulted to N).
+	// Answer then drives the WHOLE multi-prompt dialog (Y/N → file name →
+	// overwrite Y/N on H3C; single Y/N on Huawei/Cisco), answering every
+	// prompt inline. The audit and the tool result only say ok when the
+	// flow verified: device back at its prompt AND a recognized success
+	// marker in the output (the discipline: 保存必须看到成功回显).
 	out := saveGateOut{}
-	stdout, answered := s.saveWithPromptAnswer(ctx, in.SessionID, "save")
+	stdout, answered, err := s.saveWithPromptAnswer(ctx, in.SessionID, "save")
 	out.Stdout = stdout
 	out.Answered = answered
+	if err != nil {
+		s.opsAppend("timdft_save_gate", "save", "incomplete")
+		return nil, out, err
+	}
 	s.opsAppend("timdft_save_gate", "save", "ok")
 	return nil, out, nil
 }

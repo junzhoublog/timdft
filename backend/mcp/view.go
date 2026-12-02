@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -116,7 +117,10 @@ func (s *Server) userViewPreamble(sessionID string) string {
 	return ""
 }
 
-// capturePrompt returns the vendor prompt line the terminal sits at.
+// capturePrompt returns the vendor prompt line the terminal sits at — or ""
+// when the last screen line is NOT a vendor prompt (mid-output text like
+// "Description: GE0/0/3 --> PC" must not be parsed as a prompt; the caller
+// then treats the view as undeterminable and navigates nowhere).
 func (s *Server) capturePrompt(sessionID string) string {
 	if s.env.Capture == nil {
 		return ""
@@ -125,7 +129,11 @@ func (s *Server) capturePrompt(sessionID string) string {
 	if err != nil {
 		return ""
 	}
-	return lastPromptLine(txt)
+	line := lastPromptLine(txt)
+	if line == "" || !isNetdevPromptLine(line) {
+		return ""
+	}
+	return line
 }
 
 // runForeground sends one command through the job engine and collects its
@@ -186,10 +194,12 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 
 	switch head := commandHead(cmd); {
 	case head == "save" || head == "reboot" || head == "reload":
-		// Interactive Y/N flow: pre-align to the user view and answer the
-		// confirmation inline the moment it appears.
-		out, _ := s.saveWithPromptAnswer(ctx, sessionID, cmd)
-		return out, nil
+		// Interactive multi-prompt flow (Y/N → file name → overwrite Y/N on
+		// H3C), answered inline as each prompt appears, with an honest
+		// verdict — success only with a back-at-prompt device and (for save)
+		// a recognized success marker.
+		out, _, verr := s.saveWithPromptAnswer(ctx, sessionID, cmd)
+		return out, verr
 	case head == "quit" || head == "return":
 		// Literal navigation — the echo is the receipt.
 		return s.runForeground(ctx, sessionID, cmd, 30000)
@@ -253,46 +263,195 @@ func yNPromptDetected(chunk string) bool {
 	return false
 }
 
-// saveWithPromptAnswer sends cmd (save / reboot / reload — commands whose
-// devices confirm with a Y/N prompt) pre-aligned to the user view, and
-// answers the prompt the MOMENT it appears in the output stream — the poll
-// loop checks every chunk, so the answer lands in milliseconds instead of
-// after the job "completes" (which lost the race against the device's own
-// timeout, defaulting the save to N). The user-view preamble's echo is
-// prepended to the returned output: the caller sees every byte the device
-// emitted (the echo is the receipt). Returns the collected output and
-// whether the prompt was auto-confirmed.
-func (s *Server) saveWithPromptAnswer(ctx context.Context, sessionID, cmd string) (string, bool) {
+// ── Interactive save flow (TIMDFT) ─────────────────────────────────
+//
+// Vendor save dialogs are MULTI-PROMPT conversations, not one question:
+// H3C asks Y/N → file name (Enter = keep default) → overwrite Y/N
+// (observed on an MSR1008 console, 2026-12-02); Huawei/Cisco ask a single
+// Y/N. The earlier loop answered exactly ONE Y/N and dropped every output
+// chunk except the last — the save gate returned {answered:true, stdout:""}
+// while the device sat waiting at the file-name prompt, and the session
+// stayed in input mode where the next business command would have been
+// swallowed as the file name.
+
+// Tunables of the save flow (vars so tests can shorten them).
+var (
+	saveFlowJobHardMs = 90000 // job hard limit: 3 prompts + Validating on slow consoles
+	saveFlowIdleLimit = 25 * time.Second
+	saveFlowHardLimit = 90 * time.Second
+	saveFlowPollEvery = 200 * time.Millisecond
+	saveFlowSettle    = 400 * time.Millisecond // prompt must stop growing before it is answered
+)
+
+// pendingPromptKind classifies what the device is waiting for.
+type pendingPromptKind int
+
+const (
+	promptNone     pendingPromptKind = iota
+	promptYN                         // a Y/N question → answer y
+	promptFilename                   // a file-name entry → Enter keeps the default
+)
+
+// finalUnterminatedLine returns the trailing line of buf that has not been
+// newline-terminated yet — the line a device awaiting input leaves open at
+// its end. Prompt detection lives on THIS line only, so historical output
+// can never trigger an answer and chunk-boundary splits do not matter (the
+// buffer is complete even when a single chunk was not).
+func finalUnterminatedLine(buf string) string {
+	if buf == "" {
+		return ""
+	}
+	if i := strings.LastIndexByte(buf, '\n'); i >= 0 {
+		buf = buf[i+1:]
+	}
+	return buf
+}
+
+// classifyPendingPrompt reports what the device's open final line is asking
+// for, if anything. Y/N wins over file-name: an overwrite question that
+// happens to mention a file name still wants y, while H3C's file-name prompt
+// ("*(.cfg)[flash:/startup.cfg] … (To leave the existing filename unchanged,
+// press the enter key):") carries no Y/N marker.
+func classifyPendingPrompt(tail string) pendingPromptKind {
+	t := strings.TrimSpace(tail)
+	if t == "" {
+		return promptNone
+	}
+	low := strings.ToLower(t)
+	if yNPromptDetected(low) {
+		return promptYN
+	}
+	if strings.Contains(low, "file name") || strings.Contains(low, "filename") {
+		return promptFilename
+	}
+	return promptNone
+}
+
+// saveFlowSuccess reports whether the collected save output carries a
+// vendor success marker (Huawei "Save the configuration successfully",
+// H3C "Saved the current configuration … successfully", Cisco "[OK]").
+func saveFlowSuccess(buf string) bool {
+	low := strings.ToLower(buf)
+	for _, m := range []string{"successfully", "[ok]", "saved the current configuration"} {
+		if strings.Contains(low, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// tailSnippet returns the last ≤160 bytes of buf for honest error messages.
+func tailSnippet(buf string) string {
+	if len(buf) <= 160 {
+		return buf
+	}
+	return "…" + buf[len(buf)-160:]
+}
+
+// saveFlowVerdict judges the ended interactive flow honestly: a device left
+// waiting at a prompt is never a success, and a save without a recognized
+// success marker is not a save (the discipline: 保存必须看到成功回显).
+func (s *Server) saveFlowVerdict(cmd, buf, state string) error {
+	tail := finalUnterminatedLine(buf)
+	if classifyPendingPrompt(tail) != promptNone {
+		if s.env.SendKey == nil {
+			return fmt.Errorf("%s: device waiting at %q with no key channel to answer", cmd, tail)
+		}
+		return fmt.Errorf("%s incomplete: device last seen waiting at %q", cmd, tail)
+	}
+	if commandHead(cmd) == "save" && !saveFlowSuccess(buf) {
+		return fmt.Errorf("save ended (%s) without a recognized success marker; verify the device manually, tail: %q", state, tailSnippet(buf))
+	}
+	return nil
+}
+
+// saveWithPromptAnswer drives a full interactive save/reboot dialog until
+// the device is done: it pre-aligns to the user view, sends cmd, and answers
+// EVERY prompt as it appears — y for Y/N questions, Enter (keeping the
+// vendor's default file name) for file-name entries (H3C's three-prompt
+// flow; Huawei/Cisco's single prompt). Detection runs on the accumulated
+// buffer's unterminated final line, so a prompt split across chunks on a
+// slow serial link is still seen; each answer is remembered by buffer
+// position and only re-armed after a newline beyond it, so the device's echo
+// never makes the same prompt be answered twice. All output ever received
+// is returned (the echo is the receipt). The verdict comes from
+// saveFlowVerdict: success is only claimed with the device back at its
+// prompt AND (for save) a recognized success marker in the output.
+// Returns the full collected output, whether any prompt was auto-confirmed,
+// and the honest verdict error (nil = completed).
+func (s *Server) saveWithPromptAnswer(ctx context.Context, sessionID, cmd string) (string, bool, error) {
 	preamble := s.sendPreamble(ctx, sessionID, s.userViewPreamble(sessionID))
 	if s.env.Foreground == nil {
-		return preamble, false
+		return preamble, false, fmt.Errorf("foreground job engine unavailable")
 	}
-	jobID, err := s.env.Foreground.StartForeground(sessionID, cmd, 30000)
+	// Multi-prompt dialogs on slow consoles need a longer window than a
+	// single command.
+	jobID, err := s.env.Foreground.StartForeground(sessionID, cmd, saveFlowJobHardMs)
 	if err != nil {
-		return "", false
+		return preamble, false, err
 	}
-	offset := 0
-	answered := false
-	deadline := time.Now().Add(35 * time.Second)
+	var buf []byte
+	answered := false // at least one prompt auto-confirmed
+	answeredAt := -1  // buffer length at the last answer; -1 = free to answer
+	lastProgress := time.Now()
+	deadline := time.Now().Add(saveFlowHardLimit)
+	// A pending prompt is only answered once its line has stopped growing
+	// for the settle window: a line still being PRINTED (H3C's two-line
+	// file-name question, "…[flash:/startup.cfg]" then "press the enter
+	// key):") must not be mistaken for a prompt awaiting input — answering
+	// mid-print sent an extra Enter early in the dialog.
+	candidate := ""
+	candidateSince := time.Now()
 	for {
-		stdout, _, _, state, err := s.env.Foreground.PollForeground(jobID, offset, DefaultMaxOutput)
-		if err != nil || state == StateExited || state == StateError ||
-			state == StateSessionClosed {
-			return preamble + string(stdout), answered
+		chunk, _, _, state, perr := s.env.Foreground.PollForeground(jobID, len(buf), DefaultMaxOutput)
+		if len(chunk) > 0 {
+			buf = append(buf, chunk...)
+			lastProgress = time.Now()
 		}
-		if !answered && s.env.SendKey != nil && yNPromptDetected(string(stdout)) {
-			if err := s.env.SendKey(sessionID, "y", "", true); err == nil {
-				answered = true
+		if perr != nil || state == StateExited || state == StateError ||
+			state == StateTimeout || state == StateSessionClosed {
+			return preamble + string(buf), answered, s.saveFlowVerdict(cmd, string(buf), state)
+		}
+		// The device's answer echo / following output beyond the last answer
+		// (a newline) re-arms answering: the next prompt may be a different
+		// one, but the same line is never answered twice.
+		if answeredAt >= 0 && bytes.IndexByte(buf[answeredAt:], '\n') >= 0 {
+			answeredAt = -1
+		}
+		if tail := finalUnterminatedLine(string(buf)); classifyPendingPrompt(tail) != promptNone {
+			if tail != candidate {
+				candidate, candidateSince = tail, time.Now()
+			} else if answeredAt < 0 && s.env.SendKey != nil && time.Since(candidateSince) >= saveFlowSettle {
+				switch classifyPendingPrompt(tail) {
+				case promptYN:
+					if err := s.env.SendKey(sessionID, "y", "", true); err == nil {
+						answered, answeredAt = true, len(buf)
+					}
+				case promptFilename:
+					// Enter keeps the vendor's default file name. SendKey with
+					// empty text is rejected at the app layer — Enter is a
+					// control key.
+					if err := s.env.SendKey(sessionID, "", "enter", false); err == nil {
+						answered, answeredAt = true, len(buf)
+					}
+				}
+				candidate = "" // answered; wait for the next distinct prompt line
 			}
+		} else {
+			candidate = ""
 		}
-		offset += len(stdout)
 		if time.Now().After(deadline) {
-			return preamble + string(stdout), answered
+			return preamble + string(buf), answered, s.saveFlowVerdict(cmd, string(buf), "deadline")
+		}
+		// A device that stops producing output without finishing is stuck —
+		// end honestly instead of spinning to the hard limit.
+		if time.Since(lastProgress) > saveFlowIdleLimit {
+			return preamble + string(buf), answered, s.saveFlowVerdict(cmd, string(buf), "idle")
 		}
 		select {
 		case <-ctx.Done():
-			return preamble + string(stdout), answered
-		case <-time.After(200 * time.Millisecond):
+			return preamble + string(buf), answered, s.saveFlowVerdict(cmd, string(buf), "cancelled")
+		case <-time.After(saveFlowPollEvery):
 		}
 	}
 }
