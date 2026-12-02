@@ -288,11 +288,19 @@ func (s *Server) toolUnitermExecFg(ctx context.Context, req *mcp.CallToolRequest
 	// reset saved-configuration are destructive there even though the shell
 	// classifier has never heard of them. Sessions with a shell (SSH to
 	// Linux, local terminals) keep the shell classifier.
-	if s.env.SessionShell != nil && s.env.SessionShell(in.SessionID) == "" {
+	netdev := s.env.SessionShell != nil && s.env.SessionShell(in.SessionID) == ""
+	if netdev {
 		risk = classifyNetdevCommand(in.Command)
 	}
 	if err := s.gateExec(ctx, req, in.SessionID, in.Command, risk); err != nil {
 		return nil, unitermExecOut{}, err
+	}
+	// Network-device sessions: align the terminal's view with what the
+	// command expects before sending it (view.go) — save/ping from a config
+	// view step back first, interface/vlan from the user view enter the
+	// system view first.
+	if netdev {
+		s.sendPreamble(ctx, in.SessionID, s.alignBeforeExec(in.SessionID, in.Command))
 	}
 	if err := validateLineLimits(in.HeadLines, in.TailLines); err != nil {
 		return nil, unitermExecOut{}, err

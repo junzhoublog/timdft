@@ -103,9 +103,8 @@ type saveGateIn struct {
 }
 
 type saveGateOut struct {
-	Stdout      string `json:"stdout"`
-	Answered    bool   `json:"answered"`               // whether a y/n prompt was auto-confirmed
-	SteppedBack bool   `json:"stepped_back,omitempty"` // return was sent first (config view detected)
+	Stdout   string `json:"stdout"`
+	Answered bool   `json:"answered"` // whether a y/n prompt was auto-confirmed
 }
 
 // opsDir resolves the operation-log directory (nil-safe).
@@ -196,7 +195,9 @@ func (s *Server) pollForeground(ctx context.Context, jobID string, timeoutMs int
 
 // execOneLine sends one script line through the job engine, gates danger
 // lines through the approval dialog, and returns the collected output.
-// Confirmation lines ('y') are sent verbatim without grading.
+// Confirmation lines ('y') are sent verbatim without grading. Before the
+// command itself, the terminal's view is aligned with what the command
+// expects (view.go) so a script can start from any view state.
 func (s *Server) execOneLine(ctx context.Context, req *mcp.CallToolRequest, sessionID string, line discipline.ScriptLine) (string, error) {
 	if line.Kind == discipline.KindCommand {
 		risk := classifyNetdevCommand(line.Command)
@@ -205,6 +206,7 @@ func (s *Server) execOneLine(ctx context.Context, req *mcp.CallToolRequest, sess
 				return "", err
 			}
 		}
+		s.sendPreamble(ctx, sessionID, s.alignBeforeExec(sessionID, line.Command))
 	}
 	jobID, err := s.env.Foreground.StartForeground(sessionID, line.Command, 30000)
 	if err != nil {
@@ -343,19 +345,10 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 	}
 	// Vendor save only works from the user view (<FZ-FW>), never from a
 	// configuration view ([FZ-FW] / [FZ-FW-GigabitEthernet0/0/1]) — sending
-	// save there gets "Error: Unrecognized command". Detect the prompt and
-	// step back to the user view first.
+	// save there gets "Error: Unrecognized command". The shared view
+	// aligner (view.go) steps back to the user view first.
 	out := saveGateOut{}
-	if s.env.Capture != nil {
-		if txt, err := s.env.Capture(in.SessionID, 5); err == nil {
-			if line := lastPromptLine(txt); strings.HasPrefix(line, "[") {
-				if jobID, err := s.env.Foreground.StartForeground(in.SessionID, "return", 10000); err == nil {
-					s.pollForeground(ctx, jobID, 12000) // best-effort; errors ignored
-					out.SteppedBack = true
-				}
-			}
-		}
-	}
+	s.sendPreamble(ctx, in.SessionID, s.alignBeforeExec(in.SessionID, "save"))
 	jobID, err := s.env.Foreground.StartForeground(in.SessionID, "save", 30000)
 	if err != nil {
 		return nil, out, err
