@@ -244,6 +244,7 @@
           <el-select v-model="settingsStore.settings.theme" @change="settingsStore.save()">
             <el-option :label="t('settings.themeDark')" value="dark" />
             <el-option :label="t('settings.themeDeepBlue')" value="deep-blue" />
+            <el-option :label="t('settings.themeTelecomRed')" value="telecom-red" />
             <el-option :label="t('settings.themeLight')" value="light" />
             <el-option :label="t('settings.themeSystem')" value="system" />
           </el-select>

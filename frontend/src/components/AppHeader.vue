@@ -308,6 +308,7 @@ const themeOptions = computed(() => [
   { value: 'system' as const, label: t('settings.themeSystem') },
   { value: 'dark' as const, label: t('settings.themeDark') },
   { value: 'deep-blue' as const, label: t('settings.themeDeepBlue') },
+  { value: 'telecom-red' as const, label: t('settings.themeTelecomRed') },
   { value: 'light' as const, label: t('settings.themeLight') },
 ])
 
