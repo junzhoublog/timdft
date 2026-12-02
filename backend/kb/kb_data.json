@@ -680,7 +680,7 @@
             },
             {
               "p": 0,
-              "t": "1.演示账号hezefei/Ab5524586!@#"
+              "t": "1.演示账号［演示账号已脱敏，见云脉平台开通资料］"
             },
             {
               "p": 0,
@@ -688,7 +688,7 @@
             },
             {
               "p": 0,
-              "t": "登录账号: 189****7364初始密码: Bz159357@.客户端下载地址: https://sase.ctct.cn/download#QRMMoSvCVNIC"
+              "t": "登录凭证已全部脱敏，见云脉平台开通资料（客户端下载入口: https://sase.ctct.cn/download）"
             },
             {
               "p": 0,
@@ -700,7 +700,7 @@
             },
             {
               "p": 0,
-              "t": "登录账号: 189****7364 初始密码: Bz159357@. 客户端下载地址: https://sase.ctct.cn/download#MsGcKttGXXoq"
+              "t": "登录凭证已全部脱敏，见云脉平台开通资料（客户端下载入口: https://sase.ctct.cn/download）客户端下载地址: https://sase.ctct.cn/download"
             },
             {
               "p": 0,
@@ -6598,7 +6598,7 @@
             },
             {
               "p": 0,
-              "t": "[H3C-luser-manage-admin]password simpleAHdianxin@2020"
+              "t": "[H3C-luser-manage-admin]password simple［已脱敏，见内部原始资料］"
             },
             {
               "p": 0,
@@ -6614,7 +6614,7 @@
             },
             {
               "p": 0,
-              "t": "- 输入BootROM密码。对于较新版本（V100R006C03及之后）的设备，默认密码通常是Admin@huawei.com。旧版本可能是huawei或9300。"
+              "t": "- 输入BootROM密码。对于较新版本（V100R006C03及之后）的设备，默认密码通常是［已脱敏，见华为官方设备文档］。旧版本可能是huawei或9300。"
             },
             {
               "p": 0,
@@ -6654,7 +6654,7 @@
             },
             {
               "p": 0,
-              "t": "password cipher $1a$#3SN(eX9KN$ihYh1sZhAB/c^>A^R>EPW'v]%K#`BQ@)HW+|TUfL$"
+              "t": "password cipher ［已脱敏］"
             },
             {
               "p": 0,
@@ -6678,7 +6678,7 @@
             },
             {
               "p": 0,
-              "t": "set authentication password cipher YourNewPassword"
+              "t": "set authentication password cipher ［已脱敏］"
             }
           ],
           "attachments": [],

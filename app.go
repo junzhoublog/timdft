@@ -16,6 +16,7 @@ import (
 	"github.com/junzhoublog/timdft/backend/firewall"
 	"github.com/junzhoublog/timdft/backend/importer"
 	"github.com/junzhoublog/timdft/backend/k8s"
+	"github.com/junzhoublog/timdft/backend/kb"
 	"github.com/junzhoublog/timdft/backend/localsrv"
 	"github.com/junzhoublog/timdft/backend/log"
 	"github.com/junzhoublog/timdft/backend/mcp"
@@ -481,6 +482,11 @@ func (a *App) initStores(dataDir string, upgrade bool) {
 	if installed := installBuiltinSkills(dataDir); len(installed) > 0 {
 		log.Writef("Installed builtin skills: %v", installed)
 	}
+	// TIMDFT: knowledge-base disk layer — the embedded JSONs materialize
+	// into <dataDir>/kb/ on first use and the disk copy is authoritative
+	// afterwards, so dropping new JSONs there updates the kb tools without
+	// rebuilding the binary.
+	kb.SetDataDir(filepath.Join(dataDir, "kb"))
 	a.commandsStore = store.NewCommandsStore(dataDir)
 	a.tunnelStore = store.NewTunnelStore(dataDir)
 	a.localStateStore = store.NewLocalStateStore(dataDir)

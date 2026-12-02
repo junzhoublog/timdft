@@ -2,14 +2,22 @@
 // (274-page survey/delivery/fault library + 83 attachment manuals + 375 image
 // semantic descriptions) and exposes keyword search, section reads and
 // three-library queries. Pure data + logic, no terminal dependency.
+//
+// Data layering: the embedded JSONs are the shipping baseline. On first use
+// they are materialized into <dataDir>/kb/ (see SetDataDir), and from then on
+// the disk copy is authoritative — external updates drop new JSONs there and
+// take effect without recompiling the binary.
 package kb
 
 import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 //go:embed kb_data.json
@@ -29,6 +37,83 @@ var imageDescJSON []byte
 
 //go:embed synonyms.json
 var synonymsJSON []byte
+
+// kbFiles maps the six data file names to their embedded baselines.
+var kbFiles = map[string][]byte{
+	"kb_data.json":           kbDataJSON,
+	"attachments_index.json": attachmentsIndexJSON,
+	"attachments_docs.json":  attachmentsDocsJSON,
+	"images_index.json":      imagesIndexJSON,
+	"image_desc.json":        imageDescJSON,
+	"synonyms.json":          synonymsJSON,
+}
+
+// dataDir is the runtime knowledge-base directory (disk layer). Empty means
+// "embedded only" (tests, or the app before SetDataDir).
+var (
+	dataMu   sync.Mutex
+	dataDir  string
+	material bool // materialize the baseline into dataDir on first use
+)
+
+// SetDataDir points the package at its runtime directory. On first use (or
+// when a file is missing) the embedded baseline is materialized there; the
+// disk copy is then authoritative. Passing an empty dir returns to
+// embedded-only mode. Safe to call once at startup.
+func SetDataDir(dir string) {
+	dataMu.Lock()
+	defer dataMu.Unlock()
+	dataDir = dir
+	material = dir != ""
+}
+
+// readKB returns the raw bytes of one knowledge-base file: the disk copy
+// when present, otherwise the embedded baseline (materializing first when
+// a data dir is set).
+func readKB(name string) []byte {
+	dataMu.Lock()
+	dir, mat := dataDir, material
+	dataMu.Unlock()
+	if dir != "" {
+		p := filepath.Join(dir, name)
+		if b, err := os.ReadFile(p); err == nil {
+			return b
+		}
+		if mat {
+			if base, ok := kbFiles[name]; ok {
+				_ = os.MkdirAll(dir, 0o755)
+				if err := os.WriteFile(p, base, 0o644); err == nil {
+					return base
+				}
+			}
+		}
+	}
+	if b, ok := kbFiles[name]; ok {
+		return b
+	}
+	return nil
+}
+
+// KBVersion returns the loaded library's build marker (meta.built) and the
+// effective layer ("disk" / "embedded") — shown in settings for update
+// visibility.
+func KBVersion() (built string, layer string) {
+	var data KBData
+	if err := json.Unmarshal(readKB("kb_data.json"), &data); err == nil {
+		if v, ok := data.Meta["built"].(string); ok {
+			built = v
+		}
+	}
+	dataMu.Lock()
+	dir := dataDir
+	dataMu.Unlock()
+	if dir != "" {
+		if _, err := os.Stat(filepath.Join(dir, "kb_data.json")); err == nil {
+			return built, "disk"
+		}
+	}
+	return built, "embedded"
+}
 
 // ── Main library ─────────────────────────────────────────────────────
 
@@ -77,7 +162,7 @@ func Load() error {
 		return nil
 	}
 	var data KBData
-	if err := json.Unmarshal(kbDataJSON, &data); err != nil {
+	if err := json.Unmarshal(readKB("kb_data.json"), &data); err != nil {
 		return fmt.Errorf("parse kb_data.json: %w", err)
 	}
 	loaded = &data
@@ -144,7 +229,7 @@ var synonymIndex = map[string][]string{}
 
 func loadSynonyms() {
 	var syn map[string][]string
-	if err := json.Unmarshal(synonymsJSON, &syn); err != nil {
+	if err := json.Unmarshal(readKB("synonyms.json"), &syn); err != nil {
 		return
 	}
 	synonymIndex = syn

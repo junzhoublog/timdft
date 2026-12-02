@@ -36,7 +36,7 @@ func loadAttachments() {
 		return
 	}
 	var idx AttIndex
-	if err := json.Unmarshal(attachmentsIndexJSON, &idx); err == nil {
+	if err := json.Unmarshal(readKB("attachments_index.json"), &idx); err == nil {
 		for _, a := range idx.Attachments {
 			attIndex = append(attIndex, struct {
 				Name  string `json:"name"`
@@ -47,7 +47,7 @@ func loadAttachments() {
 	var docs struct {
 		Docs []AttDoc `json:"docs"`
 	}
-	if err := json.Unmarshal(attachmentsDocsJSON, &docs); err == nil {
+	if err := json.Unmarshal(readKB("attachments_docs.json"), &docs); err == nil {
 		attDocs = docs.Docs
 	}
 }
@@ -111,7 +111,7 @@ func loadImages() {
 	var data struct {
 		Descs map[string]string `json:"descs"`
 	}
-	if err := json.Unmarshal(imageDescJSON, &data); err != nil {
+	if err := json.Unmarshal(readKB("image_desc.json"), &data); err != nil {
 		return
 	}
 	for id, desc := range data.Descs {
