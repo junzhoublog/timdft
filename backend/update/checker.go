@@ -449,10 +449,12 @@ func checksumsFor(primary, mirror *release) map[string]string {
 // classifyAsset buckets an asset name by its update payload kind. Any .zip is
 // treated as portable (Windows portable zip and the macOS bare-binary zip);
 // .deb/.rpm are installed through the system package manager; .dmg is a
-// manual-install artifact and lands in "other".
+// manual-install artifact and lands in "other". Windows installers follow
+// both the upstream naming (uniterm-style "…-windows-amd64-installer-v1.exe")
+// and TIMDFT's NSIS output ("TIMDFT-amd64-installer.exe").
 func classifyAsset(name string) string {
 	switch {
-	case strings.Contains(name, "-installer-") && strings.HasSuffix(name, ".exe"):
+	case (strings.Contains(name, "-installer-") || strings.Contains(name, "-installer.")) && strings.HasSuffix(name, ".exe"):
 		return "installer"
 	case strings.HasSuffix(name, ".zip"):
 		return "portable"
@@ -467,14 +469,18 @@ func classifyAsset(name string) string {
 }
 
 // assetMatchesPlatform reports whether the asset targets the given OS/arch.
-// Asset names are anchored to the timdft-<os>-<arch>- prefix.
+// Accepts the full upstream naming (timdft-<os>-<arch>-…) and TIMDFT's NSIS
+// output (TIMDFT-<arch>-installer.exe: Windows-only, arch-anchored).
 func assetMatchesPlatform(osName, arch, name string) bool {
 	switch osName {
 	case "windows", "linux", "darwin":
 	default:
 		return false
 	}
-	return strings.HasPrefix(name, "timdft-"+osName+"-"+arch+"-")
+	if strings.HasPrefix(name, "timdft-"+osName+"-"+arch+"-") {
+		return true
+	}
+	return osName == "windows" && strings.EqualFold(name, "TIMDFT-"+arch+"-installer.exe")
 }
 
 // kindPreference returns the asset kinds usable for a channel, best first.

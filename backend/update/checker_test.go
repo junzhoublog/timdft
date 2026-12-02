@@ -63,6 +63,7 @@ func TestClassifyAsset(t *testing.T) {
 		want string
 	}{
 		{"timdft-windows-amd64-installer-v1.9.2.exe", "installer"},
+		{"TIMDFT-amd64-installer.exe", "installer"},
 		{"timdft-windows-arm64-portable-v1.9.2.zip", "portable"},
 		{"timdft-darwin-arm64-v1.9.2.zip", "portable"},
 		{"timdft-linux-amd64-v1.9.2.tar.gz", "binary-tar.gz"},
@@ -93,6 +94,10 @@ func TestAssetMatchesPlatform(t *testing.T) {
 		// "<os>-<arch>-" must not match.
 		{"windows", "amd64", "other-timdft-windows-amd64-portable-v1.9.2.zip", false},
 		{"windows", "amd64", "checksums.txt", false},
+		// TIMDFT's own NSIS naming.
+		{"windows", "amd64", "TIMDFT-amd64-installer.exe", true},
+		{"windows", "arm64", "TIMDFT-amd64-installer.exe", false},
+		{"linux", "amd64", "TIMDFT-amd64-installer.exe", false},
 	}
 	for _, c := range cases {
 		if got := assetMatchesPlatform(c.os, c.arch, c.name); got != c.want {
