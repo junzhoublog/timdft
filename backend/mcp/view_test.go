@@ -26,6 +26,30 @@ func TestParseView(t *testing.T) {
 	}
 }
 
+func TestYNPromptDetection(t *testing.T) {
+	yes := []string{
+		"Are you sure to continue?[Y/N]",
+		"The current configuration will be written to the device. Continue? (y/n)",
+		"System will reboot, continue?[y/n]",
+		"Are you sure?",
+	}
+	for _, s := range yes {
+		if !yNPromptDetected(s) {
+			t.Errorf("yNPromptDetected(%q) = false, want true", s)
+		}
+	}
+	no := []string{
+		"Info: The current configuration will be written to hda1:/vrpcfg.zip",
+		"<FZ-FW>",
+		"Error: Unrecognized command found at '^' position.",
+	}
+	for _, s := range no {
+		if yNPromptDetected(s) {
+			t.Errorf("yNPromptDetected(%q) = true, want false", s)
+		}
+	}
+}
+
 func TestAlignBeforeExecRules(t *testing.T) {
 	s := &Server{env: Env{}}
 	s.env.DeviceName = func(sessionID string) string { return "FZ-FW" }

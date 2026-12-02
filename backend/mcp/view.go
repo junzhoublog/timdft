@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/junzhoublog/timdft/backend/discipline"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -205,9 +206,19 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 			if isAlignmentOnly(cmd) {
 				return s.sendPreamble(ctx, sessionID, "return"), nil
 			}
+			// save / reboot ask a Y/N question: answer it inline the moment it
+			// appears (saveWithPromptAnswer), not after the command completes.
+			if head == "save" || head == "reboot" {
+				out, _ := s.saveWithPromptAnswer(ctx, sessionID, cmd)
+				return out, nil
+			}
 			s.sendPreamble(ctx, sessionID, "return")
 			return s.runForeground(ctx, sessionID, cmd, 30000)
 		default:
+			if head == "save" || head == "reboot" {
+				out, _ := s.saveWithPromptAnswer(ctx, sessionID, cmd)
+				return out, nil
+			}
 			return s.runForeground(ctx, sessionID, cmd, 30000)
 		}
 	}
@@ -234,6 +245,61 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 			return stdout, err
 		}
 		return stdout, fmt.Errorf("command %q not valid from any view", cmd)
+	}
+}
+
+// yNPromptDetected reports whether a chunk of output carries a device Y/N
+// confirmation prompt (Huawei save: "Are you sure to continue?[Y/N]").
+func yNPromptDetected(chunk string) bool {
+	low := strings.ToLower(chunk)
+	for _, m := range []string{"y/n", "yes/no", "continue?", "confirm?",
+		"sure to continue", "are you sure"} {
+		if strings.Contains(low, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// saveWithPromptAnswer sends cmd (save / reboot — commands whose devices
+// confirm with a Y/N prompt) after view alignment, and answers the prompt
+// the MOMENT it appears in the output stream — the poll loop checks every
+// chunk, so the answer lands in milliseconds instead of after the job
+// "completes" (which lost the race against the device's own timeout,
+// defaulting the save to N). Returns the collected output and whether the
+// prompt was auto-confirmed.
+func (s *Server) saveWithPromptAnswer(ctx context.Context, sessionID, cmd string) (string, bool) {
+	s.sendPreamble(ctx, sessionID, s.alignBeforeExec(sessionID, cmd))
+	if s.env.Foreground == nil {
+		return "", false
+	}
+	jobID, err := s.env.Foreground.StartForeground(sessionID, cmd, 30000)
+	if err != nil {
+		return "", false
+	}
+	offset := 0
+	answered := false
+	deadline := time.Now().Add(35 * time.Second)
+	for {
+		stdout, _, _, state, err := s.env.Foreground.PollForeground(jobID, offset, DefaultMaxOutput)
+		if err != nil || state == StateExited || state == StateError ||
+			state == StateSessionClosed {
+			return string(stdout), answered
+		}
+		if !answered && s.env.SendKey != nil && yNPromptDetected(string(stdout)) {
+			if err := s.env.SendKey(sessionID, "y", "", true); err == nil {
+				answered = true
+			}
+		}
+		offset += len(stdout)
+		if time.Now().After(deadline) {
+			return string(stdout), answered
+		}
+		select {
+		case <-ctx.Done():
+			return string(stdout), answered
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 }
 

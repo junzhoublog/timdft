@@ -343,30 +343,14 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 	// Vendor save only works from the user view (<FZ-FW>), never from a
 	// configuration view ([FZ-FW] / [FZ-FW-GigabitEthernet0/0/1]) — sending
 	// save there gets "Error: Unrecognized command". The shared view
-	// aligner (view.go) steps back to the user view first.
+	// aligner (view.go) steps back to the user view first. saveWithPrompt-
+	// Answer then sends save and answers the device's Y/N prompt the
+	// moment it appears (race fix: answering after the job "completes" lost
+	// to the device's own timeout, which defaulted to N).
 	out := saveGateOut{}
-	s.sendPreamble(ctx, in.SessionID, s.alignBeforeExec(in.SessionID, "save"))
-	jobID, err := s.env.Foreground.StartForeground(in.SessionID, "save", 30000)
-	if err != nil {
-		return nil, out, err
-	}
-	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, 35000)
-	out.Stdout = string(stdout)
-	if state != StateExited {
-		return nil, out, fmt.Errorf("save did not complete (state=%s)", state)
-	}
-	// Huawei/H3C save asks "The current configuration will be saved to the
-	// device. Continue? (y/n)" — answer it when the prompt appears.
-	low := strings.ToLower(string(stdout))
-	if strings.Contains(low, "y/n") || strings.Contains(low, "yes/no") ||
-		strings.Contains(low, "continue?") || strings.Contains(low, "confirm?") {
-		if s.env.SendKey != nil {
-			if err := s.env.SendKey(in.SessionID, "y", "", true); err == nil {
-				out.Answered = true
-				out.Stdout += "\n[auto-confirmed y]"
-			}
-		}
-	}
+	stdout, answered := s.saveWithPromptAnswer(ctx, in.SessionID, "save")
+	out.Stdout = stdout
+	out.Answered = answered
 	s.opsAppend("timdft_save_gate", "save", "ok")
 	return nil, out, nil
 }
