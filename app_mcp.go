@@ -67,10 +67,12 @@ func (a *App) ensureMCPServer() *mcp.Server {
 			Capture:         a.CaptureScreen,
 			SendKey:         a.SendKey,
 			Collect:         a.StartForegroundCapture,
-			SessionShell:    a.mcpSessionShell,
-			DeviceName:      a.mcpDeviceName,
-			OpsLogDir:       a.mcpOpsDir,
-			BackupsDir:      a.mcpBackupsDir,
+SessionShell:    a.mcpSessionShell,
+			DeviceName:       a.mcpDeviceName,
+			OpsLogDir:        a.mcpOpsDir,
+			BackupsDir:       a.mcpBackupsDir,
+			SkillsList:       a.mcpListSkills,
+			SkillRead:        a.mcpReadSkill,
 		}
 		a.mcpServer = mcp.NewServer(env)
 	})
@@ -405,6 +407,37 @@ func (a *App) mcpOpsDir() string {
 		return filepath.Join(dir, "TIMDFT", "operations")
 	}
 	return ""
+}
+
+// mcpListSkills lists installed skills for the MCP tool surface.
+func (a *App) mcpListSkills() ([]mcp.SkillMeta, error) {
+	if a.skillsStore == nil {
+		return nil, nil
+	}
+	metas, err := a.skillsStore.List()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]mcp.SkillMeta, 0, len(metas))
+	for _, m := range metas {
+		out = append(out, mcp.SkillMeta{
+			Name: m.Name, Description: m.Description, IsSystem: m.IsSystem,
+			HasReferences: m.HasReferences, ScriptCount: m.ScriptCount,
+			ModelInvocable: m.ModelInvocable,
+		})
+	}
+	return out, nil
+}
+
+// mcpReadSkill reads one file inside an installed skill (SKILL.md by default).
+func (a *App) mcpReadSkill(name, relPath string) (string, error) {
+	if a.skillsStore == nil {
+		return "", fmt.Errorf("skills store not initialized")
+	}
+	if relPath == "" {
+		relPath = "SKILL.md"
+	}
+	return a.skillsStore.GetSkillFile(name, relPath)
 }
 
 // mcpBackupsDir returns the first-login backup directory.

@@ -476,6 +476,11 @@ func (a *App) initStores(dataDir string, upgrade bool) {
 	a.quickCommandsStore = store.NewQuickCommandsStore(dataDir)
 	a.notesStore = store.NewNotesStore(dataDir)
 	a.skillsStore = store.NewSkillsStore(dataDir)
+	// TIMDFT: ship the three telecom I&M skills as built-in system skills —
+	// installed into skills/.system/ on first run (never overwrites user edits).
+	if installed := installBuiltinSkills(dataDir); len(installed) > 0 {
+		log.Writef("Installed builtin skills: %v", installed)
+	}
 	a.commandsStore = store.NewCommandsStore(dataDir)
 	a.tunnelStore = store.NewTunnelStore(dataDir)
 	a.localStateStore = store.NewLocalStateStore(dataDir)

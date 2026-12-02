@@ -74,6 +74,9 @@ func (s *Server) registerTools(srv *mcp.Server) {
 
 	// ── TIMDFT knowledge base group (search / show / query / docs / images) ──
 	s.registerKBTools(srv)
+
+	// ── TIMDFT skills group (list / read built-in telecom I&M skills) ──
+	s.registerSkillTools(srv)
 }
 
 // ── Inputs / outputs ────────────────────────────────────────────

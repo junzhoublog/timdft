@@ -67,6 +67,16 @@ type FileEntry struct {
 // session id. Injected by the App layer.
 type CommandFunc func(commandID string) (sessionID string, exec SSHExecutor, ok bool)
 
+// SkillMeta is one installed skill, as seen through the MCP tool surface.
+type SkillMeta struct {
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	IsSystem       bool   `json:"isSystem"`
+	HasReferences  bool   `json:"hasReferences"`
+	ScriptCount    int    `json:"scriptCount"`
+	ModelInvocable bool   `json:"modelInvocable"`
+}
+
 // Env is everything the MCP server needs from the app. All fields are
 // read-only after Start.
 type Env struct {
@@ -137,6 +147,10 @@ type Env struct {
 	// BackupsDir returns the directory for first-login configuration
 	// backups; "" disables backups.
 	BackupsDir func() string
+	// SkillsList returns the installed skill metas (name/description/…).
+	SkillsList func() ([]SkillMeta, error)
+	// SkillRead returns one file inside a skill (SKILL.md by default).
+	SkillRead func(name, relPath string) (string, error)
 }
 
 // ForegroundJobs is the unified async-job surface for the live-PTY (foreground)

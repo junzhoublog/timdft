@@ -1,0 +1,645 @@
+{
+ "meta": {
+  "title": "勘察设计与交付故障知识库-附件链接索引",
+  "built": "2026-11-27",
+  "pdf": "勘察设计与交付故障知识库.pdf",
+  "pdf_pages": 274,
+  "uri_links_total": 295,
+  "attachments_matched": 87,
+  "multi_name_lines_skipped": 7,
+  "notes": [
+   "📎 附件原 PDF 未内嵌文件本体, 链接为语雀附件下载地址, 需相应知识库访问权限/登录态。",
+   "同名附件多处引用合并为一条, pages 记录全部出现页码。",
+   "重建: python scripts/build_kb_attachments.py --pdf <原PDF>。",
+   "索引含内部资料地址, 仅限本机授权使用; 分享技能包前酌情删除本索引。"
+  ]
+ },
+ "items": [
+  {
+   "name": "打印机重定向操作文档-0618-终端安装打印机驱动已经可用 终端云电脑都是win.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1754375781448-3dfffdbd-9b4e-4c40-b044-1601e60b20fd.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    4
+   ]
+  },
+  {
+   "name": "网络打印机使用方法-云电脑安装打印机驱动 终端和打印机网络通.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1754375792626-44c1647c-c8b7-45e9-8e51-d01bdab555a8.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    4
+   ]
+  },
+  {
+   "name": "账号激活指引.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1754375814545-77778e63-a752-48dd-827d-002867356f0f.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    4
+   ]
+  },
+  {
+   "name": "天翼云电脑安装交付.pptx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pptx/39190371/1758869022823-32345846-35e0-48fd-8b29-ebf9aeb59226.pptx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    4
+   ]
+  },
+  {
+   "name": "天翼云电脑日常故障处置.pptx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pptx/39190371/1758868988796-f7612f7a-ac7e-4436-8ae1-635a2966e8e9.pptx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    4
+   ]
+  },
+  {
+   "name": "城域网ne40--pop交换机.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1758186147204-94986fe4-987d-4209-8b26-f01667dffd18.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    5
+   ]
+  },
+  {
+   "name": "密码恢复.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1756788447176-bf5c073b-6213-4e73-86e1-ea5d98caff26.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    20
+   ]
+  },
+  {
+   "name": "设备忘记密码.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1756788469196-86ebe110-8338-4052-8d35-41e1c678ff89.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    20
+   ]
+  },
+  {
+   "name": "中国电信“天翼安全大脑”配置指导手册（审计版01-派网)-二层开局手册.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1768266947928-4daa6378-d804-402c-881e-0864188cf725.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    26
+   ]
+  },
+  {
+   "name": "华为旁路部署手册.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1756789504839-69f2a40c-d420-4c3f-baad-ebf8cf4ff314.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    27
+   ]
+  },
+  {
+   "name": "中国电信天翼安全大脑（审计版）-上线开局指导（旁路模式）V2.0.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1756789651310-38dc0019-d91b-4043-9e8f-b22ef7532b5d.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    27
+   ]
+  },
+  {
+   "name": "配置手册-旁路模式-华三.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1756789491510-69ac648a-10d4-4552-9f3c-d031788a39ed.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    28
+   ]
+  },
+  {
+   "name": "0.2.云脉快速接入指南.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1764565654314-e3cab3b1-a043-491e-937e-c170961bf850.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    30
+   ]
+  },
+  {
+   "name": "附件2.云脉产品规格及功能套餐-0630.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1764565722160-05515367-e1c0-420c-acbd-3f26c25ddc19.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    30
+   ]
+  },
+  {
+   "name": "恩阳市民之家急响应报告.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1756202187629-538e7236-0ecd-4db5-a12b-0d67980ed710.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    33
+   ]
+  },
+  {
+   "name": "巴中市交警支队查验专网服务器迁移4GVPDN-l2tp改造.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1756266793169-4a99449d-95e1-4c5e-93f0-abf311ba5b37.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    37
+   ]
+  },
+  {
+   "name": "交警支队VPDN配置梳理.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1785311255357-da78d471-a3ea-497e-95ad-4cb926ab33fa.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    37,
+    211
+   ]
+  },
+  {
+   "name": "巴中市巴州区工商银行POS机物联网故障处理案例.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1756268895975-6b9ce228-6aa4-451b-a047-5f45e20dbc74.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    37
+   ]
+  },
+  {
+   "name": "物联网产品标准交付流程-绿色节能-1.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1758870190316-3973b73d-8747-4251-9ef8-0cd7317d547d.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    43
+   ]
+  },
+  {
+   "name": "物联网产品标准交付流程-绿色节能-2.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1758870201581-01c18607-8385-4890-9110-ede5e56b80f7.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    43
+   ]
+  },
+  {
+   "name": "物联网常见交付及使用问题-绿色节能.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1758870199664-1f58ec23-05ae-411a-ba71-7b4e5f5f3636.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    43
+   ]
+  },
+  {
+   "name": "小微现场勘查有线无线监控草图空文档.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1756775431930-d669cbf4-8b1a-4c5e-84cc-34e55a458eba.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    44,
+    74,
+    116
+   ]
+  },
+  {
+   "name": "存量摄像头收编至天翼视联交付实施详细手册巴中版2026324.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1774319209811-bd89d549-624c-45a5-8511-b186e526b687.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    49
+   ]
+  },
+  {
+   "name": "视联汇聚收编解决方案思路与实施交付0717.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1764046002271-f534e650-3373-42f6-8827-6b2e4bd6f32c.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    49
+   ]
+  },
+  {
+   "name": "政支、智家：摄像头接First专线的配置操作手册（新增天翼视联DNS）(1).docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/docx/39190371/1764132575137-86bd40f8-aaad-4821-a993-2a2427371e8d.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    49
+   ]
+  },
+  {
+   "name": "国标收编现场勘查信息收集表.xlsx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/xlsx/39190371/1760945678893-ee2249a6-8384-4aa7-9718-3950ac796122.xlsx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    50
+   ]
+  },
+  {
+   "name": "国标平台级联接入申请表（新模板）.xlsx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/xlsx/39190371/1760945625132-6b128175-1c64-4ae3-9ef5-c417906ff57d.xlsx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    51
+   ]
+  },
+  {
+   "name": "DHCP Reservation）.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1791777592271-e7d2e21f-9c55-4773-a66e-59397bee8190.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    52,
+    182
+   ]
+  },
+  {
+   "name": "智企工程师预认证系列课程-数字乡村安装交付手册-1.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1758869926645-a0a04ac1-fb7e-4e38-8eff-01478c37df4c.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    73
+   ]
+  },
+  {
+   "name": "智企工程师预认证系列课程-数字乡村安装交付手册-2.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1758869928513-490df3b6-3aa3-4a82-a88e-6f34555aa3e3.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    73
+   ]
+  },
+  {
+   "name": "天翼智慧社区产品介绍.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1758869945344-4baab54c-b6f4-4b0f-87e4-be6b7717e268.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    73
+   ]
+  },
+  {
+   "name": "小微勘查设计思路手册v6(通俗易懂版).pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1754639126019-4c716998-6e30-4825-a5a1-cc492be716b5.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    76
+   ]
+  },
+  {
+   "name": "无线基础配置.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1759997119021-b0d41f53-5f53-49ff-97ce-b820c40b1153.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    79
+   ]
+  },
+  {
+   "name": "路由器接2层交换机.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463279564-21d66c31-44fa-426d-b617-74ce0861ae74.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    79,
+    122
+   ]
+  },
+  {
+   "name": "路由器接2层交换机 -旁挂ac.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463192987-6e1af54f-939e-4f60-acbe-34a4f2144874.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    79,
+    122
+   ]
+  },
+  {
+   "name": "路由器接2层交换机 -旁挂ac-本地转发.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463192955-564518de-c211-466b-a0a4-0c3dc1cd6641.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    79,
+    122
+   ]
+  },
+  {
+   "name": "路由器接3层交换机.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463192954-025c6e70-668f-4332-9dd9-46bf3d2f1cba.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    80,
+    123
+   ]
+  },
+  {
+   "name": "路由器接3层交换机 接ac.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463192986-f2782de3-8aca-4322-b17f-5cef97ba1027.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    80,
+    123
+   ]
+  },
+  {
+   "name": "路由器接3层交换机 接ac-本地转发.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463192973-16a222ec-9727-47ee-ae5d-7a2ec76efa01.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    80,
+    123
+   ]
+  },
+  {
+   "name": "路由器接3层交换机接ac-本地转发-无线互联出口走ac 有线走路由器简单版.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463193204-609e5164-68a4-48f2-b9f4-795478ab2343.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    80,
+    123
+   ]
+  },
+  {
+   "name": "路由器接3层交换机 接ac-本地转发-无线互联出口走ac 有线走路由器.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463193211-fbb3af84-2290-4937-a7f3-eacd93b2ca71.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    80,
+    123
+   ]
+  },
+  {
+   "name": "本地转发互联网出口走路由器，集中转发互联网出口走AC.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1782463751341-1844874a-8035-4e35-8d02-fad45a17f7a0.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    80,
+    154
+   ]
+  },
+  {
+   "name": "某医院网络拓扑图.svg",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/svg/39190371/1782466314090-60a587c3-caac-4b5a-b417-b1e40bbaa2ee.svg?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    81,
+    154
+   ]
+  },
+  {
+   "name": "FTTR-B pon路由+用户侧旁挂+安全大脑二层.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1793352294807-c74e32cf-be73-4e23-a74b-ad1102a6de22.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "FTTR-B pon桥接+网络侧旁挂+安全大脑二层.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1793352295145-fdab20dd-b1be-44b0-8a68-5d111523fcbc.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "FTTR-B pon桥接+网络侧旁挂+安全大脑三层.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1793352296071-93a5a35b-4731-40d5-8ab0-9eef776098d6.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "高阶网关 pon路由+用户侧旁挂+安全大脑内置.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1793352293316-37c381dc-034e-450d-93c4-fc9ec0fc8b3b.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "高阶网关 pon桥接+网络侧旁挂+安全大脑内置.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1793352335017-5c0a3f67-8239-438e-b99c-8428cb7dee69.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "高阶网关 lan上行.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1793353242362-08a4044b-5788-4053-9ecc-58d2d676bbec.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "高阶实操相关.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1794887037899-ae7ae97c-95b6-4390-a7ff-bf471767c6de.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "标准ICT视频融合网关介绍材料-装维-2026-6-10.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1794887187723-cf64ee71-55f7-4229-b5db-ec5b98f1386f.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "中兴高阶网关pon桥接+安全大脑+从光猫配置手册v3.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1774228137173-a1c328ba-dff4-4438-bb55-70ea70aee388.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    97
+   ]
+  },
+  {
+   "name": "中兴高阶网关pon桥接无安全大脑版配置手册（巴中版）.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1769414276534-8a57af93-1eef-4a6d-bb1b-95f88a13414c.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    98
+   ]
+  },
+  {
+   "name": "G100P-M7电信政企融合网关高阶版培训交流材料20251212.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1769413229087-3987c5b0-825e-485f-b723-28600167dc45.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    98
+   ]
+  },
+  {
+   "name": "巴中市恩阳区国有资本投资运营集团有限公司高阶网关断网故障处理案例.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1791777925316-e67d1051-ff93-4971-b0d5-87502e75a209.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    98
+   ]
+  },
+  {
+   "name": "Ruijie#show running-config.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1756795189050-9caeae08-82d6-419f-8dd3-bf03a66e637b.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    100
+   ]
+  },
+  {
+   "name": "ict 高阶网关vlanif接口华为配置方式.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1756795202362-87ea785a-f290-4d46-a628-2c0b6fd0b009.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    100
+   ]
+  },
+  {
+   "name": "ict高阶网关vlanif接口华三配置.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1756795221409-82f9e5aa-ba34-4f98-8ad9-4f034378875b.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    100
+   ]
+  },
+  {
+   "name": "network-bridge.sh",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/sh/39190371/1756795773103-a40d8ffe-9b8a-4d1f-833e-68983ab484b3.sh?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    101
+   ]
+  },
+  {
+   "name": "update_k3s_shilianwang_ip.sh",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/sh/39190371/1760945923595-22f62706-a65c-44a4-9416-7defd2f033ac.sh?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    102
+   ]
+  },
+  {
+   "name": "update_shilianwang_storage.sh",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/sh/39190371/1760945962494-b9c4497d-83e8-4225-be18-55bbbdaea691.sh?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    102
+   ]
+  },
+  {
+   "name": "k3s-ip-change.sh",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/sh/39190371/1764133142230-2ea3f770-b00b-4cf8-a55b-204a8611ca25.sh?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    102
+   ]
+  },
+  {
+   "name": "华为-FTTR-B产品配置及常见故障处理.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1779076514103-089d2616-7ab1-4a1e-a6cd-7be4fa04fbd5.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    108
+   ]
+  },
+  {
+   "name": "华为-FTTR-B 装维培训_B50.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1758869307141-c9d93c2b-8967-416e-a612-0934ac976f51.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    108
+   ]
+  },
+  {
+   "name": "FTTR-B旁挂天翼安全大脑+NCE纳管方案.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1779087516356-f494a0b9-c1ec-429b-812f-8f984c09c0f1.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    108
+   ]
+  },
+  {
+   "name": "FTTR-B桥接网络配置（巴中版）.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1768266789212-1fae507d-2323-4c56-a566-ceb0cd9c7f18.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    108
+   ]
+  },
+  {
+   "name": "电信FTTR-B(FTTO)装维指导手册v10.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1779076826836-7ef3c77f-7fe7-4d1e-acf7-e754feb2777a.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    108
+   ]
+  },
+  {
+   "name": "高阶网关旁挂+安全大脑操作手册（绵阳版）.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1761882647874-0ab2f377-f8eb-4740-a681-b3add71d5774.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    110
+   ]
+  },
+  {
+   "name": "伊藤洋华堂WiFi疑难故障处理.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1757640168109-5f46f49d-bfcb-4230-b1d9-4cacc30cd9d7.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    114
+   ]
+  },
+  {
+   "name": "敏捷园区网络解决方案设计指南和最佳实践.chm",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/chm/39190371/1748445974738-9e78d95d-a20c-4fe6-a5c0-5a174f495ca8.chm?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    116
+   ]
+  },
+  {
+   "name": "常见网络配置和故障排查方法v5.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1748446325170-d242c2fc-e056-439d-8c9b-55396aded81e.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    120
+   ]
+  },
+  {
+   "name": "计算机网络基础.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1779261911248-91492d7c-2df2-440a-9cff-6c5128492f1b.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    121
+   ]
+  },
+  {
+   "name": "网络拓扑完整配置脚本.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1758767671438-4433e7e4-ee60-4e85-af4b-157cc5dae14e.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    121
+   ]
+  },
+  {
+   "name": "完整网络配置脚本堆叠.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1758768266329-73275860-909f-4109-8db1-add6c95ff72c.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    122
+   ]
+  },
+  {
+   "name": "笔记.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1794401736942-6683954e-3b6b-4160-944b-d6bfe5c96f8c.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    125
+   ]
+  },
+  {
+   "name": "OSPF排障手册_华为中兴命令对照.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1794217642536-409af040-10e3-4797-bb1f-6899599b4e2c.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    125
+   ]
+  },
+  {
+   "name": "两个单位互访（没有互联地址段）.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/txt/39190371/1757939483933-51d0e299-7c74-461e-9594-0a30d70463fe.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    127
+   ]
+  },
+  {
+   "name": "IPSec VPN配置.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/docx/39190371/1767843549658-97bea38e-9d1a-4233-93c3-283a42d0c609.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    128
+   ]
+  },
+  {
+   "name": "ipsecvpn配置案例.txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1768186775994-11fe02eb-8c54-456a-813d-631905ef4baa.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    128,
+    211
+   ]
+  },
+  {
+   "name": "SSL VPN配置v2.0.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/docx/39190371/1767843558408-7ca8fc0d-54f5-4858-af4a-a617ccb24a41.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    128
+   ]
+  },
+  {
+   "name": "L2TP VPN配置.docx",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/docx/39190371/1767843567568-c23f1ad2-2a97-40c3-aa21-be86fe6fef40.docx?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    128
+   ]
+  },
+  {
+   "name": "互联网IPv6部署手册.doc",
+   "url": "https://www.yuque.com/attachments/yuque/0/2025/doc/39190371/1762314934694-fcdf1b82-a6b1-4dd5-8fee-9e989e20c985.doc?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    142,
+    260
+   ]
+  },
+  {
+   "name": "华三如何绑定MAC地址.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1774323099182-7495e832-d3e1-4f09-bc48-cafd8412818e.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    186,
+    239
+   ]
+  },
+  {
+   "name": "区法院政法三级网设备升级后业务访问卡顿故障处理案例.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1791777854939-8840b5f6-98d5-45f7-9871-a0f4b17d7a4f.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    207
+   ]
+  },
+  {
+   "name": "关于网吧网络问题.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1769572774206-edf9e284-18fb-4d63-bd19-5e52358f6f10.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    210
+   ]
+  },
+  {
+   "name": "vrpcfg(市场监督管理sslvpn).txt",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/txt/39190371/1785311960456-9a98e188-d20e-4fe6-b47e-6e763cb064dc.txt?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    211
+   ]
+  },
+  {
+   "name": "巴中IPV6网络配置案例.pdf",
+   "url": "https://www.yuque.com/attachments/yuque/0/2026/pdf/39190371/1768267463594-f08104b1-2ab6-4c65-b4ad-aa5bf1f914b9.pdf?from=https%3A%2F%2Fwww.yuque.com%2F__workers%2Fr%2Frtdrgre%2Fgzi8m8%2Fpdf%3Fkey%3Dexports%253Apdf%253Abook%253A65407933%253A1794989233378%26copyright_watermark%3D%26image_copyright_watermark%3D%26x-yuque-fc-token%3DqENukzijVdqmCmQha2e5Kg%253D%253D%257CXgi3DvPtAy4MpjtybAkW4XHnSkeOe2iheZf9fvP-dOg%253D",
+   "pages": [
+    245
+   ]
+  }
+ ]
+}
