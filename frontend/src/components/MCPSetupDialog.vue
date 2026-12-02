@@ -208,21 +208,22 @@ async function copy(key: string, text: string) {
   flex-direction: column;
   gap: 0.875rem;
 }
-/* Seven client tabs: let the tab strip wrap to two rows instead of
-   scrolling/overflow, and drop the bottom border so the wrapped second
-   row doesn't look detached. */
+/* Nine client tabs: keep the strip on ONE scrollable row (wrapping to two
+   rows made the second row's tab misplace the active underline on Element
+   Plus). Thin scrollbar, no wrap. */
 .mcp-setup :deep(.el-tabs__nav-wrap) {
-  overflow: visible;
+  overflow: hidden;
 }
 .mcp-setup :deep(.el-tabs__nav-wrap::after) {
   display: none;
 }
 .mcp-setup :deep(.el-tabs__nav-scroll) {
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
 }
 .mcp-setup :deep(.el-tabs__nav) {
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
+  white-space: nowrap;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .mcp-setup :deep(.el-tabs__item) {
