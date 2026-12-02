@@ -14,9 +14,9 @@ const CHECK_TIMEOUT = 15000
 const updateInfo = ref<UpdateInfo | null>(null)
 const checking = ref(false)
 const autoCheck = ref(true)
-// Update source preference: "auto" resolves from the UI language, or is
-// pinned to "github" / "gitee" by the user (settings.updateSource).
-const source = ref<'auto' | 'github' | 'gitee'>('auto')
+// Update source preference: "auto" or "github" — TIMDFT ships from GitHub
+// only (the legacy 'gitee' choice normalizes to 'github').
+const source = ref<'auto' | 'github'>('auto')
 
 // --- update install flow state ---------------------------------------------
 type UpdatePhase = 'idle' | 'downloading' | 'verifying' | 'applying' | 'restarting' | 'error'
@@ -123,16 +123,15 @@ let timer: ReturnType<typeof setInterval> | null = null
 let initialCheckTimer: ReturnType<typeof setTimeout> | null = null
 let settingsWatchStop: (() => void) | null = null
 
-function resolveSource(): 'github' | 'gitee' {
-  if (source.value === 'github' || source.value === 'gitee') {
-    return source.value
-  }
-  return locale.value === 'zh-CN' ? 'gitee' : 'github'
+// TIMDFT ships from GitHub only; the stored 'gitee' value (upstream default
+// for zh-CN) is normalized to 'github'.
+function resolveSource(): 'github' {
+  return 'github'
 }
 
 // setSource persists the preference and immediately re-checks with the new
 // source so the user sees feedback right away.
-function setSource(v: 'auto' | 'github' | 'gitee') {
+function setSource(v: 'auto' | 'github') {
   source.value = v
   try {
     const settings = useSettingsStore()
@@ -230,7 +229,7 @@ async function initAutoCheck() {
       const enabled = persisted ?? true
       autoCheck.value = enabled
       const s = settings.settings.updateSource
-      source.value = (s === 'github' || s === 'gitee' || s === 'auto') ? s : 'auto'
+      source.value = (s === 'github' || s === 'auto') ? s : (s === 'gitee' ? 'github' : 'auto')
       if (enabled) {
         if (!initialized) {
           initialCheckTimer = setTimeout(() => {

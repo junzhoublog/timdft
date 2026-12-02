@@ -1061,21 +1061,17 @@
             {{ t('settings.version') }}: {{ updateCheck.updateInfo?.current || '...' }}
           </div>
           <div class="about-links">
-            <a href="#" class="about-link" @click.prevent="openExternalUrl('https://uniterm.net')">
+            <a href="#" class="about-link" @click.prevent="openExternalUrl('https://github.com/junzhoublog/timdft')">
               <Globe :size="'0.875rem'" class="about-link-icon" />
               {{ t('settings.homepage') }}
             </a>
-            <a href="#" class="about-link" @click.prevent="openExternalUrl(locale === 'zh-CN' ? 'https://uniterm.net/guide/zh/introduction' : 'https://uniterm.net/guide/en/introduction')">
+            <a href="#" class="about-link" @click.prevent="openExternalUrl('https://github.com/junzhoublog/timdft#readme')">
               <BookOpen :size="'0.875rem'" class="about-link-icon" />
               {{ t('settings.userManual') }}
             </a>
             <a href="#" class="about-link" @click.prevent="openExternalUrl('https://github.com/junzhoublog/timdft')">
               <GitHubLogo class="about-link-icon" />
               GitHub
-            </a>
-            <a href="#" class="about-link" @click.prevent="openExternalUrl('https://gitee.com/ys-l/uniterm')">
-              <GiteeLogo class="about-link-icon" />
-              Gitee
             </a>
           </div>
           <!-- In-app update download is desktop-only; mobile updates via APK and
@@ -1103,11 +1099,10 @@
               v-model="updateCheck.source"
               size="small"
               class="about-update-source-select"
-              @change="(v: 'auto' | 'github' | 'gitee') => updateCheck.setSource(v)"
+              @change="(v: 'auto' | 'github') => updateCheck.setSource(v)"
             >
               <el-option :label="t('settings.updateSourceAuto')" value="auto" />
               <el-option :label="t('settings.updateSourceGithub')" value="github" />
-              <el-option :label="t('settings.updateSourceGitee')" value="gitee" />
             </el-select>
           </div>
         </div>
@@ -1898,7 +1893,6 @@ import MenuSubmenu from './MenuSubmenu.vue'
 import MenuDivider from './MenuDivider.vue'
 import CommandsManager from './CommandsManager.vue'
 import GitHubLogo from './icons/GitHubLogo.vue'
-import GiteeLogo from './icons/GiteeLogo.vue'
 import type { AIModelConfig, ShortcutAction, KeyBinding, KeyboardSettings } from '../types/settings'
 import { DEFAULT_MCP_SETTINGS } from '../types/mcp'
 import type { MCPStatus } from '../types/mcp'
