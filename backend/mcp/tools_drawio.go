@@ -30,6 +30,26 @@ func (s *Server) registerDrawioTools(srv *mcp.Server) {
 		Name: "timdft_topology_pdf",
 		Description: "Render a .drawio topology to a local PDF (拓智图 deliverable).",
 	}, s.toolTopologyPDF)
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "timdft_topology_edit",
+		Description: "Edit cells in a .drawio file (add/update/delete mxCells). ops is a JSON array of edit operations; page optionally targets a specific page.",
+	}, s.toolTopologyEdit)
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "timdft_topology_pages",
+		Description: "Multi-page management: list / add / rename / delete pages in a .drawio file. action=list|add|rename|delete; name for add/rename; page selector for rename/delete; xml for add's starting content.",
+	}, s.toolTopologyPages)
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "timdft_drawio_library",
+		Description: "Query icon libraries: list all available libraries, or get icon names for one library (e.g. huawei). Use before generating topology XML to get correct icon style names.",
+	}, s.toolTopologyLibrary)
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name: "timdft_topology_preview",
+		Description: "Start a local HTTP server for real-time browser preview of a .drawio file. Returns the URL — open it in a browser to see the live canvas.",
+	}, s.toolTopologyPreview)
 }
 
 // ── Inputs / outputs ─────────────────────────────────────────────────
@@ -183,4 +203,192 @@ func (s *Server) toolTopologyPDF(ctx context.Context, req *mcp.CallToolRequest, 
 	}
 	s.opsAppend("timdft_topology_pdf", filepath.Base(out), "ok")
 	return nil, topoRenderOut{Path: out}, nil
+}
+
+// ── Edit ────────────────────────────────────────────────────────────
+
+type topoEditIn struct {
+	File string `json:"file" jsonschema:"path of the .drawio file from timdft_topology"`
+	Ops  string `json:"ops" jsonschema:"JSON array of edit operations (add/update/delete cells)"`
+	Page string `json:"page,omitempty" jsonschema:"page selector (index, name, or id:xxx)"`
+}
+
+// toolTopologyEdit implements timdft_topology_edit: edit cells in a .drawio file.
+func (s *Server) toolTopologyEdit(ctx context.Context, req *mcp.CallToolRequest, in topoEditIn) (*mcp.CallToolResult, topoRenderOut, error) {
+	if strings.TrimSpace(in.File) == "" || strings.TrimSpace(in.Ops) == "" {
+		return nil, topoRenderOut{}, fmt.Errorf("file and ops are required")
+	}
+	dir := s.drawioDir()
+	if dir == "" {
+		return nil, topoRenderOut{}, fmt.Errorf("draw.io CLI not available")
+	}
+	abs, err := filepath.Abs(in.File)
+	if err != nil {
+		return nil, topoRenderOut{}, err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return nil, topoRenderOut{}, fmt.Errorf("drawio file not found: %s", in.File)
+	}
+	// Write ops JSON to a temp file (CLI reads --ops from file path).
+	tmpFile := abs + ".ops.json"
+	if err := os.WriteFile(tmpFile, []byte(in.Ops), 0o644); err != nil {
+		return nil, topoRenderOut{}, err
+	}
+	defer os.Remove(tmpFile)
+	args := []string{"edit", "--file", abs, "--ops", tmpFile}
+	if strings.TrimSpace(in.Page) != "" {
+		args = append(args, "--page", in.Page)
+	}
+	if _, err := s.runDrawio(ctx, dir, args...); err != nil {
+		return nil, topoRenderOut{}, err
+	}
+	s.opsAppend("timdft_topology_edit", filepath.Base(abs), "ok")
+	return nil, topoRenderOut{Path: abs}, nil
+}
+
+// ── Multi-page management ───────────────────────────────────────────
+
+type topoPagesIn struct {
+	File   string `json:"file" jsonschema:"path of the .drawio file"`
+	Action string `json:"action" jsonschema:"list | add | rename | delete"`
+	Name   string `json:"name,omitempty" jsonschema:"new page name (add/rename)"`
+	Page   string `json:"page,omitempty" jsonschema:"page selector for rename/delete"`
+	XML    string `json:"xml,omitempty" jsonschema:"starting mxGraphModel XML (add only)"`
+}
+
+// toolTopologyPages implements timdft_topology_pages: list/add/rename/delete pages.
+func (s *Server) toolTopologyPages(ctx context.Context, req *mcp.CallToolRequest, in topoPagesIn) (*mcp.CallToolResult, topoRenderOut, error) {
+	if strings.TrimSpace(in.File) == "" || strings.TrimSpace(in.Action) == "" {
+		return nil, topoRenderOut{}, fmt.Errorf("file and action are required")
+	}
+	dir := s.drawioDir()
+	if dir == "" {
+		return nil, topoRenderOut{}, fmt.Errorf("draw.io CLI not available")
+	}
+	abs, err := filepath.Abs(in.File)
+	if err != nil {
+		return nil, topoRenderOut{}, err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return nil, topoRenderOut{}, fmt.Errorf("drawio file not found: %s", in.File)
+	}
+	var out string
+	switch strings.ToLower(strings.TrimSpace(in.Action)) {
+	case "list":
+		out, err = s.runDrawio(ctx, dir, "list-pages", "--file", abs)
+	case "add":
+		if strings.TrimSpace(in.Name) == "" {
+			return nil, topoRenderOut{}, fmt.Errorf("name is required for add")
+		}
+		args := []string{"add-page", "--file", abs, "--name", in.Name}
+		if strings.TrimSpace(in.XML) != "" {
+			// Write XML to temp file for --xml.
+			tmpXML := abs + ".page-xml.tmp"
+			if werr := os.WriteFile(tmpXML, []byte(in.XML), 0o644); werr != nil {
+				return nil, topoRenderOut{}, werr
+			}
+			defer os.Remove(tmpXML)
+			args = append(args, "--xml", tmpXML)
+		}
+		out, err = s.runDrawio(ctx, dir, args...)
+	case "rename":
+		if strings.TrimSpace(in.Page) == "" || strings.TrimSpace(in.Name) == "" {
+			return nil, topoRenderOut{}, fmt.Errorf("page and name are required for rename")
+		}
+		out, err = s.runDrawio(ctx, dir, "rename-page", "--file", abs, "--page", in.Page, "--new-name", in.Name)
+	case "delete":
+		if strings.TrimSpace(in.Page) == "" {
+			return nil, topoRenderOut{}, fmt.Errorf("page is required for delete")
+		}
+		out, err = s.runDrawio(ctx, dir, "delete-page", "--file", abs, "--page", in.Page)
+	default:
+		return nil, topoRenderOut{}, fmt.Errorf("unknown action %q (use list/add/rename/delete)", in.Action)
+	}
+	if err != nil {
+		return nil, topoRenderOut{}, err
+	}
+	s.opsAppend("timdft_topology_pages", in.Action, "ok")
+	return nil, topoRenderOut{Path: out}, nil
+}
+
+// ── Icon library ──────────────────────────────────────────────────
+
+type topoLibraryIn struct {
+	ID string `json:"id,omitempty" jsonschema:"library id (e.g. huawei); omit for list-all"`
+}
+
+type topoLibraryOut struct {
+	Output string `json:"output"`
+}
+
+// toolTopologyLibrary implements timdft_drawio_library: list icon libraries or query one.
+func (s *Server) toolTopologyLibrary(ctx context.Context, req *mcp.CallToolRequest, in topoLibraryIn) (*mcp.CallToolResult, topoLibraryOut, error) {
+	dir := s.drawioDir()
+	if dir == "" {
+		return nil, topoLibraryOut{}, fmt.Errorf("draw.io CLI not available")
+	}
+	var out string
+	var err error
+	if strings.TrimSpace(in.ID) == "" {
+		out, err = s.runDrawio(ctx, dir, "libraries")
+	} else {
+		out, err = s.runDrawio(ctx, dir, "library", "--id", in.ID)
+	}
+	if err != nil {
+		return nil, topoLibraryOut{}, err
+	}
+	s.opsAppend("timdft_drawio_library", in.ID, "ok")
+	return nil, topoLibraryOut{Output: out}, nil
+}
+
+// ── Online preview ──────────────────────────────────────────────────
+
+type topoPreviewIn struct {
+	File string `json:"file" jsonschema:"path of the .drawio file"`
+	Port string `json:"port,omitempty" jsonschema:"preview port (default 6010)"`
+}
+
+type topoPreviewOut struct {
+	URL   string `json:"url"`
+	Port  string `json:"port"`
+}
+
+// toolTopologyPreview implements timdft_topology_preview: start a local HTTP
+// server for real-time browser preview. The server runs in the background;
+// the tool returns the URL immediately.
+func (s *Server) toolTopologyPreview(ctx context.Context, req *mcp.CallToolRequest, in topoPreviewIn) (*mcp.CallToolResult, topoPreviewOut, error) {
+	if strings.TrimSpace(in.File) == "" {
+		return nil, topoPreviewOut{}, fmt.Errorf("file is required")
+	}
+	dir := s.drawioDir()
+	if dir == "" {
+		return nil, topoPreviewOut{}, fmt.Errorf("draw.io CLI not available")
+	}
+	abs, err := filepath.Abs(in.File)
+	if err != nil {
+		return nil, topoPreviewOut{}, err
+	}
+	if _, err := os.Stat(abs); err != nil {
+		return nil, topoPreviewOut{}, fmt.Errorf("drawio file not found: %s", in.File)
+	}
+	port := strings.TrimSpace(in.Port)
+	if port == "" {
+		port = "6010"
+	}
+	node := findNode()
+	if node == "" {
+		return nil, topoPreviewOut{}, fmt.Errorf("node.exe not found")
+	}
+	// Start preview server as a detached background process.
+	cmd := exec.CommandContext(ctx, node, "cli.mjs", "preview", "--file", abs, "--port", port)
+	cmd.Dir = dir
+	if err := cmd.Start(); err != nil {
+		return nil, topoPreviewOut{}, fmt.Errorf("failed to start preview: %w", err)
+	}
+	// Don't wait — server runs until killed.
+	s.opsAppend("timdft_topology_preview", filepath.Base(abs), "ok")
+	return nil, topoPreviewOut{
+		URL:  fmt.Sprintf("http://127.0.0.1:%s", port),
+		Port: port,
+	}, nil
 }
