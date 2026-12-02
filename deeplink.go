@@ -18,7 +18,7 @@ type LaunchOptions struct {
 	DeepLinkURL string
 }
 
-// DeepLinkAction is a validated, safe action decoded from a uniterm:// URL.
+// DeepLinkAction is a validated, safe action decoded from a timdft:// URL.
 // External URLs are deliberately limited to non-destructive UI / lifecycle
 // operations: they never execute shell commands or bypass MCP approval gates.
 type DeepLinkAction struct {
@@ -28,7 +28,7 @@ type DeepLinkAction struct {
 	Tray         bool   `json:"tray,omitempty"`
 }
 
-// parseLaunchArgs extracts supported CLI flags and the first uniterm:// URL
+// parseLaunchArgs extracts supported CLI flags and the first timdft:// URL
 // from a raw argument slice (os.Args[1:] or SecondInstanceData.Args).
 func parseLaunchArgs(args []string) LaunchOptions {
 	var opts LaunchOptions
@@ -52,15 +52,15 @@ func parseLaunchArgs(args []string) LaunchOptions {
 	return opts
 }
 
-// parseDeepLink validates and normalizes a uniterm:// URL into a safe action.
+// parseDeepLink validates and normalizes a timdft:// URL into a safe action.
 //
 // Supported forms:
-//   - uniterm:// or uniterm://start[?tray=1|minimized=1]
-//   - uniterm://mcp or uniterm://mcp/start[?tray=1|minimized=1]
-//   - uniterm://mcp/settings
-//   - uniterm://open?id=<connId> or uniterm://open/<connId>
-//   - uniterm://connect?id=<connId> or uniterm://connect/<connId>
-//   - uniterm://settings[?section=<name>] or uniterm://settings/<name>
+//   - timdft:// or timdft://start[?tray=1|minimized=1]
+//   - timdft://mcp or timdft://mcp/start[?tray=1|minimized=1]
+//   - timdft://mcp/settings
+//   - timdft://open?id=<connId> or timdft://open/<connId>
+//   - timdft://connect?id=<connId> or timdft://connect/<connId>
+//   - timdft://settings[?section=<name>] or timdft://settings/<name>
 func parseDeepLink(raw string) (DeepLinkAction, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -158,7 +158,7 @@ func (a *App) applyLaunchOptions(opts LaunchOptions) {
 	}
 }
 
-// handleSecondInstance routes CLI flags and uniterm:// URLs forwarded by a
+// handleSecondInstance routes CLI flags and timdft:// URLs forwarded by a
 // second GUI launch through Wails' SingleInstance lock.
 func (a *App) handleSecondInstance(args []string) {
 	opts := parseLaunchArgs(args)
@@ -174,7 +174,7 @@ func (a *App) handleSecondInstance(args []string) {
 	}
 }
 
-// handleDeepLinkURL executes a uniterm:// URL received while the app is
+// handleDeepLinkURL executes a timdft:// URL received while the app is
 // already running (via SingleInstance or ApplicationLaunchedWithUrl).
 func (a *App) handleDeepLinkURL(raw string) {
 	action, err := parseDeepLink(raw)

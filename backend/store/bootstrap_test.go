@@ -9,7 +9,7 @@ import (
 // --- Bootstrap resolution: exe/data (portable) pointer first, user-config
 // pointer second, legacy nested pointer (double-joined pre-fix builds) last
 // and migrated on read. The pre-fix builds wrote the user-config pointer to
-// <UserConfigDir>/uniTerm/bootstrap.json/bootstrap.json (joining the file
+// <UserConfigDir>/TIMDFT/bootstrap.json/bootstrap.json (joining the file
 // name onto an already-complete file path), which both shadowed portable
 // copies via the machine-shared user-config location and left
 // bootstrap.json as a directory on disk. ---

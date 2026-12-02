@@ -127,9 +127,9 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 ## 六、决策待定项（已拍板，2026-12-01）
 
-1. **module 改名**：已执行，`github.com/junzhoublog/timdft`（硬 fork）。
+1. **module 改名**：已执行，`github.com/junzhoublog/timdft`（硬 fork，2026-12-02 按仓库地址格式第二次修正）。
 2. **语言裁剪**：已执行，11 语言 → 简中+英文（zh-TW 用户回落简中）。
-3. **GitHub 仓库**：不建远端，仅本地开发。
+3. **GitHub 仓库**：已建，https://github.com/junzhoublog/timdft（私有，commit 历史从 v1.0.0 起步）。
 4. **图标**：已生成全新图标（深蓝→青蓝渐变 + 终端窗口 >_ 提示符 + 齿轮扳手），替换 appicon/tray/favicon 三处。
 
 ## 七、M0 完成记录（2026-12-01）
@@ -147,6 +147,25 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **踩坑记录（重要）**：PowerShell 5.1 + [IO.File]::WriteAllText 批量改写在本机曾造成不可再现的字符级损坏（`"`→U、P→r、d→e，疑似终端安全软件挂钩写盘），导致首轮改名产生的 3 个源文件损坏。已改为 Python 脚本重做全部替换并内置读回自验 + 坏特征全树扫描（19 项断言全 PASS）后重新构建通过。**后续所有批量文本改写一律使用 Python 路径。**
 
-**M1 待办**（下一步）：网络设备风险分级器（risk.go 注入 reboot/reset saved-configuration 词典）、厂商提示符完成判定（completion.go CLITerm 策略）、---- More ---- 自动翻页。
+## 八、M1 完成记录（2026-12-02，v1.1.0）——网络设备模式
+
+| 能力 | 实现位置 | 说明 |
+|---|---|---|
+| 厂商提示符词典 | `backend/mcp/netdev.go` | 华为 VRP/H3C Comware（`<H>` `[H]` `[H-GigabitEthernet0/0/1]` `[~H]`）、锐捷/思科/中兴（`H#` `H(config)#` `H>`）；`<CR>` 等输出词黑名单防误判 |
+| 网络设备命令分级 | `netdev.go` `classifyNetdevCommand` | danger：reboot/reload/reset saved-configuration/delete /unreserved/erase/format/factory-reset；write：save/interface/undo/vlan/ip/sysname 等配置动词；**serial/telnet 会话自动启用**，SSH/Linux 分级零影响 |
+| 提示符+静默完成判定 | `job.go` netdevTracker | 串口/Telnet **不再追加 `__UT_` 回执标记**（设备不再报 unrecognized command）；700ms 静默 + 光标行提示符双条件，400ms 最小运行时间防误判 |
+| 自动翻页 | `netdev.go` + `job.go` | 检测 `---- More ----` / `--More--` / `Press ENTER` 自动发空格，600ms 节流；display current-configuration 多页零人工介入 |
+| 会话类型感知 | `Env.SessionKind` + `ptyAdapter.NetdevConsole` | 工具层按会话类型选分级器；无 shell 回执的会话走 netdev 完成路径 |
+
+回归：backend 全域 20 包测试全过；新增 netdev 单测 4 组。构建 v1.1.0（74.4MB）。
+
+**踩坑记录二**：本机 PortableGit 解压后被安全软件批量删除 libexec/exe 文件（`git --exec-path` 指向的 git-core 只剩 75 个文件）；测试环境用 `GIT_EXEC_PATH=<git>\cmd` 兜底跑通 sync 全套。git 仅构建/测试用，产品 sync 功能仍依赖用户机器安装的 git（上游既有依赖）。
+
+**真机验收待办**（接 COM 口华为/H3C）：
+① 串口下发命令不再出现 unrecognized command 回执报错；
+② display current-configuration 多页自动翻完；
+③ reboot / reset saved-configuration 触发 danger 确认弹窗。
+
+**M2 待办**（下一步）：纪律引擎包 `backend/discipline/`（script dry_run/首登备份/按日审计/save 闸门）+ MCP 工具组 timdft_script/backup/audit/save_gate。
 
 > AI生成

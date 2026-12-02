@@ -122,6 +122,10 @@ type Env struct {
 	SendKey func(sessionID, text, control string, sendEnter bool) error
 	// Collect starts read-only output observation using the foreground job engine.
 	Collect func(sessionID string, hardLimitMs int) (string, error)
+	// SessionKind returns the live session's type string ("serial", "telnet",
+	// "ssh", "local", "wsl", "tcp", …); "" when the session is unknown. Used
+	// to pick the network-device command risk classifier on vendor CLIs.
+	SessionKind func(sessionID string) string
 }
 
 // ForegroundJobs is the unified async-job surface for the live-PTY (foreground)

@@ -550,7 +550,7 @@ func (a *App) initStores(dataDir string, upgrade bool) {
 	a.storesReady = true
 
 	// External-agent MCP server: auto-start when enabled in settings, or when
-	// explicitly requested via CLI (--start-mcp) / deep link (uniterm://mcp/start).
+	// explicitly requested via CLI (--start-mcp) / deep link (timdft://mcp/start).
 	a.mcpApprovals = make(map[string]chan mcpApprovalVerdict)
 	var mcpErr error
 	if a.forceStartMCP {

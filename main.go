@@ -544,7 +544,7 @@ func main() {
 	app.window = window
 	w3app.RegisterService(application.NewServiceWithOptions(app, appServiceOptions()))
 
-	// Deep link (uniterm://) events: macOS delivers URLs via AppleEvents here
+	// Deep link (timdft://) events: macOS delivers URLs via AppleEvents here
 	// (Windows/Linux pass them via argv / SingleInstanceData.Args). The
 	// frontend emits app:deeplink-ready once its listener and connection store
 	// are mounted so cold-start deep links flush without racing webview load.

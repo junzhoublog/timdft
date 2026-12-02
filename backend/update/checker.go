@@ -211,9 +211,9 @@ func sourceAPIURL(source string) string {
 		return strings.TrimRight(base, "/") + "/releases/latest"
 	}
 	if source == "gitee" {
-		return "https://gitee.com/api/v5/repos/ys-l/uniterm/releases/latest"
+		return "https://gitee.com/api/v5/repos/junzhoublog/timdft/releases/latest"
 	}
-	return "https://api.github.com/repos/ys-ll/uniterm/releases/latest"
+	return "https://api.github.com/repos/junzhoublog/timdft/releases/latest"
 }
 
 // updateAPIBase returns the configured self-hosted/test API base scheme and
@@ -245,8 +245,8 @@ func configuredHostAllowsScheme(scheme, host string) bool {
 }
 
 const (
-	githubDownloadPrefix = "/ys-ll/uniterm/releases/download/"
-	giteeDownloadPrefix  = "/ys-l/uniterm/releases/download/"
+	githubDownloadPrefix = "/junzhoublog/timdft/releases/download/"
+	giteeDownloadPrefix  = "/junzhoublog/timdft/releases/download/"
 )
 
 // allowedDownloadURL validates a candidate's first network hop: HTTPS (or the
@@ -302,7 +302,7 @@ func validateUpdateURL(raw string, firstHop bool) error {
 // sourceReleaseURL returns the human-facing release page for a source.
 func sourceReleaseURL(source string) string {
 	if source == "gitee" {
-		return "https://gitee.com/ys-l/uniterm/releases/latest"
+		return "https://gitee.com/junzhoublog/timdft/releases/latest"
 	}
 	return "https://github.com/junzhoublog/timdft/releases/latest"
 }
@@ -467,14 +467,14 @@ func classifyAsset(name string) string {
 }
 
 // assetMatchesPlatform reports whether the asset targets the given OS/arch.
-// Asset names are anchored to the uniterm-<os>-<arch>- prefix.
+// Asset names are anchored to the timdft-<os>-<arch>- prefix.
 func assetMatchesPlatform(osName, arch, name string) bool {
 	switch osName {
 	case "windows", "linux", "darwin":
 	default:
 		return false
 	}
-	return strings.HasPrefix(name, "uniterm-"+osName+"-"+arch+"-")
+	return strings.HasPrefix(name, "timdft-"+osName+"-"+arch+"-")
 }
 
 // kindPreference returns the asset kinds usable for a channel, best first.

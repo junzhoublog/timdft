@@ -74,8 +74,8 @@ func TestDownloadFailsClosedWithoutChecksum(t *testing.T) {
 
 	m := NewManager()
 	cand := UpdateAsset{
-		Name:   "uniterm-windows-amd64-installer-v9.9.9.exe",
-		URL:    srv.URL + "/uniterm-windows-amd64-installer-v9.9.9.exe",
+		Name:   "timdft-windows-amd64-installer-v9.9.9.exe",
+		URL:    srv.URL + "/timdft-windows-amd64-installer-v9.9.9.exe",
 		Source: "github",
 		// SHA256 intentionally empty: the release has no checksums entry.
 	}
@@ -113,8 +113,8 @@ func TestDownloadRejectsMismatchedChecksum(t *testing.T) {
 
 	m := NewManager()
 	cand := UpdateAsset{
-		Name:   "uniterm-windows-amd64-installer-v9.9.9.exe",
-		URL:    srv.URL + "/uniterm-windows-amd64-installer-v9.9.9.exe",
+		Name:   "timdft-windows-amd64-installer-v9.9.9.exe",
+		URL:    srv.URL + "/timdft-windows-amd64-installer-v9.9.9.exe",
 		SHA256: strings.Repeat("0", 64),
 		Source: "github",
 	}
@@ -136,8 +136,8 @@ func TestDownloadRejectsMismatchedChecksum(t *testing.T) {
 func TestDownloadRejectsOffHostFirstHop(t *testing.T) {
 	m := NewManager()
 	cand := UpdateAsset{
-		Name:   "uniterm-windows-amd64-installer-v9.9.9.exe",
-		URL:    "https://evil.example/uniterm-windows-amd64-installer-v9.9.9.exe",
+		Name:   "timdft-windows-amd64-installer-v9.9.9.exe",
+		URL:    "https://evil.example/timdft-windows-amd64-installer-v9.9.9.exe",
 		SHA256: strings.Repeat("a", 64),
 		Source: "github",
 	}
@@ -160,8 +160,8 @@ func TestDownloadRejectsOffHostRedirect(t *testing.T) {
 
 	m := NewManager()
 	cand := UpdateAsset{
-		Name:   "uniterm-windows-amd64-installer-v9.9.9.exe",
-		URL:    srv.URL + "/releases/download/v9.9.9/uniterm-windows-amd64-installer-v9.9.9.exe",
+		Name:   "timdft-windows-amd64-installer-v9.9.9.exe",
+		URL:    srv.URL + "/releases/download/v9.9.9/timdft-windows-amd64-installer-v9.9.9.exe",
 		SHA256: strings.Repeat("a", 64),
 		Source: "github",
 	}
@@ -174,7 +174,7 @@ func TestDownloadRejectsOffHostRedirect(t *testing.T) {
 
 func TestDownloadHappyPathStagesVerifiedPayload(t *testing.T) {
 	binaryContent := []byte("new-uniterm-binary")
-	payload := tarGzBytes(t, "uniterm", binaryContent)
+	payload := tarGzBytes(t, "timdft", binaryContent)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(payload)
 	}))
@@ -287,15 +287,15 @@ func TestCheckKeepsAssetsForReleaseWithChecksums(t *testing.T) {
 	// inspects the host install state (Windows registry, dpkg/rpm ownership),
 	// so a dev/CI machine can report installer/deb/rpm/portable regardless of
 	// GOOS. A single-kind fixture made this test fail on Windows machines
-	// where uniTerm was installed via the NSIS installer (installer channel,
+	// where TIMDFT was installed via the NSIS installer (installer channel,
 	// which only matches -installer-*.exe / *.zip assets).
 	arch := runtime.GOOS + "-" + runtime.GOARCH
 	assetNames := []string{
-		"uniterm-" + arch + "-v99.0.0.tar.gz",              // binary-tar.gz
-		"uniterm-" + arch + "-portable-v99.0.0.zip",        // portable
-		"uniterm-" + arch + "-installer-v99.0.0.exe",       // installer
-		"uniterm-linux-" + runtime.GOARCH + "-v99.0.0.deb", // deb
-		"uniterm-linux-" + runtime.GOARCH + "-v99.0.0.rpm", // rpm
+		"timdft-" + arch + "-v99.0.0.tar.gz",              // binary-tar.gz
+		"timdft-" + arch + "-portable-v99.0.0.zip",        // portable
+		"timdft-" + arch + "-installer-v99.0.0.exe",       // installer
+		"timdft-linux-" + runtime.GOARCH + "-v99.0.0.deb", // deb
+		"timdft-linux-" + runtime.GOARCH + "-v99.0.0.rpm", // rpm
 	}
 
 	var base string
@@ -349,8 +349,8 @@ func TestCheckKeepsAssetsForReleaseWithChecksums(t *testing.T) {
 
 func TestAllowedDownloadURLRules(t *testing.T) {
 	ok := []string{
-		"https://github.com/junzhoublog/timdft/releases/download/v1.0.0/uniterm-linux-amd64.tar.gz",
-		"https://gitee.com/ys-l/uniterm/releases/download/v1.0.0/uniterm-linux-amd64.tar.gz",
+		"https://github.com/junzhoublog/timdft/releases/download/v1.0.0/timdft-linux-amd64.tar.gz",
+		"https://gitee.com/junzhoublog/timdft/releases/download/v1.0.0/timdft-linux-amd64.tar.gz",
 	}
 	for _, u := range ok {
 		if err := allowedDownloadURL(u); err != nil {
@@ -418,7 +418,7 @@ func TestAllowedURLTestBaseLoopbackException(t *testing.T) {
 
 func TestApplyBinaryRejectsTamperedExtractedBinary(t *testing.T) {
 	dir := t.TempDir()
-	bin := filepath.Join(dir, "uniterm")
+	bin := filepath.Join(dir, "timdft")
 	if err := os.WriteFile(bin, []byte("verified-binary"), 0755); err != nil {
 		t.Fatal(err)
 	}

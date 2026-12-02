@@ -74,7 +74,11 @@ type Job struct {
 	done       chan struct{}
 	finished   bool
 	completion *completionScanner
-	waitUntil  time.Time
+	// netdev drives completion for network-device CLI sessions (serial /
+	// telnet consoles): vendor prompt + idle window instead of a shell
+	// acknowledgement. nil on every other session.
+	netdev    *netdevTracker
+	waitUntil time.Time
 	// createdAt is the job's start time, used by the takeover rule: a newer
 	// Start may supersede a job that has held the session longer than the
 	// takeover grace, even while it still looks running.
@@ -249,14 +253,35 @@ func (r *Registry) start(pty Pty, sessionID, command, newline string, hardLimit 
 		observe:   observe,
 	}
 	wireCommand := command
-	if shell, ok := pty.(interface{ ForegroundShell() string }); ok && !observe {
-		filterEncoding := ""
-		if fe, ok := pty.(interface{ ExecFilterEncoding() string }); ok {
-			filterEncoding = fe.ExecFilterEncoding()
+	if !observe {
+		shellName := ""
+		if shell, ok := pty.(interface{ ForegroundShell() string }); ok {
+			shellName = shell.ForegroundShell()
 		}
-		if wrapped, scanner, supported := CompletionCommand(command, shell.ForegroundShell(), filterEncoding, job.ID, newline); supported {
-			wireCommand = wrapped
-			job.completion = scanner
+		switch {
+		case shellName != "":
+			filterEncoding := ""
+			if fe, ok := pty.(interface{ ExecFilterEncoding() string }); ok {
+				filterEncoding = fe.ExecFilterEncoding()
+			}
+			if wrapped, scanner, supported := CompletionCommand(command, shellName, filterEncoding, job.ID, newline); supported {
+				wireCommand = wrapped
+				job.completion = scanner
+			}
+		default:
+			if nd, ok := pty.(interface{ NetdevConsole() bool }); ok && nd.NetdevConsole() {
+				// Network-device CLI: vendor CLIs have no shell to append an
+				// acknowledgement to — appending __UT_ markers gets rejected
+				// as an unknown command. Completion instead relies on the
+				// cursor-line vendor prompt plus a quiet window, and long
+				// output is paginated automatically.
+				job.netdev = newNetdevTracker(r.now())
+			} else if wrapped, scanner, supported := CompletionCommand(command, "", "", job.ID, newline); supported {
+				// Unchanged upstream fallback for shells the session layer
+				// could not identify: bare-echo acknowledgement markers.
+				wireCommand = wrapped
+				job.completion = scanner
+			}
 		}
 	}
 	if cols > 0 && rows > 0 {
@@ -308,12 +333,18 @@ func (r *Registry) watch(pty Pty, job *Job, hardLimit time.Duration, maxOutput i
 		start = time.Now()
 	)
 	dataOff := pty.OnData(func(data []byte) {
+		var sendPage bool
 		job.mu.Lock()
 		if job.finished {
 			job.mu.Unlock()
 			return
 		}
 		code, complete := -1, false
+		if job.netdev != nil {
+			now := time.Now()
+			job.netdev.Touch(now)
+			sendPage = job.netdev.PageRequest(data, now)
+		}
 		if job.completion != nil {
 			data, code, complete = job.completion.feed(data)
 		}
@@ -336,6 +367,11 @@ func (r *Registry) watch(pty Pty, job *Job, hardLimit time.Duration, maxOutput i
 			job.flushScreenLocked()
 		}
 		job.mu.Unlock()
+		if sendPage {
+			// Answer a pagination footer with a space after the lock is
+			// released — the paged output follows and refreshes idle timing.
+			_ = pty.Write([]byte(" "))
+		}
 		if complete {
 			r.finish(job, StateExited, code, nil)
 		}
@@ -379,10 +415,23 @@ func (r *Registry) watch(pty Pty, job *Job, hardLimit time.Duration, maxOutput i
 		case now := <-ticker.C:
 			job.mu.Lock()
 			closed, deadline := eof, job.waitUntil
+			// Network-device completion: quiet terminal for the idle window
+			// and a vendor prompt on the cursor row. Same lock as the data
+			// path so the prompt read is coherent with the stream.
+			netdevDone := false
+			if job.netdev != nil && job.screen != nil && !job.finished &&
+				now.Sub(job.createdAt) >= netdevMinRun && job.netdev.Idle(now) {
+				netdevDone = isNetdevPromptLine(job.screen.PromptSeed().Line)
+			}
 			job.mu.Unlock()
 			if closed {
 				flushTail()
 				r.finish(job, StateSessionClosed, -1, ErrSessionClosed)
+				return
+			}
+			if netdevDone {
+				flushTail()
+				r.finish(job, StateExited, -1, nil)
 				return
 			}
 			if now.Sub(start) >= max(defaultJobTTL, hardLimit) {

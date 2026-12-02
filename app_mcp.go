@@ -67,6 +67,7 @@ func (a *App) ensureMCPServer() *mcp.Server {
 			Capture:         a.CaptureScreen,
 			SendKey:         a.SendKey,
 			Collect:         a.StartForegroundCapture,
+			SessionKind:     a.mcpSessionKind,
 		}
 		a.mcpServer = mcp.NewServer(env)
 	})
@@ -112,7 +113,7 @@ func (a *App) StartMCP() error {
 
 // EnsureMCPRunning starts the MCP endpoint immediately using the persisted
 // port/allowRemote/tokens even if auto-start (cfg.Enabled) is currently false.
-// Used by explicit CLI (--start-mcp) and deep-link (uniterm://mcp/start) launches.
+// Used by explicit CLI (--start-mcp) and deep-link (timdft://mcp/start) launches.
 func (a *App) EnsureMCPRunning() error {
 	if serverMode {
 		return nil
@@ -309,6 +310,17 @@ func (a *App) mcpCommandOwner(commandID string) (string, mcp.SSHExecutor, bool) 
 		}
 	}
 	return "", nil, false
+}
+
+func (a *App) mcpSessionKind(sessionID string) string {
+	if a.sessionManager == nil {
+		return ""
+	}
+	s, ok := a.sessionManager.Get(sessionID)
+	if !ok {
+		return ""
+	}
+	return s.Type()
 }
 
 func (a *App) mcpListSessions() []mcp.SessionSummary {
@@ -1040,6 +1052,18 @@ func (p ptyAdapter) ExecFilterEncoding() string {
 		return fe.ExecFilterEncoding()
 	}
 	return ""
+}
+
+// NetdevConsole reports whether the underlying session is a network-device
+// CLI console (serial or telnet). The job engine then replaces the shell
+// acknowledgement wrapper with vendor-prompt + idle completion and answers
+// pagination footers automatically.
+func (p ptyAdapter) NetdevConsole() bool {
+	switch p.s.Type() {
+	case "serial", "telnet":
+		return true
+	}
+	return false
 }
 
 // newlineFor returns the Enter bytes the shell expects. Windows OpenSSH and

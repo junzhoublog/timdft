@@ -577,7 +577,7 @@ func TestSync_NilBaseConflictResolvedWithRemote(t *testing.T) {
 
 // newScopeTestService builds a SyncService against temp dirs. It mirrors
 // initLocalRepoWithBareRemote's struct construction: NewSyncService pins
-// configDir to os.UserConfigDir()/uniTerm, so using it here would read and
+// configDir to os.UserConfigDir()/TIMDFT, so using it here would read and
 // overwrite the developer's real sync-config.json on the host.
 func newScopeTestService(t *testing.T, configDir, dataDir string) *SyncService {
 	t.Helper()

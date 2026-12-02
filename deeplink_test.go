@@ -27,13 +27,13 @@ func TestParseLaunchArgs(t *testing.T) {
 		},
 		{
 			name: "deep link url with unrelated args",
-			args: []string{"--unknown", "uniterm://mcp/start?tray=1", "uniterm://open?id=second"},
-			want: LaunchOptions{DeepLinkURL: "uniterm://mcp/start?tray=1"},
+			args: []string{"--unknown", "timdft://mcp/start?tray=1", "timdft://open?id=second"},
+			want: LaunchOptions{DeepLinkURL: "timdft://mcp/start?tray=1"},
 		},
 		{
 			name: "uppercase scheme preserved",
-			args: []string{"UNITERM://open?id=abc"},
-			want: LaunchOptions{DeepLinkURL: "UNITERM://open?id=abc"},
+			args: []string{"TIMDFT://open?id=abc"},
+			want: LaunchOptions{DeepLinkURL: "TIMDFT://open?id=abc"},
 		},
 	}
 	for _, tc := range cases {
@@ -51,22 +51,22 @@ func TestParseDeepLink(t *testing.T) {
 		raw  string
 		want DeepLinkAction
 	}{
-		{"uniterm://", DeepLinkAction{Action: "start"}},
-		{"uniterm://start", DeepLinkAction{Action: "start"}},
-		{"uniterm://start?tray=1", DeepLinkAction{Action: "start", Tray: true}},
-		{"uniterm://show?minimized=true", DeepLinkAction{Action: "start", Tray: true}},
-		{"uniterm://mcp", DeepLinkAction{Action: "mcp-start"}},
-		{"uniterm://mcp/start", DeepLinkAction{Action: "mcp-start"}},
-		{"uniterm://mcp/start?tray=1", DeepLinkAction{Action: "mcp-start", Tray: true}},
-		{"uniterm://mcp/settings", DeepLinkAction{Action: "settings", Section: "mcp"}},
-		{"uniterm://open?id=conn-123", DeepLinkAction{Action: "open", ConnectionID: "conn-123"}},
-		{"uniterm://open/conn-456", DeepLinkAction{Action: "open", ConnectionID: "conn-456"}},
-		{"uniterm://connect?id=conn-789", DeepLinkAction{Action: "open", ConnectionID: "conn-789"}},
-		{"uniterm://connect/conn-000", DeepLinkAction{Action: "open", ConnectionID: "conn-000"}},
-		{"uniterm://settings", DeepLinkAction{Action: "settings"}},
-		{"uniterm://settings/mcp", DeepLinkAction{Action: "settings", Section: "mcp"}},
-		{"uniterm://settings?section=about", DeepLinkAction{Action: "settings", Section: "about"}},
-		{"UNITERM://MCP/START?minimized=yes", DeepLinkAction{Action: "mcp-start", Tray: true}},
+		{"timdft://", DeepLinkAction{Action: "start"}},
+		{"timdft://start", DeepLinkAction{Action: "start"}},
+		{"timdft://start?tray=1", DeepLinkAction{Action: "start", Tray: true}},
+		{"timdft://show?minimized=true", DeepLinkAction{Action: "start", Tray: true}},
+		{"timdft://mcp", DeepLinkAction{Action: "mcp-start"}},
+		{"timdft://mcp/start", DeepLinkAction{Action: "mcp-start"}},
+		{"timdft://mcp/start?tray=1", DeepLinkAction{Action: "mcp-start", Tray: true}},
+		{"timdft://mcp/settings", DeepLinkAction{Action: "settings", Section: "mcp"}},
+		{"timdft://open?id=conn-123", DeepLinkAction{Action: "open", ConnectionID: "conn-123"}},
+		{"timdft://open/conn-456", DeepLinkAction{Action: "open", ConnectionID: "conn-456"}},
+		{"timdft://connect?id=conn-789", DeepLinkAction{Action: "open", ConnectionID: "conn-789"}},
+		{"timdft://connect/conn-000", DeepLinkAction{Action: "open", ConnectionID: "conn-000"}},
+		{"timdft://settings", DeepLinkAction{Action: "settings"}},
+		{"timdft://settings/mcp", DeepLinkAction{Action: "settings", Section: "mcp"}},
+		{"timdft://settings?section=about", DeepLinkAction{Action: "settings", Section: "about"}},
+		{"TIMDFT://MCP/START?minimized=yes", DeepLinkAction{Action: "mcp-start", Tray: true}},
 	}
 	for _, tc := range valid {
 		t.Run(tc.raw, func(t *testing.T) {
@@ -84,11 +84,11 @@ func TestParseDeepLink(t *testing.T) {
 		"",
 		"https://example.com",
 		"ssh://root@127.0.0.1",
-		"uniterm://open",
-		"uniterm://connect",
-		"uniterm://exec?cmd=whoami",
-		"uniterm://mcp/exec",
-		"uniterm://unknown/path",
+		"timdft://open",
+		"timdft://connect",
+		"timdft://exec?cmd=whoami",
+		"timdft://mcp/exec",
+		"timdft://unknown/path",
 	}
 	for _, raw := range invalid {
 		t.Run("invalid_"+raw, func(t *testing.T) {
@@ -102,7 +102,7 @@ func TestParseDeepLink(t *testing.T) {
 func TestApplyLaunchOptions(t *testing.T) {
 	t.Run("mcp start in tray", func(t *testing.T) {
 		a := NewApp("")
-		a.applyLaunchOptions(parseLaunchArgs([]string{"uniterm://mcp/start?tray=1"}))
+		a.applyLaunchOptions(parseLaunchArgs([]string{"timdft://mcp/start?tray=1"}))
 		if !a.startHidden || !a.forceStartMCP {
 			t.Fatalf("got startHidden=%v forceStartMCP=%v, want true/true", a.startHidden, a.forceStartMCP)
 		}
@@ -113,7 +113,7 @@ func TestApplyLaunchOptions(t *testing.T) {
 
 	t.Run("open connection overrides tray and queues pending action", func(t *testing.T) {
 		a := NewApp("")
-		a.applyLaunchOptions(parseLaunchArgs([]string{"--tray", "uniterm://open?id=c1"}))
+		a.applyLaunchOptions(parseLaunchArgs([]string{"--tray", "timdft://open?id=c1"}))
 		if a.startHidden {
 			t.Fatal("open deep link should show main window")
 		}
