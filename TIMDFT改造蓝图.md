@@ -193,6 +193,8 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **五步法向导面板**：未做前端面板——五步法已通过 MCP 工具链完全可操作（dry_run→执行→回读→save 闸门→审计），面板属 UI 糖，按需再做。
 
+**技能自带（v1.3.2）**：三个 AITS 技能（netcfg-studio / serial-console-ops / survey-delivery-fault-kb，共 4MB）embed 进二进制（`skills/` + `skills_seed.go`），首启自动装进 `skills/.system/`（不覆盖用户改动），技能页显示为自带系统技能（锁定）；补 `timdft_skill_list` / `timdft_skill_read` MCP 工具，外部 Agent 可读技能细则（如 serial-console-ops 的五步法）。注意：技能是给提示词用的 Skill 而非 MCP 工具——TeleAgent 经 skill_read 工具按需读取，技能内容不会自动注入其上下文。
+
 **M3 之后**：NSIS 安装包（等用户拍板）、AITS 退役切换（TIMDFT 已可全面替代）、五步法向导面板（可选）。
 
 > AI生成
