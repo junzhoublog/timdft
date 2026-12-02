@@ -1,0 +1,274 @@
+// Package kb embeds the telecom installation & maintenance knowledge base
+// (274-page survey/delivery/fault library + 83 attachment manuals + 375 image
+// semantic descriptions) and exposes keyword search, section reads and
+// three-library queries. Pure data + logic, no terminal dependency.
+package kb
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+//go:embed kb_data.json
+var kbDataJSON []byte
+
+//go:embed attachments_index.json
+var attachmentsIndexJSON []byte
+
+//go:embed attachments_docs.json
+var attachmentsDocsJSON []byte
+
+//go:embed images_index.json
+var imagesIndexJSON []byte
+
+//go:embed image_desc.json
+var imageDescJSON []byte
+
+//go:embed synonyms.json
+var synonymsJSON []byte
+
+// ── Main library ─────────────────────────────────────────────────────
+
+type Line struct {
+	P int    `json:"p"`
+	T string `json:"t"`
+}
+
+type Subsection struct {
+	ID          string   `json:"id"`
+	Chapter     string   `json:"chapter"`
+	Title       string   `json:"title"`
+	Pages       []int    `json:"pages"`
+	Lines       []Line   `json:"lines"`
+	Attachments []string `json:"attachments"`
+}
+
+type Chapter struct {
+	ID          string        `json:"id"`
+	Title       string        `json:"title"`
+	Pages       []int         `json:"pages"`
+	Subsections []Subsection  `json:"subsections"`
+}
+
+type KBData struct {
+	Meta     map[string]any `json:"meta"`
+	Chapters []Chapter      `json:"chapters"`
+}
+
+type Section struct {
+	ID          string   `json:"id"`
+	Chapter     string   `json:"chapter"`
+	ChapterID   string   `json:"chapter_id"`
+	Title       string   `json:"title"`
+	Pages       []int    `json:"pages"`
+	Text        string   `json:"text"` // full section text, one line per row
+	Attachments []string `json:"attachments"`
+}
+
+// loaded holds the parsed knowledge base (loaded once, read-only after).
+var loaded *KBData
+
+// Load parses the embedded main library. Safe to call multiple times.
+func Load() error {
+	if loaded != nil {
+		return nil
+	}
+	var data KBData
+	if err := json.Unmarshal(kbDataJSON, &data); err != nil {
+		return fmt.Errorf("parse kb_data.json: %w", err)
+	}
+	loaded = &data
+	return nil
+}
+
+// Sections returns every subsection as a flat searchable record.
+func Sections() ([]Section, error) {
+	if err := Load(); err != nil {
+		return nil, err
+	}
+	var out []Section
+	for _, ch := range loaded.Chapters {
+		for _, ss := range ch.Subsections {
+			var b strings.Builder
+			for _, ln := range ss.Lines {
+				b.WriteString(ln.T)
+				b.WriteByte('\n')
+			}
+			out = append(out, Section{
+				ID: ss.ID, Chapter: ss.Chapter, ChapterID: ch.ID,
+				Title: ss.Title, Pages: ss.Pages,
+				Text: b.String(), Attachments: ss.Attachments,
+			})
+		}
+	}
+	return out, nil
+}
+
+// Show returns one section's full text by id ("13-05" or chapter "13").
+func Show(id string) (Section, error) {
+	secs, err := Sections()
+	if err != nil {
+		return Section{}, err
+	}
+	if len(secs) == 0 {
+		return Section{}, fmt.Errorf("knowledge base empty")
+	}
+	// Whole-chapter read: id is a two-digit chapter number.
+	if len(id) == 2 {
+		var b strings.Builder
+		for _, s := range secs {
+			if s.ChapterID == id {
+				b.WriteString(fmt.Sprintf("【%s】%s\n", s.Title, s.Text))
+			}
+		}
+		if b.Len() == 0 {
+			return Section{}, fmt.Errorf("chapter %s not found", id)
+		}
+		s := Section{ID: id, Title: "整章", Text: b.String()}
+		return s, nil
+	}
+	for _, s := range secs {
+		if s.ID == id {
+			return s, nil
+		}
+	}
+	return Section{}, fmt.Errorf("section %s not found", id)
+}
+
+// ── Synonyms ─────────────────────────────────────────────────────────
+
+var synonymIndex = map[string][]string{}
+
+func loadSynonyms() {
+	var syn map[string][]string
+	if err := json.Unmarshal(synonymsJSON, &syn); err != nil {
+		return
+	}
+	synonymIndex = syn
+}
+
+// expandTerms splits a query into terms and adds synonym variants so a
+// "卡顿" query also matches "慢/丢包" phrasing.
+func expandTerms(query string) []string {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return nil
+	}
+	raw := strings.Fields(q)
+	seen := map[string]bool{}
+	var out []string
+	add := func(t string) {
+		t = strings.TrimSpace(t)
+		if t == "" || seen[t] {
+			return
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	for _, t := range raw {
+		add(t)
+	}
+	if len(synonymIndex) > 0 {
+		for _, t := range raw {
+			for cat, words := range synonymIndex {
+				for _, w := range words {
+					if strings.Contains(strings.ToLower(t), strings.ToLower(w)) ||
+						strings.Contains(strings.ToLower(w), strings.ToLower(t)) {
+						for _, v := range words {
+							add(v)
+						}
+						_ = cat
+						break
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// ── Search ───────────────────────────────────────────────────────────
+
+// SearchHit is one search result.
+type SearchHit struct {
+	SectionID string   `json:"section_id"`
+	Chapter   string   `json:"chapter"`
+	Title     string   `json:"title"`
+	Pages     []int    `json:"pages"`
+	Snippet   string   `json:"snippet"`
+	Matched   int      `json:"matched"` // number of query terms matched
+}
+
+// Search runs a keyword search over the main library.
+//   - mode "and" (default): every term must appear somewhere in the section
+//   - mode "or": any term matches
+//   - chapter: optional chapter id ("13") or title fragment filter
+func Search(query, mode, chapter string, limit int) ([]SearchHit, error) {
+	secs, err := Sections()
+	if err != nil {
+		return nil, err
+	}
+	terms := expandTerms(query)
+	if len(terms) == 0 {
+		return nil, fmt.Errorf("query is required")
+	}
+	hits := []SearchHit{}
+	for _, s := range secs {
+		if chapter != "" && !strings.Contains(strings.ToLower(s.Chapter+s.ChapterID+s.Title), strings.ToLower(chapter)) {
+			continue
+		}
+		low := strings.ToLower(s.Title + "\n" + s.Text)
+		matched := 0
+		for _, t := range terms {
+			if strings.Contains(low, t) {
+				matched++
+			}
+		}
+		ok := false
+		if strings.EqualFold(mode, "or") {
+			ok = matched > 0
+		} else {
+			ok = matched == len(terms)
+		}
+		if !ok {
+			continue
+		}
+		hits = append(hits, SearchHit{
+			SectionID: s.ID, Chapter: s.Chapter, Title: s.Title,
+			Pages: s.Pages, Matched: matched, Snippet: snippet(s.Text, terms),
+		})
+	}
+	// Rank: more matched terms first, then shorter sections (denser match).
+	sort.Slice(hits, func(i, j int) bool {
+		if hits[i].Matched != hits[j].Matched {
+			return hits[i].Matched > hits[j].Matched
+		}
+		return len(hits[i].Snippet) < len(hits[j].Snippet)
+	})
+	if limit > 0 && len(hits) > limit {
+		hits = hits[:limit]
+	}
+	return hits, nil
+}
+
+// snippet returns the first lines containing any term, capped at ~180 chars.
+func snippet(text string, terms []string) string {
+	var b strings.Builder
+	for _, ln := range strings.Split(text, "\n") {
+		low := strings.ToLower(ln)
+		for _, t := range terms {
+			if strings.Contains(low, t) {
+				b.WriteString(ln)
+				b.WriteByte('\n')
+				break
+			}
+		}
+		if b.Len() > 180 {
+			break
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
