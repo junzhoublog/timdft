@@ -179,6 +179,8 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 回归：backend 全域 20 包测试全过（discipline 新增 parse/grading/error 单测）。构建 v1.2.0（74.5MB）。
 
+**现场修复（v1.2.1 / v1.2.2）**：① 审计日志截断 bug——`OpsLog.Append` 改 O_APPEND 追加模式（并发写入不再互相覆盖），补 20 路并发回归测试；② save 闸门视图检测——真机演示发现 save 在系统/接口视图下报 unrecognized command，save_gate 现在先 capture 提示符，`.` 开头自动先发 `return` 退回用户视图再 save；y/n 自动应答保留。
+
 **M3 待办**（下一步）：知识库内嵌（kb_data.json embed.FS + 五工具）+ TeleAgent 一键注册 + 五步法向导面板。
 
 > AI生成

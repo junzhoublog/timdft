@@ -38,9 +38,12 @@ func (s *Server) registerDisciplineTools(srv *mcp.Server) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name: "timdft_save_gate",
-		Description: "Send the save command on its own — never inside a script. Any y/n prompt " +
-			"the device raises is answered with 'y'. Use after display verification of the " +
-			"configuration change.",
+		Description: "Send the save command on its own — never inside a script. " +
+			"Automatically detects the current view: if the terminal sits in a " +
+			"configuration view ([FZ-FW] / [FZ-FW-GigabitEthernet0/0/1]) it sends " +
+			"return first, then save from the user view (<FZ-FW>). Any y/n prompt " +
+			"the device raises is answered with 'y'. Use after display verification " +
+			"of the configuration change.",
 	}, s.toolTimdftSaveGate)
 }
 
@@ -100,8 +103,9 @@ type saveGateIn struct {
 }
 
 type saveGateOut struct {
-	Stdout   string `json:"stdout"`
-	Answered bool   `json:"answered"` // whether a y/n prompt was auto-confirmed
+	Stdout      string `json:"stdout"`
+	Answered    bool   `json:"answered"`               // whether a y/n prompt was auto-confirmed
+	SteppedBack bool   `json:"stepped_back,omitempty"` // return was sent first (config view detected)
 }
 
 // opsDir resolves the operation-log directory (nil-safe).
@@ -337,12 +341,27 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 	if err := s.gateExec(ctx, req, in.SessionID, "save", RiskWrite); err != nil {
 		return nil, saveGateOut{}, err
 	}
+	// Vendor save only works from the user view (<FZ-FW>), never from a
+	// configuration view ([FZ-FW] / [FZ-FW-GigabitEthernet0/0/1]) — sending
+	// save there gets "Error: Unrecognized command". Detect the prompt and
+	// step back to the user view first.
+	out := saveGateOut{}
+	if s.env.Capture != nil {
+		if txt, err := s.env.Capture(in.SessionID, 5); err == nil {
+			if line := lastPromptLine(txt); strings.HasPrefix(line, "[") {
+				if jobID, err := s.env.Foreground.StartForeground(in.SessionID, "return", 10000); err == nil {
+					s.pollForeground(ctx, jobID, 12000) // best-effort; errors ignored
+					out.SteppedBack = true
+				}
+			}
+		}
+	}
 	jobID, err := s.env.Foreground.StartForeground(in.SessionID, "save", 30000)
 	if err != nil {
-		return nil, saveGateOut{}, err
+		return nil, out, err
 	}
 	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, 35000)
-	out := saveGateOut{Stdout: string(stdout)}
+	out.Stdout = string(stdout)
 	if state != StateExited {
 		return nil, out, fmt.Errorf("save did not complete (state=%s)", state)
 	}
@@ -354,18 +373,25 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 		if s.env.SendKey != nil {
 			if err := s.env.SendKey(in.SessionID, "y", "", true); err == nil {
 				out.Answered = true
-				jobID2, err2 := s.env.Foreground.StartForeground(in.SessionID, "", 15000)
-				if err2 == nil {
-					_, _, _, st2, _ := s.pollForeground(ctx, jobID2, 20000)
-					if st2 == StateExited {
-						out.Stdout += "\n[auto-confirmed y]"
-					}
-				}
+				out.Stdout += "\n[auto-confirmed y]"
 			}
 		}
 	}
 	s.opsAppend("timdft_save_gate", "save", "ok")
 	return nil, out, nil
+}
+
+// lastPromptLine returns the last non-empty screen line of a capture — the
+// vendor prompt the terminal is sitting at (user view <FZ-FW> or a config
+// view [FZ-FW-...]).
+func lastPromptLine(txt string) string {
+	lines := strings.Split(strings.TrimRight(txt, "\n"), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if l := strings.TrimSpace(lines[i]); l != "" {
+			return l
+		}
+	}
+	return ""
 }
 
 // opsAppend writes one row to the daily operation log (never fails the call).
