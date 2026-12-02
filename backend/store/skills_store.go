@@ -595,14 +595,17 @@ func (s *SkillsStore) GetSkillFile(name, relPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var dir string
+	skillPath := ""
 	for _, m := range metas {
 		if m.Name == name {
-			dir = m.Dir
+			// m.Path is the skill's real directory (skills/<dir> for user
+			// skills, skills/.system/<dir> for built-in system skills) —
+			// joining off skillsRoot()+Dir alone misses .system installs.
+			skillPath = m.Path
 			break
 		}
 	}
-	if dir == "" {
+	if skillPath == "" {
 		return "", fmt.Errorf("skill %q not found", name)
 	}
 	clean := filepath.Clean(relPath)
@@ -620,9 +623,7 @@ func (s *SkillsStore) GetSkillFile(name, relPath string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("file type not allowed: %s", relPath)
 	}
-	root := s.skillsRoot()
-	absPath := filepath.Join(root, dir, clean)
-	return readCapped(absPath)
+	return readCapped(filepath.Join(skillPath, clean))
 }
 
 // SkillFileList 列出一个 skill 的 references/ 与 scripts/ 下的相对路径（供 use_skill 组装资源清单）。
