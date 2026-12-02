@@ -466,7 +466,7 @@ func (s *SettingsStore) Load() (AppSettings, error) {
 func defaultSettings() AppSettings {
 	n := defaultUiFontSize()
 	return AppSettings{
-		Theme:      "dark",
+		Theme:      "system",
 		Language:   "system",
 		UiFontSize: &n,
 		Terminal: TerminalSettings{

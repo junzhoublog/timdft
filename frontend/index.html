@@ -21,14 +21,14 @@
       // window frame — that is the primary source. Mirrors resolveInitialTheme
       // in src/utils/initialTheme.ts — keep in sync.
       var theme = window.__initialTheme
-      if (theme !== 'dark' && theme !== 'light' && theme !== 'deep-blue') {
+      if (theme !== 'dark' && theme !== 'light' && theme !== 'deep-blue' && theme !== 'telecom-red') {
         var cachedTheme = null
         try {
           cachedTheme = localStorage.getItem('appTheme')
         } catch {
           // storage unavailable
         }
-        theme = cachedTheme === 'dark' || cachedTheme === 'light' || cachedTheme === 'deep-blue'
+        theme = cachedTheme === 'dark' || cachedTheme === 'light' || cachedTheme === 'deep-blue' || cachedTheme === 'telecom-red'
           ? cachedTheme
           : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       }

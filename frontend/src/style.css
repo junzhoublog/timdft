@@ -187,6 +187,77 @@
   --el-component-size: 1.75rem;
 }
 
+/* Telecom red: TIMDFT brand theme — China Telecom red (#E60012) accent over
+   warm dark charcoal surfaces. Follows the deep-blue block's dark shape. */
+[data-theme="telecom-red"] {
+  --bg-base: #1a1214;
+  --bg-elevated: #241a1d;
+  --bg-surface: #302327;
+  --bg-overlay: #3d2c31;
+  --bg-hover: #483539;
+  --bg-active: #574046;
+  --bg-titlebar: #1d1518;
+
+  --text-primary: #f5ebea;
+  --text-secondary: #dcc8c6;
+  --text-muted: #b09593 ;
+  --text-disabled: #8a6f6d;
+
+  --accent: #ff4d5a;
+  --accent-glow: rgba(230, 0, 18, 0.28);
+  --accent-subtle: rgba(230, 0, 18, 0.14);
+
+  --info: #f5885e;
+  --info-subtle: rgba(245, 136, 94, 0.12);
+  --on-accent: #ffffff;
+
+  --chart-1: #4ade80;
+  --chart-2: #f5c518;
+  --chart-3: #60a5fa;
+  --chart-4: #f78fb3;
+  --chart-4-alt: #f9b8cc;
+
+  --success: #34d399;
+  --success-dim: #059669;
+  --success-subtle: rgba(52, 211, 153, 0.06);
+  --success-glow: rgba(52, 211, 153, 0.15);
+  --warning: #f59e0b;
+  --warning-subtle: rgba(245, 158, 11, 0.1);
+  --warning-tab: rgba(245, 158, 11, 0.18);
+  --warning-tab-hover: rgba(245, 158, 11, 0.26);
+  --warning-tab-active: rgba(245, 158, 11, 0.24);
+  --error: #ff6b6b;
+  --error-subtle: rgba(255, 107, 107, 0.06);
+  --error-glow: rgba(255, 107, 107, 0.15);
+
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-hover: rgba(255, 255, 255, 0.22);
+
+  --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.34);
+
+  --shadow-sm: 0 1px 0.125rem rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.6);
+
+  --el-bg-color: #241a1d;
+  --el-bg-color-page: #1a1214;
+  --el-fill-color-blank: #302327;
+  --el-fill-color: #241a1d;
+  --el-fill-color-light: #3d2c31;
+  --el-fill-color-lighter: #483539;
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-muted);
+  --el-text-color-placeholder: var(--text-disabled);
+  --el-border-color: var(--border-subtle);
+  --el-border-color-light: color-mix(in srgb, #ffffff 7%, var(--bg-base));
+  --el-border-color-lighter: color-mix(in srgb, #ffffff 5%, var(--bg-base));
+
+  --el-input-height: 1.75rem;
+  --el-component-size: 1.75rem;
+}
+
 [data-theme="light"] {
   /* White window floor with darker panels and chrome. */
   --bg-base: #ffffff;
