@@ -152,8 +152,14 @@ $notesPath = Join-Path $env:TEMP "timdft_release_notes.md"
 $gitBin = Split-Path (Split-Path $gitExe -Parent) -Parent
 $env:PATH = "$gitBin\cmd;$gitBin\bin;$toolsDir;$env:PATH"
 $inst = Join-Path $root 'bin\TIMDFT-amd64-installer.exe'
+# 生成 checksums.txt（应用内更新校验必需——上游 CI 也发布此文件）
+$sha = Get-FileHash $inst -Algorithm SHA256
+$checksumLine = "$($sha.Hash.ToLower())  TIMDFT-amd64-installer.exe"
+$checksumsPath = "$inst.checksums.txt"
+[IO.File]::WriteAllText($checksumsPath, $checksumLine, (New-Object System.Text.UTF8Encoding($false)))
 # -R 指定仓库：gh 不在仓库目录里跑也不会找错 git 仓库
-$p = Start-Process -FilePath $ghExe -ArgumentList @('release', 'create', '-R', 'junzhoublog/timdft', "v$newVer", $inst, '--title', "TIMDFT v$newVer", '--notes-file', $notesPath, '--latest') -WindowStyle Hidden -PassThru -Wait
+# 同时上传安装包 + checksums.txt（应用内更新校验必需）
+$p = Start-Process -FilePath $ghExe -ArgumentList @('release', 'create', '-R', 'junzhoublog/timdft', "v$newVer", $inst, $checksumsPath, '--title', "TIMDFT v$newVer", '--notes-file', $notesPath, '--latest') -WindowStyle Hidden -PassThru -Wait
 if ($p.ExitCode -eq 0) {
     Write-Host "PUBLISHED: https://github.com/junzhoublog/timdft/releases/tag/v$newVer"
 } else {
