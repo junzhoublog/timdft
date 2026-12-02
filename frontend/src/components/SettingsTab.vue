@@ -1061,10 +1061,6 @@
             {{ t('settings.version') }}: {{ updateCheck.updateInfo?.current || '...' }}
           </div>
           <div class="about-links">
-            <a href="#" class="about-link" @click.prevent="openExternalUrl('https://github.com/junzhoublog/timdft')">
-              <Globe :size="'0.875rem'" class="about-link-icon" />
-              {{ t('settings.homepage') }}
-            </a>
             <a href="#" class="about-link" @click.prevent="openExternalUrl('https://github.com/junzhoublog/timdft#readme')">
               <BookOpen :size="'0.875rem'" class="about-link-icon" />
               {{ t('settings.userManual') }}
@@ -1099,9 +1095,8 @@
               v-model="updateCheck.source"
               size="small"
               class="about-update-source-select"
-              @change="(v: 'auto' | 'github') => updateCheck.setSource(v)"
+              @change="(v: 'github') => updateCheck.setSource(v)"
             >
-              <el-option :label="t('settings.updateSourceAuto')" value="auto" />
               <el-option :label="t('settings.updateSourceGithub')" value="github" />
             </el-select>
           </div>

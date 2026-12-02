@@ -14,9 +14,9 @@ const CHECK_TIMEOUT = 15000
 const updateInfo = ref<UpdateInfo | null>(null)
 const checking = ref(false)
 const autoCheck = ref(true)
-// Update source preference: "auto" or "github" — TIMDFT ships from GitHub
-// only (the legacy 'gitee' choice normalizes to 'github').
-const source = ref<'auto' | 'github'>('auto')
+// Update source: TIMDFT ships from GitHub only — the value is pinned to
+// 'github' (legacy 'auto'/'gitee' choices normalize to it).
+const source = ref<'github'>('github')
 
 // --- update install flow state ---------------------------------------------
 type UpdatePhase = 'idle' | 'downloading' | 'verifying' | 'applying' | 'restarting' | 'error'
@@ -130,9 +130,10 @@ function resolveSource(): 'github' {
 }
 
 // setSource persists the preference and immediately re-checks with the new
-// source so the user sees feedback right away.
-function setSource(v: 'auto' | 'github') {
-  source.value = v
+// source so the user sees feedback right away. TIMDFT is GitHub-only, so
+// every value pins to 'github'.
+function setSource(v: 'github') {
+  source.value = 'github'
   try {
     const settings = useSettingsStore()
     settings.settings.updateSource = v
@@ -229,7 +230,12 @@ async function initAutoCheck() {
       const enabled = persisted ?? true
       autoCheck.value = enabled
       const s = settings.settings.updateSource
-      source.value = (s === 'github' || s === 'auto') ? s : (s === 'gitee' ? 'github' : 'auto')
+      source.value = 'github' // GitHub-only; any stored value pins to github
+      if (s !== 'github') {
+        try {
+          settings.settings.updateSource = 'github'
+        } catch { /* best-effort */ }
+      }
       if (enabled) {
         if (!initialized) {
           initialCheckTimer = setTimeout(() => {
