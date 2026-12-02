@@ -30,6 +30,47 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | **装维纪律引擎**（TIMDFT 自研） | 见下"交付能力" |
 | **装维知识库**（内嵌） | 见下"知识库" |
 
+## 程序架构
+
+**技术栈**：Go（后端）+ Wails v3（桌面框架）+ Vue 3 / TypeScript（前端）+ xterm.js（终端渲染）——单进程应用，WebView2 渲染本地界面。
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        TIMDFT.exe                            │
+│                                                             │
+│  ┌─────────────────────── 前端（Vue 3 + Element Plus） ─────┐ │
+│  │  xterm.js 真终端 · 分屏工作区 · 连接管理 · 交付工作台    │ │
+│  └────────────────────────────┬────────────────────────────┘ │
+│                               │ Wails IPC                     │
+│  ┌─────────────────────── 后端（Go） ───────────────────────┐ │
+│  │                                                          │ │
+│  │  session/     串口(GBK)/SSH/Telnet/Mosh 会话层          │ │
+│  │  mcp/        MCP Server（HTTP 61207 + Bearer 令牌）     │ │
+│  │      ├─ netdev.go      厂商提示符/翻页/静默完成判定     │ │
+│  │      ├─ view.go        视图对齐（探测-攀升，字典无关）   │ │
+│  │      └─ tools_*.go     纪律/知识库/技能 工具组          │ │
+│  │  discipline/  纪律引擎（脚本解析/分级/审计/备份）        │ │
+│  │  kb/          装维知识库（搜索/三库检索）               │ │
+│  │  store/       持久化（设置/连接/技能/审计）               │ │
+│  └────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────┘
+        │                                    │
+   串口线/SSH/Telnet                  TeleAgent 等 AI 客户端
+   （工程师的双手）                    （经 MCP 调 25+ 工具）
+```
+
+**数据双层架构**（知识库与技能）：`embed.FS` 内嵌基线随 exe 分发 → 首启释放到 `%APPDATA%\TIMDFT\kb\`（技能装进 `skills/.system/`）→ 之后**磁盘版优先**——外部落新 JSON 即生效，免重编译。
+
+**MCP 工具面**（25+）：
+
+| 组 | 工具 | 职责 |
+|---|---|---|
+| 连接/执行 | `list_connections` `list_sessions` `connect` `uniterm_exec` | 会话与命令执行（ netdev 完成判定） |
+| 装维纪律 | `timdft_script` `timdft_backup` `timdft_audit` `timdft_save_gate` | dry_run 脚本 / 首登备份 / 审计 / save 闸门 |
+| 知识库 | `timdft_kb_search` `kb_show` `kb_query` `kb_docs` `kb_images` | 主库 + 83 手册 + 375 图 三库检索 |
+| 技能 | `timdft_skill_list` `timdft_skill_read` | 调阅内置装维技能细则 |
+| 文件 | `list_remote_dir` `download` `upload` | SFTP/SCP 传输 |
+
 ## 交付能力：AI 改配置，纪律兜底
 
 - **视图自动对齐**：改配置前自动识别当前视图（用户/系统/接口/policy 深层视图），命令与视图不符时自动 `return`/`system-view` 对齐再下发——从任何视图状态开始刷配置都不撞 unrecognized command

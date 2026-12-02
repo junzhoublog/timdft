@@ -118,34 +118,46 @@ try {
     Write-Host ("installer: {0:N1}MB" -f ((Get-Item $inst).Length/1MB))
 } finally { Pop-Location }
 
-# ---- 步骤 7：git 提交推送（失败不阻塞发布，只告警） ----
+# ---- 步骤 7：git 提交推送（Start-Process 隔离 stderr；失败不阻塞发布） ----
 $gitExe = Join-Path $toolsDir 'tools\git\cmd\git.exe'
-$gitBin = Split-Path (Split-Path $gitExe -Parent) -Parent
-$env:PATH = "$gitBin\cmd;$gitBin\bin;$env:PATH" + ';' + $env:PATH
-Push-Location $root
-& $gitExe add -A *> $null
-& $gitExe commit -m "chore(release): knowledge base update -> v$newVer (auto)" *> $null
+function Invoke-Git([string[]]$argList) {
+    $p = Start-Process -FilePath $gitExe -ArgumentList $argList -WorkingDirectory $root -WindowStyle Hidden -PassThru -Wait
+    return $p.ExitCode
+}
+[void](Invoke-Git @('add', '-A'))
+[void](Invoke-Git @('commit', '-m', "chore(release): knowledge base update -> v$newVer (auto)"))
 $pushed = $false
-foreach ($i in 1..3) { & $gitExe push *> $null; if ($LASTEXITCODE -eq 0) { $pushed = $true; break }; Start-Sleep -Seconds 6 }
+foreach ($i in 1..4) {
+    if ((Invoke-Git @('push')) -eq 0) { $pushed = $true; break }
+    Start-Sleep -Seconds 8
+}
 if ($pushed) { Write-Host 'git: pushed' } else { Write-Host 'WARN git push 失败（不影响发布，可手动补推）' }
-# 打本地 tag 供 release 关联（远端 tag 由 release create 创建）
-Pop-Location
 
 # ---- 步骤 8：GitHub Release 发布（客户应用内检查更新的数据源） ----
-$ghExe = Join-Path $toolsDir 'gh.exe'
-$body = "## TIMDFT v$newVar`n`n### 更新内容`n`n- 装维知识库自动更新（主库/附件手册/图片语义）`n- 内置技能同步更新`n`n> 本版本由周一自动发布链生成。`n".Replace('$newVar', "v$newVer")
+# gh 首选稳定位置（%LOCALAPPDATA%\Programs\gh，安全软件不删用户程序目录），回退 tools\gh.exe
+$ghStable = Join-Path $env:LOCALAPPDATA 'Programs\gh\gh.exe'
+$ghExe = if (Test-Path $ghStable) { $ghStable } else { Join-Path $toolsDir 'gh.exe' }
+$releaseNotes = @"
+## TIMDFT v$newVer
+
+### 更新内容
+
+- 装维知识库自动更新（主库/附件手册/图片语义）
+- 内置技能同步更新
+
+> 本版本由周一自动发布链生成。
+"@
 $notesPath = Join-Path $env:TEMP "timdft_release_notes.md"
-Set-Content -Path $notesPath -Value $body -Encoding UTF8
-$env:PATH = $toolsDir + ';' + $env:PATH
-try {
-    & $ghExe release create "v$newVer" $inst --title "TIMDFT v$newVer" --notes-file $notesPath --latest 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "PUBLISHED: https://github.com/junzhoublog/timdft/releases/tag/v$newVer"
-    } else {
-        Write-Host 'WARN release create 失败（网络？）——本地产物完好，可手动补发'
-    }
-} catch {
-    Write-Host "WARN 发布异常: $($_.Exception.Message)"
+[IO.File]::WriteAllText($notesPath, $releaseNotes, (New-Object System.Text.UTF8Encoding($false)))
+$gitBin = Split-Path (Split-Path $gitExe -Parent) -Parent
+$env:PATH = "$gitBin\cmd;$gitBin\bin;$toolsDir;$env:PATH"
+$inst = Join-Path $root 'bin\TIMDFT-amd64-installer.exe'
+# -R 指定仓库：gh 不在仓库目录里跑也不会找错 git 仓库
+$p = Start-Process -FilePath $ghExe -ArgumentList @('release', 'create', '-R', 'junzhoublog/timdft', "v$newVer", $inst, '--title', "TIMDFT v$newVer", '--notes-file', $notesPath, '--latest') -WindowStyle Hidden -PassThru -Wait
+if ($p.ExitCode -eq 0) {
+    Write-Host "PUBLISHED: https://github.com/junzhoublog/timdft/releases/tag/v$newVer"
+} else {
+    Write-Host 'WARN release create 失败——本地产物完好，可手动补发'
 }
 Remove-Item $notesPath -Force -ErrorAction SilentlyContinue
 exit 0
