@@ -526,7 +526,7 @@
   "settings.groupOther": "About",
   "settings.mcpRevokeConfirm": "Revoke token \"{name}\"? Clients using it will immediately lose access.",
   "settings.about": "About",
-  "settings.aboutDesc": "A modern cross-platform terminal emulator with a built-in AI agent that can independently plan and execute multi-turn shell commands.",
+  "settings.aboutDesc": "Telecom I&M delivery & fault-handling terminal: AI-assisted configuration and troubleshooting for Huawei/H3C/Ruijie network devices, with an embedded field-service knowledge base and a configuration discipline engine.",
   "settings.version": "Version",
   "settings.checkUpdate": "Check for Updates",
   "settings.checking": "Checking...",

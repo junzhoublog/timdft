@@ -526,7 +526,7 @@
   "settings.groupOther": "关于",
   "settings.mcpRevokeConfirm": "确定吊销令牌「{name}」吗?使用它的客户端将立即失去访问权限。",
   "settings.about": "关于",
-  "settings.aboutDesc": "一款现代化跨平台终端模拟器，内置可自主执行的 AI Agent —— 能够独立规划并执行多轮 Shell 命令。",
+  "settings.aboutDesc": "电信装维智能交付与故障处理终端：面向华为/H3C/锐捷等网络设备的 AI 辅助交付与排障，内置装维知识库与配置纪律引擎。",
   "settings.version": "版本号",
   "settings.checkUpdate": "检查更新",
   "settings.checking": "正在检查...",
