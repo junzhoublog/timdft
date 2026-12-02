@@ -1,0 +1,87 @@
+package discipline
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestParseScript(t *testing.T) {
+	script := `# comment line
+system-view
+! alarm line
+
+interface GigabitEthernet0/0/1
+ undo shutdown
+ ip address 192.0.2.1 24
+y
+save
+display current-configuration
+`
+	lines := ParseScript(script)
+	if len(lines) != 7 {
+		t.Fatalf("want 7 parsed lines, got %d: %+v", len(lines), lines)
+	}
+	if lines[0].Command != "system-view" || lines[0].Kind != KindCommand || lines[0].Risk != RiskRead {
+		t.Errorf("line 1 misparsed: %+v", lines[0])
+	}
+	if lines[1].Kind != KindCommand || lines[1].Risk != RiskWrite {
+		t.Errorf("interface line risk: %+v", lines[1])
+	}
+	confirm := CommandLines(lines)
+	if len(confirm) != 6 {
+		t.Fatalf("save must be excluded from execution, want 6 lines got %d", len(confirm))
+	}
+	saves := SaveLines(lines)
+	if len(saves) != 1 || saves[0].Command != "save" {
+		t.Fatalf("save line not pulled out: %+v", saves)
+	}
+}
+
+func TestLooksLikeVendorError(t *testing.T) {
+	yes := []string{
+		"Error: Unrecognized command",
+		"% Invalid input detected",
+		"Error: Incomplete command",
+		"Error: Wrong parameter",
+	}
+	for _, s := range yes {
+		if !LooksLikeVendorError(s) {
+			t.Errorf("LooksLikeVendorError(%q) = false, want true", s)
+		}
+	}
+	no := []string{
+		"<FZ-FW>",
+		"VRP (R) Software, Version 5.170",
+		"Warning: Negotiated key exchange",
+		"  port trunk allow-pass vlan 2 to 4094",
+	}
+	for _, s := range no {
+		if LooksLikeVendorError(s) {
+			t.Errorf("LooksLikeVendorError(%q) = true, want false", s)
+		}
+	}
+}
+
+func TestOpsLogAppendKeepsAllRows(t *testing.T) {
+	dir := t.TempDir()
+	base := time.Date(2026, 12, 2, 16, 0, 0, 0, time.Local)
+	l := &OpsLog{Dir: dir, Now: func() time.Time { return base }}
+	// Concurrent writers must not truncate each other's rows (regression:
+	// os.WriteFile used to truncate; O_APPEND is required).
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			l.Append("timdft_script", fmt.Sprintf("line %d", i), "ok")
+		}(i)
+	}
+	wg.Wait()
+	tail := l.ReadTail(100)
+	if strings.Count(tail, "| ok") != 20 {
+		t.Errorf("concurrent append lost rows:\n%s", tail)
+	}
+}

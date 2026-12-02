@@ -35,7 +35,8 @@ func (l *OpsLog) today() string {
 }
 
 // Append writes one row. Failures are swallowed (audit must never break
-// the operation it is auditing).
+// the operation it is auditing). O_APPEND so concurrent writers never
+// truncate each other's rows.
 func (l *OpsLog) Append(tool, summary, result string) {
 	row := fmt.Sprintf("%s | %s | %s | %s\n",
 		l.Now().Format("2006-01-02 15:04:05"), tool, summary, result)
@@ -44,8 +45,13 @@ func (l *OpsLog) Append(tool, summary, result string) {
 	if err := os.MkdirAll(l.Dir, 0o755); err != nil {
 		return
 	}
-	_ = os.WriteFile(filepath.Join(l.Dir, "operations-"+l.today()+".log"),
-		[]byte(row), 0o644)
+	f, err := os.OpenFile(filepath.Join(l.Dir, "operations-"+l.today()+".log"),
+		os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = f.WriteString(row)
 }
 
 // ReadTail returns the last n lines of today's log ("" when absent).
