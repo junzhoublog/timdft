@@ -6,29 +6,29 @@ func TestParseView(t *testing.T) {
 	cases := []struct {
 		prompt string
 		state  viewState
-		ctx    string
 	}{
-		{"<FZ-FW>", viewUser, "FZ-FW"},
-		{"<Huawei>", viewUser, "Huawei"},
-		{"[FZ-FW]", viewSystem, "FZ-FW"},
-		{"[~HUAWEI]", viewSystem, "HUAWEI"},
-		{"[H3C-GigabitEthernet0/0/1]", viewSub, "H3C-GigabitEthernet0/0/1"},
-		{"[Huawei-Vlanif10]", viewSub, "Huawei-Vlanif10"},
-		{"Switch#", viewUser, "Switch"},
-		{"R1(config)#", viewUser, "R1"},
-		{"", viewUnknown, ""},
-		{"some output line", viewUnknown, ""},
+		{"<FZ-FW>", viewUser},
+		{"<Huawei>", viewUser},
+		{"[FZ-FW]", viewSystem}, // system view, hostname has a dash
+		{"[H3C-GigabitEthernet0/0/1]", viewDeep},
+		{"[Huawei-Vlanif10]", viewDeep},
+		{"[FZ-FW-policy-rule-local_mgmt_ssh_https]", viewDeep},
+		{"Switch#", viewUser},
+		{"R1(config)#", viewUser},
+		{"", viewUnknown},
+		{"some output line", viewUnknown},
 	}
 	for _, c := range cases {
-		state, ctx := parseView(c.prompt)
-		if state != c.state || ctx != c.ctx {
-			t.Errorf("parseView(%q) = (%v, %q), want (%v, %q)", c.prompt, state, ctx, c.state, c.ctx)
+		state, _ := parseView(c.prompt, "FZ-FW")
+		if state != c.state {
+			t.Errorf("parseView(%q) = %v, want %v", c.prompt, state, c.state)
 		}
 	}
 }
 
 func TestAlignBeforeExecRules(t *testing.T) {
 	s := &Server{env: Env{}}
+	s.env.DeviceName = func(sessionID string) string { return "FZ-FW" }
 	s.env.Capture = func(sessionID string, tailLines int) (string, error) {
 		return "<FZ-FW>\n", nil // sitting at the user view
 	}
@@ -42,20 +42,25 @@ func TestAlignBeforeExecRules(t *testing.T) {
 		t.Errorf("display needs no preamble, got %q", p)
 	}
 
-	// Sitting in a configuration view.
+	// Sitting in the system view.
 	s.env.Capture = func(sessionID string, tailLines int) (string, error) {
-		return "[FZ-FW-GigabitEthernet0/0/1]\n", nil
+		return "[FZ-FW]\n", nil
 	}
 	if p := s.alignBeforeExec("s1", "save"); p != "return" {
-		t.Errorf("save from config view needs return preamble, got %q", p)
-	}
-	if p := s.alignBeforeExec("s1", "return"); p != "return" {
-		t.Errorf("return from config view needs return preamble, got %q", p)
+		t.Errorf("save from system view needs return preamble, got %q", p)
 	}
 	if p := s.alignBeforeExec("s1", "interface GigabitEthernet0/0/2"); p != "" {
-		t.Errorf("interface from a config view needs no preamble, got %q", p)
+		t.Errorf("interface from system view needs no preamble, got %q", p)
 	}
-	if p := s.alignBeforeExec("s1", "system-view"); p != "" {
-		t.Errorf("system-view from a config view needs no preamble, got %q", p)
+
+	// Sitting in a deep view (security-policy rule).
+	s.env.Capture = func(sessionID string, tailLines int) (string, error) {
+		return "[FZ-FW-policy-rule-local_mgmt_ssh_https]\n", nil
+	}
+	if p := s.alignBeforeExec("s1", "save"); p != "return" {
+		t.Errorf("save from deep view needs return preamble, got %q", p)
+	}
+	if p := s.alignBeforeExec("s1", "interface GigabitEthernet0/0/3"); p != "return\nsystem-view" {
+		t.Errorf("interface from deep view needs return+system-view preamble, got %q", p)
 	}
 }

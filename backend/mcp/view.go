@@ -12,7 +12,7 @@ import (
 // does nothing when interface X is sent from the user view). Before sending
 // a script line or a single command, align the terminal's actual view with
 // what the command expects: capture the prompt, infer the view, and send a
-// preamble (return / system-view) when they disagree.
+// preamble (return / system-view / both) when they disagree.
 
 // viewState is the coarse view a vendor prompt implies.
 type viewState int
@@ -20,14 +20,17 @@ type viewState int
 const (
 	viewUnknown viewState = iota
 	viewUser              // <FZ-FW>
-	viewSystem            // [FZ-FW]
-	viewSub               // [FZ-FW-GigabitEthernet0/0/1] — a nested view
+	viewSystem            // [FZ-FW] — the system view itself
+	viewDeep              // any deeper nested view: [FZ-FW-policy-rule-x],
+	// [FZ-FW-GigabitEthernet0/0/1], [FZ-FW-Vlanif10] …
 )
 
-// parseView infers the view and its context name from a prompt line:
-// "<FZ-FW>" → user/FZ-FW, "[FZ-FW]" → system/FZ-FW,
-// "[FZ-FW-GigabitEthernet0/0/1]" → sub/FZ-FW-GigabitEthernet0/0/1.
-func parseView(prompt string) (viewState, string) {
+// parseView infers the view from a prompt line, using the device's known
+// hostname to tell the system view ([FZ-FW]) apart from deeper nested views
+// ([FZ-FW-policy-rule-x], [FZ-FW-GigabitEthernet0/0/1]). deviceName may be
+// empty (unknown), which degrades every [ view to viewSystem — the caller
+// then trusts the script ordering (the echo check still catches errors).
+func parseView(prompt, deviceName string) (viewState, string) {
 	p := strings.TrimSpace(prompt)
 	if p == "" {
 		return viewUnknown, ""
@@ -38,15 +41,18 @@ func parseView(prompt string) (viewState, string) {
 	case strings.HasPrefix(p, "["):
 		inner := strings.TrimSuffix(strings.TrimPrefix(p, "["), "]")
 		inner = strings.TrimPrefix(inner, "~")
-		// "[FZ-FW]" is the system view even though the hostname contains a
-		// dash; a nested view ([H3C-GigabitEthernet0/0/1]) is only one when
-		// the part after the first dash carries an interface marker.
-		if i := strings.Index(inner, "-"); i > 0 {
-			rest := inner[i+1:]
-			if strings.Contains(rest, "/") || strings.Contains(rest, "Gigabit") ||
-				strings.Contains(rest, "Ethernet") || strings.Contains(rest, "Vlanif") {
-				return viewSub, inner
-			}
+		if deviceName != "" && inner == deviceName {
+			return viewSystem, inner
+		}
+		// Hostnames can contain dashes ("FZ-FW"), so a dash alone does not
+		// mean a nested view; with no known device name every [ view counts
+		// as the system view (previous behavior). With the device name,
+		// anything longer than [DeviceName] is a deeper view.
+		if deviceName == "" {
+			return viewSystem, inner
+		}
+		if len(inner) > len(deviceName) {
+			return viewDeep, inner
 		}
 		return viewSystem, inner
 	default:
@@ -92,22 +98,24 @@ func (s *Server) capturePrompt(sessionID string) string {
 }
 
 // alignBeforeExec reconciles the terminal's actual view with what cmd
-// expects and returns an optional preamble command to send first ("" when
-// the views already agree or cannot be determined). The caller sends the
-// preamble (best-effort) and then the command itself.
+// expects and returns an optional preamble to send first ("" when the
+// views already agree or cannot be determined). The preamble may carry
+// several lines ("return\nsystem-view") — the job engine types them
+// sequentially.
 //
 // Rules:
-//   - user-view-only commands (save/return/quit) sent from a config view →
-//     preamble "return"
-//   - system-view commands (interface/vlan/…) sent from the user view      →
-//     preamble "system-view"
-//   - system-view commands already in a config view → no preamble (the script
-//     author's ordering is trusted)
+//   - user-view-only commands (save/return/quit) sent from any config view
+//     (system or deeper) → preamble "return"
+//   - system-view commands (interface/vlan/…) sent from the user view      → preamble "system-view"
+//   - system-view commands sent from a DEEP view (policy-rule, interface,
+//     vlan…) → preamble "return\nsystem-view" (return jumps straight to
+//     the user view on Huawei/H3C; then re-enter the system view)
+//   - system-view commands already in the system view → no preamble
 //   - anything undeterminable → no preamble (send the command as-is; the
 //     echo check still catches a wrong-view error)
 func (s *Server) alignBeforeExec(sessionID, cmd string) string {
 	prompt := s.capturePrompt(sessionID)
-	state, _ := parseView(prompt)
+	state, _ := parseView(prompt, s.deviceName(sessionID))
 	if state == viewUnknown {
 		return ""
 	}
@@ -117,18 +125,21 @@ func (s *Server) alignBeforeExec(sessionID, cmd string) string {
 	}
 	switch {
 	case userViewCommands[strings.ToLower(head)]:
-		if state == viewSystem || state == viewSub {
+		if state == viewSystem || state == viewDeep {
 			return "return"
 		}
 	case systemViewCommands[strings.ToLower(head)]:
-		if state == viewUser {
+		switch state {
+		case viewUser:
 			return "system-view"
+		case viewDeep:
+			return "return\nsystem-view"
 		}
 	}
 	return ""
 }
 
-// sendPreamble sends the alignment command and waits for it to settle.
+// sendPreamble sends the alignment command(s) and waits for them to settle.
 // Failures are ignored — the command itself still goes out and the echo
 // check decides.
 func (s *Server) sendPreamble(ctx context.Context, sessionID, preamble string) {
