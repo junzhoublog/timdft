@@ -70,25 +70,25 @@ func SetDataDir(dir string) {
 // readKB returns the raw bytes of one knowledge-base file: the disk copy
 // when present, otherwise the embedded baseline (materializing first when
 // a data dir is set).
+// readKB returns the raw bytes of one knowledge-base file.
+// Embedded is the source of truth (always present, survives disk deletion);
+// the disk copy is an override layer for the update chain (new JSON dropped
+// before the next rebuild takes effect).
 func readKB(name string) []byte {
-	dataMu.Lock()
-	dir, mat := dataDir, material
-	dataMu.Unlock()
-	if dir != "" {
-		p := filepath.Join(dir, name)
-		if b, err := os.ReadFile(p); err == nil {
-			return b
-		}
-		if mat {
-			if base, ok := kbFiles[name]; ok {
-				_ = os.MkdirAll(dir, 0o755)
-				if err := os.WriteFile(p, base, 0o644); err == nil {
-					return base
+	if b, ok := kbFiles[name]; ok {
+		dataMu.Lock()
+		dir := dataDir
+		dataMu.Unlock()
+		if dir != "" {
+			p := filepath.Join(dir, name)
+			if b2, err := os.ReadFile(p); err == nil {
+				// Disk has content — use it if it differs from embedded
+				// (update chain: new JSON dropped, rebuild pending).
+				if string(b2) != string(b) {
+					return b2
 				}
 			}
 		}
-	}
-	if b, ok := kbFiles[name]; ok {
 		return b
 	}
 	return nil

@@ -432,14 +432,28 @@ func (a *App) mcpListSkills() ([]mcp.SkillMeta, error) {
 }
 
 // mcpReadSkill reads one file inside an installed skill (SKILL.md by default).
+// Embedded is the source of truth (always present); the disk copy is an
+// override for the update chain. External MCP reads embedded first.
 func (a *App) mcpReadSkill(name, relPath string) (string, error) {
-	if a.skillsStore == nil {
-		return "", fmt.Errorf("skills store not initialized")
-	}
 	if relPath == "" {
 		relPath = "SKILL.md"
 	}
-	return a.skillsStore.GetSkillFile(name, relPath)
+	// Embedded first — always available, survives disk deletion.
+	embedPath := "skills/" + name + "/" + relPath
+	if data, err := builtinSkillsFS.ReadFile(embedPath); err == nil {
+		// Disk override: if the disk copy differs (update chain), use it.
+		if a.skillsStore != nil {
+			if disk, derr := a.skillsStore.GetSkillFile(name, relPath); derr == nil && disk != string(data) {
+				return disk, nil
+			}
+		}
+		return string(data), nil
+	}
+	// Embedded missing (shouldn't happen for built-in skills) — try disk.
+	if a.skillsStore != nil {
+		return a.skillsStore.GetSkillFile(name, relPath)
+	}
+	return "", fmt.Errorf("skill %q not found", name)
 }
 
 // mcpDrawioDir returns the materialized 拓智图 draw.io CLI directory
