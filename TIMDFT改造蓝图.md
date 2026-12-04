@@ -197,4 +197,35 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **M3 之后**：NSIS 安装包（等用户拍板）、AITS 退役切换（TIMDFT 已可全面替代）、五步法向导面板（可选）。
 
+**架构审计与真机缺陷修复（2026-12-04，v1.5.4，未发布）**
+
+本轮做程序架构审计（逻辑/并发/资源类，区别于此前 3 项安全审计），共修 11 项 + 真机暴露的分页缺陷。本地提交 `38c52aa`（审计 11 项）、`afe3392`（分页）、`b03bde2`（页脚净化）。
+
+审计 11 项要点：`reset` 族漏判只读 + 唯一前缀缩写绕过（`reset sav`/`reb`/`fo`）；`startup saved-configuration` 被误剥离为 save 行导致静默不执行；后台结果缓存无主动 TTL（从不轮询的条目永久堆积）；后台输出滚动尾部算法在容量边界整块清空缓冲且使已返回 offset 失效（改为与前台一致的稳定前缀）；截断 marker 污染 next_offset；draw.io 预览同端口替换竞态 + 进程泄漏 + 固定临时名互相覆盖；`Collect` 返回已完成 job（watcher 已退出、tap 已注销，复用漏掉全部新输出）；PS 5.1 原生 exe stderr 触发 NativeCommandError。
+
+**踩坑记录三：设备分页翻页在 H3C 上从未生效（高影响）**
+
+症状：`timdft_backup` 必然 `state=timeout`，所有长输出采集卡在第一个 `---- More ----`。
+
+定位链路：设备恢复后重试仍超时 → 手动发 Enter 输出前进一行（证明设备与输入通路正常）→ 排除超时不足（备份用 60s 硬超时 / 90s 轮询，9600 波特率足够）→ 锁定自动翻页未触发。
+
+三处根因（`backend/mcp/netdev.go` + `job.go`）：
+1. **ANSI 高亮**：页脚检测对**原始字节**做字面 `strings.Contains`，而 Comware 反显 More，线上字节是 `---- \x1b[7mMore\x1b[0m ----`，渲染后才是 `---- More ----` → 永不命中。**跨厂商佐证**：本蓝图 2026-12-02 记录华为 Eudemon 上 8069 字节自动翻页成功——华为发纯文本页脚，字面匹配恰好命中，掩盖了该缺陷。
+2. **串口分片**：9600 波特率下 14 字节页脚跨多次读到达，逐 chunk 匹配各自都不完整。
+3. **限流无重试**：被 600ms 限流推迟的页脚永不补发——设备在等按键不会再有数据到达，检测路径无从重试。
+
+修法：剥离 ANSI 后匹配 + 512 字节滚动窗口跨读匹配（容忍被截断的转义序列）+ watcher 定时器补发被推迟页脚 + 命中后消费页脚防重复空格。
+
+**真机复验（COM4 H3C，新版）**：`timdft_backup` 成功，4155 字节 / 216 行完整配置，以 `return` + `<H3C>` 收尾（翻完所有页）。修复前同一操作必然超时。
+
+复验中发现次生缺陷：页脚被当作普通行落盘（每 25 行一条 `---- More ----`），污染 .cfg 使其无法直接 diff/回灌。已在输出落盘点按**整行相等**剥离页脚（仅净化采集文本，屏幕显示不变；正文提到 More 的配置行不受影响）。此项单测覆盖，真机复验被硬件阻塞。
+
+**硬件阻塞（非代码问题）**：USB 转串口适配器间歇故障，COM4 交替报「A device attached to the system is not functioning」（硬件/驱动层）与「Access denied」（被 TIMDFT 正常占用）。前者出现时会话注册不上。需重插或更换适配器。
+
+**环境依赖失败（非回归）**：全量测试恒剩 3 项失败——`TestCompletionCommandsInRealShells/bash`、`TestCompletionCommandGBKFilter`、`TestGeneratedStartupCwdHookHasValidBashSyntax`，均因本机未装 WSL（GBK 乱码报错）。git 不在 PATH，实际在 `工作空间\tools\git\cmd\git.exe`。
+
+**MCP 客户端坑**：TeleAgent 侧把布尔参数序列化成字符串，`dry_run=true`/`send_enter=false` 均被 schema 拒绝（want boolean）；规避方式是省略该参数用默认值。`uniterm_send_key` 的 input 为纯空格会被判空拒绝。
+
+**待办**：硬件恢复后复验页脚净化 → 重打安装包 + checksums（当前 exe 已含修复，安装包仍是修复前）→ 经用户确认后 push + Release。CHANGELOG 缺 v1.4~v1.5.3 条目可补。
+
 > AI生成
