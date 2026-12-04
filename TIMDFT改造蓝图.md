@@ -248,6 +248,8 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **审计方法记录**：`parseView` 的既有测试断言了 `R1(config)#` → viewUser，即**把错误行为固化成了期望值**——修分类时必须同步修正该断言，否则测试会"保护"缺陷。
 
-**验证**：新增 5 组回归测试；go vet 通过；backend 全域测试通过（sync 需 git 在 PATH，否则 14 项假失败）。本轮均为纯逻辑修复（分级/解析/模式匹配），单测可完整覆盖，不像分页缺陷那样依赖真实线上字节流。真机复验被适配器故障阻塞（每次重启 TIMDFT 后 COM4 复发「设备未正常工作」，重插 USB 可恢复）。
+**验证**：新增 5 组回归测试；go vet 通过；backend 全域测试通过（sync 需 git 在 PATH，否则 14 项假失败）。本轮均为纯逻辑修复（分级/解析/模式匹配），单测可完整覆盖，不像分页缺陷那样依赖真实线上字节流。
+
+**真机复验已通过**（重插 USB 后 COM4 恢复）：① dry_run 分级 11 行全对——`int`/`shut`/`un` 判 write（1），`copy`/`mkdir`/`rmdir` 判 write，`more`/`display version` 仍只读（0）无误伤，tab 分隔的 `reset\tsaved-configuration` 与 `reboot\tfast` 判 danger（2），has_danger=true；② 只读歧义前缀 `di` 触发设备实际回显 `% Ambiguous command found at '^' position.`（**措辞假设得到证实**），被正确识别并如实报错，爬升 system-view 重试后诚实失败；③ 分页修复无回归，备份仍 4035 字节 / 208 行 / 页脚残留 0。复验后已发 `return` 将设备退回用户视图。
 
 > AI生成

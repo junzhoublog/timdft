@@ -31,6 +31,20 @@
 新增 5 组回归测试；`go vet ./backend/...` 通过；backend 全域测试通过
 （仅剩 3 项本机未装 WSL 导致的环境依赖失败，与改动前基线一致）。
 
+真机复验（COM4，H3C Comware 9.1.041）：dry_run 分级 11 行全对——缩写
+`int`/`shut`/`un` 判 write，tab 分隔的 `reset\tsaved-configuration` 与
+`reboot\tfast` 判 danger，`more`/`display version` 仍只读无误伤；只读歧义
+前缀 `di` 触发设备 `% Ambiguous command found at '^' position.`，被正确识别
+并如实报错（修复前会当成成功），爬升重试后诚实失败。分页修复无回归：
+备份仍为 4035 字节 / 208 行、页脚残留 0。
+
+真机复验（COM4，H3C Comware 9.1.041）：dry_run 分级 11 行全对——缩写
+`int`/`shut`/`un` 判 write，tab 分隔的 `reset\tsaved-configuration` 与
+`reboot\tfast` 判 danger，`more`/`display version` 仍只读无误伤；只读歧义
+前缀 `di` 触发设备 `% Ambiguous command found at '^' position.`，被正确识别
+并如实报错（修复前会当成成功），爬升重试后诚实失败。分页修复无回归：
+备份仍为 4035 字节 / 208 行、页脚残留 0。
+
 ## v1.5.4（2026-12-04）
 
 程序架构审计修复（逻辑 / 并发 / 资源类，非安全审计）：
