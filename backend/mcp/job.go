@@ -623,6 +623,10 @@ func (r *Registry) UserInput(sessionID string) {
 
 // Collect resumes waiting on the original job, including buffered output
 // produced between tool calls. It never sends a command to the terminal.
+// A FINISHED job is not resumable: its watcher has exited and its data taps
+// are unsubscribed, so returning it would silently miss all new terminal
+// output. Callers get (nil, false) and start a fresh observer instead; the
+// old job's buffered result stays pollable by its ID via Lookup.
 func (r *Registry) Collect(sessionID string, timeout time.Duration) (*Job, bool) {
 	r.mu.Lock()
 	job := r.jobs[r.latest[sessionID]]
@@ -634,10 +638,12 @@ func (r *Registry) Collect(sessionID string, timeout time.Duration) (*Job, bool)
 		timeout = DefaultHardLimit
 	}
 	job.mu.Lock()
-	if !job.finished {
-		job.state = StateRunning
-		job.waitUntil = time.Now().Add(timeout)
+	if job.finished {
+		job.mu.Unlock()
+		return nil, false
 	}
+	job.state = StateRunning
+	job.waitUntil = time.Now().Add(timeout)
 	job.mu.Unlock()
 	return job, true
 }

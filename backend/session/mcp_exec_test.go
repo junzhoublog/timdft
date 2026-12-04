@@ -346,3 +346,31 @@ func TestMCPExecConcurrencySettingAppliesToNewCommands(t *testing.T) {
 		t.Fatalf("new command after releasing slots: %d, %v", code, err)
 	}
 }
+
+// The output buffer must keep a stable bounded prefix: once full, new bytes
+// are dropped, never overwriting the head. A rolling tail used to wipe the
+// whole buffer when a chunk arrived at capacity, and invalidated every
+// previously returned byte offset.
+func TestMCPOutputStablePrefixAtCapacity(t *testing.T) {
+	c := &mcpCommand{state: "running"}
+	c.mu.Lock()
+	head := make([]byte, mcpOutputCap)
+	for i := range head {
+		head[i] = 'h'
+	}
+	c.appendLocked(&c.stdout, head)
+	// A new chunk at capacity must be dropped, not replace the buffer.
+	c.appendLocked(&c.stdout, []byte("NEW"))
+	if len(c.stdout) != mcpOutputCap {
+		t.Fatalf("buffer length changed at capacity: %d", len(c.stdout))
+	}
+	if c.stdout[0] != 'h' || c.stdout[mcpOutputCap-1] != 'h' {
+		t.Fatal("head overwritten at capacity (rolling tail regression)")
+	}
+	c.mu.Unlock()
+	// Offsets into the stable prefix stay valid across the capacity event.
+	out, _, _, _, _ := c.snapshot()
+	if string(out[mcpOutputCap-3:]) != "hhh" {
+		t.Fatal("tail offset invalid after capacity")
+	}
+}

@@ -41,6 +41,23 @@ func TestClassifyNetdevCommand(t *testing.T) {
 		// multi-segment: worst wins
 		{"display version; reboot", RiskDangerous},
 		{"display version\nsave", RiskWrite},
+		// reset family: session/counter resets are write-level, never read
+		{"reset bgp all", RiskWrite},
+		{"reset ospf process", RiskWrite},
+		{"reset arp all", RiskWrite},
+		{"reset counters interface GigabitEthernet0/0/1", RiskWrite},
+		// unique-prefix abbreviations must not escape danger
+		{"reset sav", RiskDangerous},
+		{"reset sa", RiskDangerous},
+		{"reset sav flash:/vrpcfg.zip", RiskDangerous},
+		{"reset cu", RiskDangerous},
+		{"reset rec", RiskDangerous},
+		{"reb", RiskDangerous},
+		{"fo flash:", RiskDangerous},
+		// benign reset subcommands must not be over-graded
+		{"reset snmp statistics", RiskWrite},
+		{"reset stp", RiskWrite},
+		{"reset ssh statistics", RiskWrite},
 	}
 	for _, c := range cases {
 		if got := ClassifyNetdevCommand(c.cmd); got != c.want {

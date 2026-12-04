@@ -261,9 +261,11 @@ func (s *Server) toolExecCommand(ctx context.Context, req *mcp.CallToolRequest, 
 		out.CommandID = cmdID
 		out.Async = true
 	} else {
-		out.Stdout = string(stdout)
-		out.Stderr = string(stderr)
+		// MCPExec returns the raw capture; truncate for display only.
+		out.Stdout = string(truncateBytes(stdout, maxOutput))
+		out.Stderr = string(truncateBytes(stderr, maxOutput))
 		out.ExitCode = exitCode
+		out.Truncated = len(stdout) > maxOutput || len(stderr) > maxOutput
 	}
 	s.audit(ctx, req, "exec_command", in.SessionID, in.Command, &exitCode, err)
 	return nil, out, err
@@ -287,6 +289,7 @@ func (s *Server) toolGetCommandOutput(ctx context.Context, req *mcp.CallToolRequ
 		Stderr:     string(stderr),
 		ExitCode:   exitCode,
 		NextOffset: in.Offset + len(stdout),
+		Truncated:  len(stdout) >= DefaultMaxOutputBytes || len(stderr) >= DefaultMaxOutputBytes,
 	}
 	s.audit(ctx, req, "get_command_output", sid, "", &exitCode, err)
 	return nil, out, nil

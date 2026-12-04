@@ -339,3 +339,53 @@ func TestUnitermSendKey(t *testing.T) {
 		t.Fatal("expected error for unknown control")
 	}
 }
+
+// Unpolled sync-completed results must be actively expired, not accumulate
+// forever (the old lazy-on-poll check leaked every never-polled entry).
+func TestFinishedBackgroundActiveExpiry(t *testing.T) {
+	srv := newJobTestServer(nil, &jobFakeExec{}, nil)
+	srv.cacheFinishedBackground("bg-ttl", []byte("data"), nil, 0)
+	srv.mu.Lock()
+	entry := srv.finishedBg["bg-ttl"]
+	srv.mu.Unlock()
+	// Simulate TTL elapse: expire with the entry's own deadline.
+	srv.expireFinishedBackground("bg-ttl", entry.expiresAt)
+	if _, ok := srv.takeFinishedBackground("bg-ttl", 0, 1024); ok {
+		t.Fatal("expired entry still pollable")
+	}
+	// A refreshed entry must survive an older deadline's expiry callback.
+	srv.cacheFinishedBackground("bg-ttl", []byte("new"), nil, 0)
+	srv.mu.Lock()
+	old := entry.expiresAt
+	srv.mu.Unlock()
+	srv.expireFinishedBackground("bg-ttl", old.Add(-time.Minute))
+	if _, ok := srv.takeFinishedBackground("bg-ttl", 0, 1024); !ok {
+		t.Fatal("refreshed entry deleted by stale expiry")
+	}
+}
+
+// The cached sync result must hold the RAW capture so paging can reach all
+// of it; only the immediate response is display-truncated.
+func TestFinishedBackgroundCachesRawForPaging(t *testing.T) {
+	big := make([]byte, DefaultMaxOutputBytes+4096)
+	for i := range big {
+		big[i] = 'a'
+	}
+	exec := &jobFakeExec{stdout: big, exitCode: 0}
+	srv := newJobTestServer(nil, exec, nil)
+	_, out, err := srv.toolUnitermExecBg(context.Background(), nil, bgExecIn{SessionID: "s1", Command: "big"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.Truncated {
+		t.Fatal("immediate response should flag truncation")
+	}
+	// Page past the first display window: raw cache must still have bytes.
+	page, ok := srv.takeFinishedBackground(out.JobID, DefaultMaxOutputBytes, 1024)
+	if !ok || len(page.Stdout) != 1024 {
+		t.Fatalf("raw tail not pageable: ok=%v len=%d", ok, len(page.Stdout))
+	}
+	if page.NextOffset != DefaultMaxOutputBytes+1024 {
+		t.Fatalf("nextOffset=%d", page.NextOffset)
+	}
+}

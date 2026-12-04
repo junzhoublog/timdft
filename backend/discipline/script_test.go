@@ -40,6 +40,27 @@ display current-configuration
 	}
 }
 
+// "startup saved-configuration xxx" changes the boot configuration — it
+// must execute inline as a write-level command, never be stripped as a save
+// line (the save gate only sends "save"; a stripped startup line would
+// silently never run).
+func TestStartupScriptLineIsNotSave(t *testing.T) {
+	lines := ParseScript("startup saved-configuration flash:/backup.cfg\nsave\n")
+	if len(lines) != 2 {
+		t.Fatalf("want 2 lines, got %d", len(lines))
+	}
+	if lines[0].Kind != KindCommand || lines[0].Risk != RiskWrite {
+		t.Errorf("startup must stay an executable write command: %+v", lines[0])
+	}
+	if lines[1].Kind != KindSave {
+		t.Errorf("save must still be pulled out: %+v", lines[1])
+	}
+	cmds := CommandLines(lines)
+	if len(cmds) != 1 || cmds[0].Command != "startup saved-configuration flash:/backup.cfg" {
+		t.Errorf("startup missing from execution plan: %+v", cmds)
+	}
+}
+
 func TestLooksLikeVendorError(t *testing.T) {
 	yes := []string{
 		"Error: Unrecognized command",

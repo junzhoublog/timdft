@@ -18,7 +18,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os/exec"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -282,7 +281,11 @@ type Server struct {
 	foregroundOutput map[string]terminalOutputOptions
 	// previews tracks live draw.io preview servers by port (killed/replaced
 	// by timdft_topology_preview; no orphaned node processes).
-	previews map[string]*exec.Cmd
+	previews map[string]*previewProc
+	// previewMu serializes the whole stop-old → start-new → register
+	// replacement flow (s.mu alone only guards the map, and Kill/Wait may
+	// block, so they must not run under s.mu).
+	previewMu sync.Mutex
 }
 
 // TokenInfo is the stored form of one client token.
@@ -393,6 +396,9 @@ func (s *Server) stop() {
 	if httpSrv != nil {
 		_ = httpSrv.Close()
 	}
+	// Preview node processes are detached from request contexts; without
+	// this sweep they would outlive an MCP disable/restart.
+	s.stopAllPreviews()
 }
 
 // tokenNameContextKey carries the resolved token name from the auth

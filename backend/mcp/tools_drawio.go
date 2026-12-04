@@ -3,10 +3,12 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -163,15 +165,24 @@ func (s *Server) toolTopologyCreate(ctx context.Context, req *mcp.CallToolReques
 	if filepath.Dir(dstFile) != outDir {
 		return nil, topoCreateOut{}, fmt.Errorf("invalid name: %q", in.Name)
 	}
-	srcFile := dstFile + ".src"
-	if err := os.WriteFile(srcFile, []byte(in.XML), 0o644); err != nil {
+	// Unique temp file: a fixed dstFile+".src" would let two concurrent
+	// creates of the same topology overwrite each other's input.
+	tmp, err := os.CreateTemp(outDir, name+".*.src")
+	if err != nil {
+		return nil, topoCreateOut{}, err
+	}
+	srcFile := tmp.Name()
+	defer os.Remove(srcFile)
+	if _, err := tmp.WriteString(in.XML); err != nil {
+		tmp.Close()
+		return nil, topoCreateOut{}, err
+	}
+	if err := tmp.Close(); err != nil {
 		return nil, topoCreateOut{}, err
 	}
 	if _, err := s.runDrawio(ctx, dir, "create", "--file", srcFile, "--out", dstFile); err != nil {
-		os.Remove(srcFile)
 		return nil, topoCreateOut{}, err
 	}
-	os.Remove(srcFile)
 	s.opsAppend("timdft_topology", name, "ok")
 	return nil, topoCreateOut{Path: dstFile}, nil
 }
@@ -248,12 +259,21 @@ func (s *Server) toolTopologyEdit(ctx context.Context, req *mcp.CallToolRequest,
 	if _, err := os.Stat(abs); err != nil {
 		return nil, topoRenderOut{}, fmt.Errorf("drawio file not found: %s", in.File)
 	}
-	// Write ops JSON to a temp file (CLI reads --ops from file path).
-	tmpFile := abs + ".ops.json"
-	if err := os.WriteFile(tmpFile, []byte(in.Ops), 0o644); err != nil {
+	// Write ops JSON to a unique temp file (CLI reads --ops from file path);
+	// a fixed abs+".ops.json" races on concurrent edits of the same file.
+	tmp, err := os.CreateTemp(filepath.Dir(abs), "*.ops.json")
+	if err != nil {
 		return nil, topoRenderOut{}, err
 	}
+	tmpFile := tmp.Name()
 	defer os.Remove(tmpFile)
+	if _, err := tmp.WriteString(in.Ops); err != nil {
+		tmp.Close()
+		return nil, topoRenderOut{}, err
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, topoRenderOut{}, err
+	}
 	args := []string{"edit", "--file", abs, "--ops", tmpFile}
 	if strings.TrimSpace(in.Page) != "" {
 		args = append(args, "--page", in.Page)
@@ -301,12 +321,20 @@ func (s *Server) toolTopologyPages(ctx context.Context, req *mcp.CallToolRequest
 		}
 		args := []string{"add-page", "--file", abs, "--name", in.Name}
 		if strings.TrimSpace(in.XML) != "" {
-			// Write XML to temp file for --xml.
-			tmpXML := abs + ".page-xml.tmp"
-			if werr := os.WriteFile(tmpXML, []byte(in.XML), 0o644); werr != nil {
+			// Unique temp XML file for --xml (fixed name races on concurrency).
+			tmp, werr := os.CreateTemp(filepath.Dir(abs), "*.page-xml")
+			if werr != nil {
 				return nil, topoRenderOut{}, werr
 			}
+			tmpXML := tmp.Name()
 			defer os.Remove(tmpXML)
+			if _, werr := tmp.WriteString(in.XML); werr != nil {
+				tmp.Close()
+				return nil, topoRenderOut{}, werr
+			}
+			if werr := tmp.Close(); werr != nil {
+				return nil, topoRenderOut{}, werr
+			}
 			args = append(args, "--xml", tmpXML)
 		}
 		out, err = s.runDrawio(ctx, dir, args...)
@@ -372,6 +400,14 @@ type topoPreviewOut struct {
 	Port string `json:"port"`
 }
 
+// previewProc tracks one preview node process; done is closed by the
+// reaper goroutine once Wait returns, so stop paths can wait for real
+// process exit instead of leaking zombies/handles.
+type previewProc struct {
+	cmd  *exec.Cmd
+	done chan struct{}
+}
+
 // toolTopologyPreview implements timdft_topology_preview: start a local HTTP
 // server for real-time browser preview. The preview process is registered in
 // the server's preview table: starting another preview on the same port kills
@@ -400,7 +436,10 @@ func (s *Server) toolTopologyPreview(ctx context.Context, req *mcp.CallToolReque
 	if node == "" {
 		return nil, topoPreviewOut{}, fmt.Errorf("node.exe not found")
 	}
-	// Kill any previous preview on this port (one preview per port).
+	// Serialize the whole replacement flow: two concurrent previews on one
+	// port must not both start (the loser's process would be untracked).
+	s.previewMu.Lock()
+	defer s.previewMu.Unlock()
 	s.stopPreviewLocked(port)
 	// Detached: context.Background() so the server outlives the MCP call.
 	cmd := exec.CommandContext(context.Background(), node, "cli.mjs", "preview", "--file", abs, "--port", port)
@@ -408,12 +447,31 @@ func (s *Server) toolTopologyPreview(ctx context.Context, req *mcp.CallToolReque
 	if err := cmd.Start(); err != nil {
 		return nil, topoPreviewOut{}, fmt.Errorf("failed to start preview: %w", err)
 	}
+	p := &previewProc{cmd: cmd, done: make(chan struct{})}
 	s.mu.Lock()
 	if s.previews == nil {
-		s.previews = map[string]*exec.Cmd{}
+		s.previews = map[string]*previewProc{}
 	}
-	s.previews[port] = cmd
+	s.previews[port] = p
 	s.mu.Unlock()
+	// Reap the process on natural exit and drop its map entry (only when
+	// the entry still points at this process — a replacement owns it now).
+	go func() {
+		_ = cmd.Wait()
+		close(p.done)
+		s.mu.Lock()
+		if s.previews[port] == p {
+			delete(s.previews, port)
+		}
+		s.mu.Unlock()
+	}()
+	// cmd.Start only proves the process exists, not that the port listens.
+	// Probe briefly so a busy port / instant crash surfaces as an error
+	// instead of a dead URL.
+	if err := waitPreviewReady(port, p.done, 3*time.Second); err != nil {
+		s.stopPreviewLocked(port)
+		return nil, topoPreviewOut{}, err
+	}
 	s.opsAppend("timdft_topology_preview", filepath.Base(abs), "ok")
 	return nil, topoPreviewOut{
 		URL:  fmt.Sprintf("http://127.0.0.1:%s", port),
@@ -421,15 +479,56 @@ func (s *Server) toolTopologyPreview(ctx context.Context, req *mcp.CallToolReque
 	}, nil
 }
 
-// stopPreviewLocked kills the preview server on the given port, if any.
+// waitPreviewReady polls the preview port until it accepts TCP connections,
+// the process exits, or the timeout elapses.
+func waitPreviewReady(port string, done <-chan struct{}, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		select {
+		case <-done:
+			return fmt.Errorf("preview process exited before listening on port %s (port busy?)", port)
+		default:
+		}
+		conn, err := net.DialTimeout("tcp", "127.0.0.1:"+port, 200*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("preview did not start listening on port %s within %s", port, timeout)
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+}
+
+// stopPreviewLocked kills the preview server on the given port, if any, and
+// waits briefly for the process to actually exit. Caller holds previewMu.
 func (s *Server) stopPreviewLocked(port string) {
 	s.mu.Lock()
-	cmd, ok := s.previews[port]
+	p := s.previews[port]
+	delete(s.previews, port)
 	s.mu.Unlock()
-	if ok && cmd != nil && cmd.Process != nil {
-		_ = cmd.Process.Kill()
-		s.mu.Lock()
-		delete(s.previews, port)
-		s.mu.Unlock()
+	if p == nil || p.cmd.Process == nil {
+		return
+	}
+	_ = p.cmd.Process.Kill()
+	select {
+	case <-p.done:
+	case <-time.After(3 * time.Second):
+	}
+}
+
+// stopAllPreviews tears down every tracked preview (used on Server.stop).
+func (s *Server) stopAllPreviews() {
+	s.previewMu.Lock()
+	defer s.previewMu.Unlock()
+	s.mu.Lock()
+	ports := make([]string, 0, len(s.previews))
+	for port := range s.previews {
+		ports = append(ports, port)
+	}
+	s.mu.Unlock()
+	for _, port := range ports {
+		s.stopPreviewLocked(port)
 	}
 }

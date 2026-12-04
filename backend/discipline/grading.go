@@ -7,8 +7,14 @@ import (
 // ── Vendor command risk grading ─────────────────────────────────────
 
 // netdevDangerVerbs are single-token destructive commands (whole-token
-// match on the first word).
-var netdevDangerVerbs = []string{"reboot", "reload", "factory-reset"}
+// match on the first word, plus unique-prefix abbreviation guard).
+var netdevDangerVerbs = []string{"reboot", "reload", "factory-reset", "format"}
+
+// netdevResetDangerSubs are the destructive reset subcommands. H3C/Huawei
+// accept unique-prefix abbreviations ("reset sav" = reset saved-
+// configuration), so the subcommand match must work in both directions:
+// an abbreviated input prefix OR the full subcommand with arguments.
+var netdevResetDangerSubs = []string{"saved-configuration", "current-configuration", "recycle-bin"}
 
 // netdevDangerPhrases are destructive multi-word commands, matched as a
 // prefix so trailing arguments do not escape the grade.
@@ -25,6 +31,29 @@ var netdevDangerPhrases = []string{
 	"delete flash:",
 }
 
+func isResetAbbrevDanger(low string) bool {
+	if !strings.HasPrefix(low, "reset ") {
+		return false
+	}
+	rest := strings.TrimSpace(strings.TrimPrefix(low, "reset "))
+	if rest == "" {
+		return false
+	}
+	sub := rest
+	if i := strings.IndexByte(rest, ' '); i >= 0 {
+		sub = rest[:i]
+	}
+	for _, d := range netdevResetDangerSubs {
+		if len(sub) >= 1 && len(sub) < len(d) && strings.HasPrefix(d, sub) {
+			return true
+		}
+		if strings.HasPrefix(sub, d) {
+			return true
+		}
+	}
+	return false
+}
+
 func isNetdevDanger(low string) bool {
 	head := low
 	if i := strings.IndexByte(low, ' '); i >= 0 {
@@ -34,14 +63,22 @@ func isNetdevDanger(low string) bool {
 		if head == v {
 			return true
 		}
+		// Unique-prefix abbreviations (e.g. "reb" = reboot, "fo" = format
+		// on H3C/Huawei) must not escape the danger grade.
+		if len(head) >= 2 && len(head) < len(v) && strings.HasPrefix(v, head) {
+			return true
+		}
 	}
-	if low == "format" || strings.HasPrefix(low, "format ") || strings.HasPrefix(low, "format:") {
+	if strings.HasPrefix(low, "format:") {
 		return true
 	}
 	for _, p := range netdevDangerPhrases {
 		if low == p || strings.HasPrefix(low, p) {
 			return true
 		}
+	}
+	if isResetAbbrevDanger(low) {
+		return true
 	}
 	return false
 }
@@ -51,6 +88,7 @@ func isNetdevDanger(low string) bool {
 var netdevWriteVerbs = []string{
 	"save", "startup", "clock", "header", "banner", "description", "shutdown",
 	"sysname", "interface", "vlan", "acl", "nat", "aaa", "ospf", "bgp", "isis", "rip",
+	"reset",
 	"dhcp", "stp", "mstp", "lldp", "ntp-service", "snmp-agent",
 	"user-interface", "line", "username", "local-user", "radius",
 	"hwtacacs", "qos", "mpls", "info-center", "ip", "ipv6",

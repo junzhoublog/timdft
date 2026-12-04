@@ -3,7 +3,6 @@ package session
 import (
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
@@ -56,17 +55,19 @@ type mcpCommand struct {
 	err      error
 }
 
+// appendLocked keeps a stable bounded prefix (same policy as the foreground
+// Job): once the cap is reached, new bytes are dropped instead of overwriting
+// the head. A rolling tail would invalidate every previously returned byte
+// offset, silently skipping or duplicating output across polls.
 func (c *mcpCommand) appendLocked(dst *[]byte, b []byte) {
-	if len(*dst)+len(b) > mcpOutputCap {
-		drop := len(*dst) + len(b) - mcpOutputCap
-		if drop >= len(b) {
-			*dst = append((*dst)[:0], b...)
-		} else {
-			*dst = append((*dst)[drop:], b...)
-		}
-	} else {
-		*dst = append(*dst, b...)
+	remaining := mcpOutputCap - len(*dst)
+	if remaining <= 0 {
+		return
 	}
+	if len(b) > remaining {
+		b = b[:remaining]
+	}
+	*dst = append(*dst, b...)
 }
 
 func (c *mcpCommand) snapshot() (stdout, stderr []byte, exitCode int, state string, err error) {
@@ -164,7 +165,10 @@ func (s *SSHSession) MCPExec(cmd string, syncTimeoutMs, hardTimeoutMs, maxOutput
 	select {
 	case <-c.done:
 		out, errOut, code, _, rerr := c.snapshot()
-		return truncateOutput(out, maxOutput), truncateOutput(errOut, maxOutput), code, "", rerr
+		// Return the RAW capture (bounded by mcpOutputCap). Display-level
+		// truncation is the caller's job: a marker baked in here would
+		// poison byte offsets and the finished-result cache.
+		return out, errOut, code, "", rerr
 	case <-time.After(syncTimeout):
 		// Still running: return the async handle; the registry entry (already
 		// installed) stays pollable.
@@ -285,7 +289,7 @@ func (s *SSHSession) MCPLatestOutput(commandID string, offset, max int) (stdout,
 	if max <= 0 {
 		max = DefaultMCPMaxOutput
 	}
-	// offset is a byte offset into stdout.
+	// offset is an absolute byte offset into the stable-prefix stdout.
 	if offset > 0 {
 		if offset >= len(out) {
 			out = nil
@@ -293,7 +297,13 @@ func (s *SSHSession) MCPLatestOutput(commandID string, offset, max int) (stdout,
 			out = out[offset:]
 		}
 	}
-	return truncateOutput(out, max), truncateOutput(errOut, max), code, st, rerr
+	if len(out) > max {
+		out = out[:max]
+	}
+	// Raw bytes only — no truncation marker. The caller computes NextOffset
+	// from len(stdout) and signals truncation via its own Truncated flag;
+	// an inline marker would advance the offset past real output.
+	return out, errOut, code, st, rerr
 }
 
 // mcpLookupCommand resolves a commandId to its runner (package-level, used by
@@ -332,17 +342,4 @@ func (s *SSHSession) MCPInterrupt(commandID string, signal string) error {
 	}
 }
 
-// truncateOutput caps a byte slice, flagging truncation by marker.
-func truncateOutput(b []byte, max int) []byte {
-	if max <= 0 || len(b) <= max {
-		return b
-	}
-	const marker = "\n…[uniterm: output truncated]"
-	trunc := b[:max]
-	// Cut at the last newline before the limit so we don't split a line in
-	// the middle when we can help it.
-	if i := strings.LastIndexByte(string(trunc), '\n'); i > max/2 {
-		trunc = trunc[:i]
-	}
-	return append(trunc, []byte(marker)...)
-}
+

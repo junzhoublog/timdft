@@ -70,6 +70,27 @@ func TestPassiveCollectionSharesEngineWithoutWritingOrLocking(t *testing.T) {
 	}
 }
 
+// A finished job's watcher has exited and its taps are unsubscribed; Collect
+// must NOT hand it back as resumable (new terminal output would be missed).
+// The caller starts a fresh observer instead; old results stay pollable.
+func TestCollectRejectsFinishedJob(t *testing.T) {
+	r := NewRegistry()
+	p := &fakePty{alive: true}
+	j, err := r.StartWithScreen(p, "s", "cmd", "\n", time.Second, 0, 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.complete(j, 0)
+	waitDone(t, j, time.Second)
+	if job, ok := r.Collect("s", time.Second); ok || job != nil {
+		t.Fatalf("Collect resumed a finished job: ok=%v job=%v", ok, job)
+	}
+	// The finished result is still reachable by ID for polling.
+	if got, ok := r.Lookup(j.ID); !ok || got != j {
+		t.Fatal("finished job no longer pollable by ID")
+	}
+}
+
 // A fresh emulator grid is blank, but the stream's absolute cursor addressing
 // already points at the prompt row before any content is painted — the rows
 // in between were real screen content from before the job started. Emitting

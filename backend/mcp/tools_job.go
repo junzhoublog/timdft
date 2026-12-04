@@ -370,12 +370,14 @@ func (s *Server) execBackground(ctx context.Context, req *mcp.CallToolRequest, s
 	}
 
 	jobID := bgCachePrefix + uuid.New().String()
+	// Cache the RAW capture so later polls can page through all of it;
+	// only the immediate response is display-truncated.
 	s.cacheFinishedBackground(jobID, stdout, stderr, exitCode)
 	out.JobID = jobID
 	out.State = "exited"
-	out.Stdout = string(stdout)
-	out.Stderr = string(stderr)
-	out.Truncated = len(stdout) >= DefaultMaxOutputBytes || len(stderr) >= DefaultMaxOutputBytes
+	out.Stdout = string(truncateBytes(stdout, DefaultMaxOutputBytes))
+	out.Stderr = string(truncateBytes(stderr, DefaultMaxOutputBytes))
+	out.Truncated = len(stdout) > DefaultMaxOutputBytes || len(stderr) > DefaultMaxOutputBytes
 	return nil, out, err
 }
 
@@ -455,7 +457,10 @@ func (s *Server) toolUnitermResult(ctx context.Context, req *mcp.CallToolRequest
 		Stdout:     string(stdout),
 		Stderr:     string(stderr),
 		ExitCode:   exitCode,
+		// MCPLatestOutput returns raw bytes (no marker), so the offset
+		// advances by exactly what was consumed.
 		NextOffset: in.Offset + len(stdout),
+		Truncated:  len(stdout) >= in.MaxBytes || len(stderr) >= in.MaxBytes,
 	}
 	s.audit(ctx, req, "uniterm_exec_result", sid, "", &exitCode, err)
 	return nil, out, nil
@@ -577,6 +582,7 @@ func (s *Server) toolUnitermCollect(ctx context.Context, req *mcp.CallToolReques
 // polled or TTL-expired. The map is small and short-lived.
 
 func (s *Server) cacheFinishedBackground(jobID string, stdout, stderr []byte, exitCode int) {
+	expires := time.Now().Add(finishedTTL)
 	s.mu.Lock()
 	if s.finishedBg == nil {
 		s.finishedBg = map[string]finishedBackground{}
@@ -586,7 +592,20 @@ func (s *Server) cacheFinishedBackground(jobID string, stdout, stderr []byte, ex
 		stderr:    append([]byte(nil), stderr...),
 		exitCode:  exitCode,
 		state:     "exited",
-		expiresAt: time.Now().Add(finishedTTL),
+		expiresAt: expires,
+	}
+	s.mu.Unlock()
+	// Actively expire the entry even when nobody ever polls it — the old
+	// lazy check on poll meant unpolled results accumulated forever.
+	time.AfterFunc(finishedTTL, func() { s.expireFinishedBackground(jobID, expires) })
+}
+
+// expireFinishedBackground removes a cached result once its TTL elapses.
+// The expiresAt guard prevents deleting a refreshed entry for the same ID.
+func (s *Server) expireFinishedBackground(jobID string, expires time.Time) {
+	s.mu.Lock()
+	if entry, ok := s.finishedBg[jobID]; ok && !entry.expiresAt.After(expires) {
+		delete(s.finishedBg, jobID)
 	}
 	s.mu.Unlock()
 }
@@ -621,6 +640,7 @@ func (s *Server) takeFinishedBackground(jobID string, offset, maxBytes int) (uni
 		Stderr:     string(truncateBytes(entry.stderr, maxBytes)),
 		ExitCode:   entry.exitCode,
 		NextOffset: offset + len(out),
+		Truncated:  offset+len(out) < len(entry.stdout),
 	}, true
 }
 

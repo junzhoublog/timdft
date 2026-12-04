@@ -12,8 +12,13 @@ $env:GOPROXY = 'https://goproxy.cn,direct'
 
 Push-Location $root
 try {
+  # Native exes (wails3/upx/makensis) write progress to stderr. Under PS 5.1
+  # Stop mode that becomes a terminating NativeCommandError even with *> $null.
+  # Use Continue + explicit $LASTEXITCODE checks for every native call.
+  $ErrorActionPreference = 'Continue'
   # 1. 构建前端 + Go
   & 'C:\Users\zj\go\bin\wails3.exe' task common:update:build-assets *> $null
+  if ($LASTEXITCODE -ne 0) { throw "wails3 build-assets failed" }
   & 'C:\Users\zj\go\bin\wails3.exe' build VERSION=$Version *> $null
   if ($LASTEXITCODE -ne 0) { throw "wails3 build failed" }
   $exe = Join-Path $root 'bin\TIMDFT.exe'

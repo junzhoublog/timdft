@@ -52,7 +52,7 @@ type ScriptLine struct {
 //   - '#' or '!' prefixed lines are comments (skipped)
 //   - blank lines are skipped
 //   - a lone "y" / "yes" (trimmed, case-insensitive) is a confirmation line
-//   - a line whose first token is save/startup is a save line: it is pulled
+//   - a line whose first token is save is a save line: it is pulled
 //     out of the execution plan and must go through the save gate instead
 //   - everything else is a command, graded by the vendor classifier
 func ParseScript(text string) []ScriptLine {
@@ -87,12 +87,17 @@ func isConfirmLine(line string) bool {
 		strings.EqualFold(strings.TrimSpace(line), "yes")
 }
 
+// isSaveLine pulls only the real save command out of the plan. "startup"
+// is deliberately NOT treated as a save line: "startup saved-configuration
+// xxx" changes the boot configuration (a write-level command that must
+// execute inline with confirmation), and the save gate only ever sends
+// "save" — a stripped startup line would silently never run.
 func isSaveLine(line string) bool {
 	head := line
 	if i := strings.IndexByte(line, ' '); i >= 0 {
 		head = line[:i]
 	}
-	return strings.EqualFold(head, "save") || strings.EqualFold(head, "startup")
+	return strings.EqualFold(head, "save")
 }
 
 // CommandLines returns the executable lines (confirm lines are sent verbatim
