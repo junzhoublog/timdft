@@ -111,6 +111,43 @@ func netdevWantsPage(data []byte) bool {
 	return false
 }
 
+// isNetdevPageLine reports whether a captured row is nothing but a pagination
+// footer. Only whole-line equality counts, so configuration text that merely
+// mentions "More" is never touched.
+func isNetdevPageLine(line string) bool {
+	s := strings.TrimSpace(line)
+	if s == "" {
+		return false
+	}
+	for _, m := range netdevPageMarkers {
+		if s == m {
+			return true
+		}
+	}
+	return false
+}
+
+// stripNetdevPageLines drops pagination footers the terminal flushed as ordinary
+// rows. Answering a footer with a space does not always erase its row before the
+// next page scrolls it above the cursor, so a paged display command otherwise
+// leaves one "---- More ----" line per page in the captured text. That pollutes
+// configuration backups (which must stay diffable and restorable) and can
+// confuse vendor-error detection on script output.
+func stripNetdevPageLines(text string) string {
+	if text == "" || (!strings.Contains(text, "More") && !strings.Contains(text, "continue") && !strings.Contains(text, "继续")) {
+		return text
+	}
+	lines := strings.Split(text, "\n")
+	kept := lines[:0]
+	for _, ln := range lines {
+		if isNetdevPageLine(ln) {
+			continue
+		}
+		kept = append(kept, ln)
+	}
+	return strings.Join(kept, "\n")
+}
+
 // ── Completion tracker ─────────────────────────────────────────────────
 
 const (

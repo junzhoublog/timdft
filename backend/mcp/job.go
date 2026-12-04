@@ -478,6 +478,10 @@ func (r *Registry) watch(pty Pty, job *Job, hardLimit time.Duration, maxOutput i
 }
 
 func (j *Job) appendScreenLocked(text string) {
+	if j.netdev != nil {
+		// Pagination footers are terminal furniture, not command output.
+		text = stripNetdevPageLines(text)
+	}
 	if j.partial != "" {
 		if strings.HasPrefix(text, j.partial) {
 			text = strings.TrimPrefix(text, j.partial)

@@ -144,6 +144,27 @@ func TestNetdevTrackerIdleAndPageGap(t *testing.T) {
 	}
 }
 
+// A paged display command leaves one footer row per page in the captured text.
+// Backups must stay diffable/restorable, so whole-line footers are dropped while
+// configuration text that merely mentions "More" is preserved.
+func TestStripNetdevPageLines(t *testing.T) {
+	in := "vlan 1\n#\n---- More ----\nvlan 2\n#\n--More--\ndescription More-than-a-link\n"
+	want := "vlan 1\n#\nvlan 2\n#\ndescription More-than-a-link\n"
+	if got := stripNetdevPageLines(in); got != want {
+		t.Fatalf("footer rows not stripped cleanly:\n got %q\nwant %q", got, want)
+	}
+	if got := stripNetdevPageLines(""); got != "" {
+		t.Fatalf("empty text changed: %q", got)
+	}
+	if got := stripNetdevPageLines("interface GigabitEthernet0/0/1\n"); got != "interface GigabitEthernet0/0/1\n" {
+		t.Fatalf("plain config text changed: %q", got)
+	}
+	// A footer with surrounding whitespace is still terminal furniture.
+	if got := stripNetdevPageLines("a\n  ---- More ----  \nb"); got != "a\nb" {
+		t.Fatalf("indented footer not stripped: %q", got)
+	}
+}
+
 // A real Comware console highlights the footer with reverse video, so the wire
 // bytes are not the literal marker the rendered screen shows. Matching the raw
 // chunk literally made every long display command hang at the first page.
