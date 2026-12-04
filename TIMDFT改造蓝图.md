@@ -389,6 +389,8 @@ validating /properties/dry_run: type: true has type "string", want one of "null,
 
 **验证路径的如实标注**：比对由与发布产物**同一份 `discipline.ConfigDiff` 源码**对真机采集文件执行（`.temp/diffcheck`，一次性核验程序），覆盖「真机取全 → 归一化 → 分段 → 检差 → 复原判据」完整链路。`timdft_config_diff` 的 MCP 包装层「实时回读」分支**未经 MCP 在真机直接调用**：客户端工具清单是会话建立时快照，服务端新增工具不会出现在已加载清单里，**TIMDFT 侧重连不刷新**（本轮实测：重连后 `list_sessions`/`skill_read` 均正常，但新工具仍不可调用）。该分支由 7 组工具层测试覆盖，取全路径与 `timdft_backup` 共用同一 job 引擎（本轮真机反复验证）。**教训**：给已连接客户端新增 MCP 工具后，验证要么等新会话，要么走等价路径，不要误以为服务端重启就等于客户端可见。
 
+**发布记录（v1.5.7）**：提交 `3b32788`（10 文件，1638 插入 / 15 删除），推送 `a4f1377..3b32788 main`，GitHub Release 已建（Latest，非 draft/prerelease）。三资产服务端 digest 与本地逐字节一致：安装包 19566046 B（`c02fd555…`）、exe 19120128 B（`41a7b924…`）、checksums.txt 170 B（`6768e03d…`）。运行中 exe SHA256 与 checksums 条目一致，确认发布产物即运行产物。
+
 **顺带查出的既有缺陷（与本轮改动无关，用户选择先记录不处理）**：根包 `TestSessionJumpHostChainTraffic` 经 `App` 直连真实 SSH 栈，而 `hostkey_path_desktop.go` 的 `KnownHostsPath()` 用 `os.UserHomeDir()` 解析到**真实用户目录** `C:\Users\zj\.timdft\known_hosts`，测试未把它指向 `t.TempDir()`。后果有两层：① **污染用户数据**——该文件现有 623 行，其中 603 行是 `127.0.0.1` 测试条目，每跑一次测试就追加；② **概率性假失败**——测试每次 `net.Listen("127.0.0.1:0")` 取随机端口并新生成 ed25519 主机密钥，端口一旦撞上历史条目，MITM 保护正确触发 `host key ... changed`，测试失败。本轮全量测试即撞上一次，重跑（端口不同）即绿。修法应是让该测试注入临时 known_hosts 路径，而非清理用户文件。**注意**：把 `USERPROFILE` 指向临时目录再跑该测试会挂住（首次未知主机密钥的接受路径在等待），故隔离验证不能靠改环境变量简单实现。
 
 **本轮识别但未做的工作流缺环（P1/P2，待用户定优先级）**：会话重启即丢、无批量多设备下发、无结构化 ping/tracert 诊断、接入不自动关分页、技能内置 2.1MB Node 版 drawio 与原生绘图工具重复。另：写命令事前对齐（不靠重试、不靠词典，例如按脚本首行导航声明推断目标视图）属安全取舍，需用户拍板后再动。
