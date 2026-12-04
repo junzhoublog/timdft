@@ -252,4 +252,6 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **真机复验已通过**（重插 USB 后 COM4 恢复）：① dry_run 分级 11 行全对——`int`/`shut`/`un` 判 write（1），`copy`/`mkdir`/`rmdir` 判 write，`more`/`display version` 仍只读（0）无误伤，tab 分隔的 `reset\tsaved-configuration` 与 `reboot\tfast` 判 danger（2），has_danger=true；② 只读歧义前缀 `di` 触发设备实际回显 `% Ambiguous command found at '^' position.`（**措辞假设得到证实**），被正确识别并如实报错，爬升 system-view 重试后诚实失败；③ 分页修复无回归，备份仍 4035 字节 / 208 行 / 页脚残留 0。复验后已发 `return` 将设备退回用户视图。
 
+**发布记录**：v1.5.5 已 push（至 `d89b386`）并建 GitHub Release（Latest，非 draft/prerelease），三资产齐：安装包 19540261 B、exe 19092992 B、checksums.txt 170 B。发布后已重启加载新版。
+
 > AI生成
