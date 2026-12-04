@@ -2,7 +2,7 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
-## v1.5.8（2026-12-04，本地构建，尚未发布）
+## v1.5.8（2026-12-04，已发布）
 
 串口采集与比对的两处假差异修复，外加一处串口释放时序加固。**第三项的真机结论
 与最初假设相反，已如实更正，见下文「CH340 误归因更正」。**
@@ -110,7 +110,9 @@ USB 链路 / 驱动，应换适配器或换 USB 口对照，而非改本程序�
 ### 测试与构建
 
 新增 10 项回归测试（采集宽度 2 + 裸回显 5 + 释放时序 3）。`go test ./...`
-**24 包全绿 EXIT=0**（修复 2、3 两轮均未撞上已知 flake）。
+**24 包全绿 EXIT=0**（修复 2、3 两轮均未撞上已知 flake）。提交前全量复跑一次
+撞上该 flake（仅根包 `TestApp_TestConnection_RidesJumpHostTunnel`），单独重跑
+根包 `EXIT=0`，与既有定性一致；本轮改动的 discipline / mcp / session 三包均绿。
 
 已知环境项（沿用 v1.5.7 记录，本轮未处理）：① `backend/sync` 需 git 在 PATH；
 ② 根包 `TestApp_TestConnection_RidesJumpHostTunnel` /
@@ -119,6 +121,14 @@ USB 链路 / 驱动，应换适配器或换 USB 口对照，而非改本程序�
 
 构建：`package.ps1 1.5.8` → built 80.9MB / upx 18.2MB / installer 18.7MB。
 `checksums.txt` 须手工重生（`package.ps1` 不生成），GNU 格式两空格、**无 BOM**。
+
+**发布记录（v1.5.8）**：已提交 `9ad70a0`（11 文件，634 插入 / 13 删除）、推送
+`91e8010..9ad70a0 main`，并建 GitHub Release（Latest，非 draft/prerelease，
+target=main；远端 tag 与远端 main 同指 `9ad70a0`）。三资产服务端 digest 与本地
+SHA256 逐字节一致：exe 19123200 B（`03cd45ae…`）、安装包 19568625 B
+（`8330d399…`）、checksums.txt 170 B（`1e0c72c8…`）。运行中 exe 哈希与
+checksums 条目一致，即发布产物本身；发布前已在该产物上真机复核
+`identical=true` / 137/137 / 增删改全 0（只读、未 save）。
 
 ## v1.5.7（2026-12-04）
 

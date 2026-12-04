@@ -397,7 +397,7 @@ validating /properties/dry_run: type: true has type "string", want one of "null,
 
 ---
 
-## v1.5.8（2026-12-04，本地构建，尚未发布）
+## v1.5.8（2026-12-04，已发布）
 
 **两处假差异修复 + 一处释放时序加固；第三项的原根因假设被真机推翻，已更正。**
 
@@ -452,7 +452,11 @@ validating /properties/dry_run: type: true has type "string", want one of "null,
 
 **发布前最终真机复核**（只读、未 save）：在上述最终产物上对 COM3（PL2303）会话再跑一次 `timdft_config_diff`，`identical=true`、左右归一化均 137 行、增/删/改与段级统计全 0，左侧仍为含 8 条 `---- More ----` 分页残留的旧备份（4155 B）——页脚剥离与折行修复在待发布二进制上同时成立。
 
-**未完成**：提交 / 推送 / Release 均需用户另行授权，GitHub 仍为 v1.5.7。
+**发布记录（v1.5.8）**：提交 `9ad70a0`（11 文件，634 插入 / 13 删除），推送 `91e8010..9ad70a0 main`，GitHub Release 已建（Latest，非 draft/prerelease，target=main）。远端 tag `refs/tags/v1.5.8`、远端 `refs/heads/main` 与本地 HEAD 三者同为 `9ad70a06a72b7b1ef98c799876c9c68601c599ae`。三资产服务端 digest 与本地逐字节一致（程序化断言 `TOTAL_FAIL=0`，非肉眼比对）：exe 19123200 B（`03cd45ae…`）、安装包 19568625 B（`8330d399…`）、checksums.txt 170 B（`1e0c72c8…`）；checksums 首三字节 `48 51 99`（无 BOM），其两条目与对应二进制哈希逐一相等。运行中实例（PID 6788）exe 哈希与 checksums 条目一致，确认发布产物即运行产物。Release 说明用 `.temp\release-notes-v1.5.8.md`，中文标题与正文无编码损坏。
+
+**仓库可见性更正（重要）**：`junzhoublog/timdft` 经 `gh repo view --json visibility,isPrivate` 核实为 **PUBLIC 公开仓库**（`isPrivate=false`），而长期记忆 MEMORY.md 记为「GitHub 私有仓库」——**该记忆有误**。本轮已按公开口径向用户明示后果（代码进公开历史、安装包公开可下载、已装用户自动更新会拉到新版）并取得明确授权后才推送与发布。待用户确认后可修正该条记忆。
+
+**本轮未做**：旧 CH340 适配器已不可靠，建议退役（若仍要用可换正品 FT232/CP210x，或将 WCH 驱动降到 3.4/3.5——驱动变更属系统变更需另行确认）；窄面板期采集的旧备份仍折行，是否加「基线疑似折行」提示属新增功能，用户未定；known_hosts 测试隔离缺陷按用户选择只记录不修。
 
 **更正一处过时记录**：早前记「`serial-console-ops` 两条事故纪律仍被上一轮未接受的自进化候选占用、按归属冲突协议未动」**不成立**。已核实运行实例内嵌版本**早已包含**：五步法第 4 步「回读验证：全量比对，不靠肉眼」（`SKILL.md:104`）、「## 回退不等于复原（真机事故，务必看）」专节及四条正确做法（`:107`、`:120-127`），`references/timdft-tool-reference.md:90` 亦有对应条目。该项无需再补，也不存在归属冲突阻塞。
 
