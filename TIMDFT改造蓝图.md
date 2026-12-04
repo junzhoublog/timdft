@@ -218,14 +218,16 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **真机复验（COM4 H3C，新版）**：`timdft_backup` 成功，4155 字节 / 216 行完整配置，以 `return` + `<H3C>` 收尾（翻完所有页）。修复前同一操作必然超时。
 
-复验中发现次生缺陷：页脚被当作普通行落盘（每 25 行一条 `---- More ----`），污染 .cfg 使其无法直接 diff/回灌。已在输出落盘点按**整行相等**剥离页脚（仅净化采集文本，屏幕显示不变；正文提到 More 的配置行不受影响）。此项单测覆盖，真机复验被硬件阻塞。
+复验中发现次生缺陷：页脚被当作普通行落盘（每 25 行一条 `---- More ----`），污染 .cfg 使其无法直接 diff/回灌。已在输出落盘点按**整行相等**剥离页脚（仅净化采集文本，屏幕显示不变；正文提到 More 的配置行不受影响）。
 
-**硬件阻塞（非代码问题）**：USB 转串口适配器间歇故障，COM4 交替报「A device attached to the system is not functioning」（硬件/驱动层）与「Access denied」（被 TIMDFT 正常占用）。前者出现时会话注册不上。需重插或更换适配器。
+**页脚净化真机复验已通过**（重插 USB 线后 COM4 恢复）：备份 4035 字节 / 208 行，More 残留 0，仍以 `return` + `<H3C>` 完整收尾。与修复前文件逐行比对（旧文件剔除页脚后 208 行）**内容完全一致**——只删页脚，配置零误伤。字节差 120 = 8 条页脚 × 15 字节，行数差 8，完全吻合。
+
+**硬件坑（非代码问题，已解决）**：USB 转串口适配器接触不良，COM4 交替报「A device attached to the system is not functioning」（硬件/驱动层）与「Access denied」（被 TIMDFT 正常占用）。前者出现时会话注册不上。**重新拔插 USB 线即恢复**——后续遇到同样报错先查物理连接，不要误判为代码缺陷。
 
 **环境依赖失败（非回归）**：全量测试恒剩 3 项失败——`TestCompletionCommandsInRealShells/bash`、`TestCompletionCommandGBKFilter`、`TestGeneratedStartupCwdHookHasValidBashSyntax`，均因本机未装 WSL（GBK 乱码报错）。git 不在 PATH，实际在 `工作空间\tools\git\cmd\git.exe`。
 
 **MCP 客户端坑**：TeleAgent 侧把布尔参数序列化成字符串，`dry_run=true`/`send_enter=false` 均被 schema 拒绝（want boolean）；规避方式是省略该参数用默认值。`uniterm_send_key` 的 input 为纯空格会被判空拒绝。
 
-**待办**：硬件恢复后复验页脚净化 → 重打安装包 + checksums（当前 exe 已含修复，安装包仍是修复前）→ 经用户确认后 push + Release。CHANGELOG 缺 v1.4~v1.5.3 条目可补。
+**待办**：CHANGELOG 缺 v1.4~v1.5.3 条目可补。分页与页脚净化两项修复均已真机复验通过。
 
 > AI生成
