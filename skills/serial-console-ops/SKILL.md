@@ -212,7 +212,7 @@ description XXX
 |---|---|---|
 | `list_sessions` 里没有目标会话 | TIMDFT 重启后会话全丢，或连接未打开 | `list_connections` → `connect` 重新接入 |
 | 打开串口报「Access denied」 | COM 口被其他程序占用（常见 MobaXterm/SecureCRT 的 Serial 会话开着） | 关掉对方的串口会话标签即可（终端程序本身不用退）。**软件占用与芯片卡死要分清** |
-| 打开串口报「A device attached to the system is not functioning」 | USB 转串口适配器芯片/驱动层卡死 | 先定性：绕开应用用 PowerShell `[System.IO.Ports.SerialPort]` 开同口同波特率，同样报错即 OS/驱动层问题；再查 Win32_PnPEntity 与驱动版本。处置见下方 CH340 案例 |
+| 打开串口报「A device attached to the system is not functioning」 | USB 转串口适配器芯片/驱动层卡死 | 先定性：绕开应用用 PowerShell `[System.IO.Ports.SerialPort]` 开同口同波特率，同样报错即 OS/驱动层问题；再查 Win32_PnPEntity 与驱动版本。**进一步用 raw Win32 探针区分 `CreateFile` 与 `SetCommState`**——前者成功、后者失败即芯片/驱动层，不是本程序关闭时序。处置见下方 CH340 案例 |
 | 命令发出无回显 | 回显晚到或设备挂起 | `uniterm_capture` 看屏 → `uniterm_collect_output` 补读 → 检查是否卡 More / Password |
 | 输出只有半页 | 自动翻页未收全（慢链路） | `uniterm_collect_output` 继续等；仍不全则重跑，勿把半截当完整 |
 | 回显 `Unrecognized command` / `Incomplete command` | 命令行被污染或语法错 | 看插入符位置判断是拼接残留还是语法问题；`control="enter"` 清行重来 |
@@ -233,10 +233,13 @@ description XXX
 
 ### USB 转串口适配器卡死根因与治本（CH340 实测案例）
 
-- **典型签名**：CH340（VID_1A86）适配器 + WCH 驱动 3.9.2024.9——设备管理器枚举正常（状态 OK、错误码 0），但任何程序打开都报"设备不能正常工作"；换波特率（115200/4800）全失败，排除参数问题。克隆芯片配 3.9 新驱动是著名不兼容。
-- **救急不治本**：设备管理器对该设备禁用→启用（或卸载后扫描检测硬件改动）能立刻恢复，但**重启/重插即复发**；拔插 USB/换口对这类驱动不兼容型卡死通常无效。
-- **间歇性故障**：另有适配器表现为同一口交替报「设备不能正常工作」与「Access denied」，重插 USB 线可短暂恢复、程序重启后易复发——属硬件/驱动层，不是软件占用，**建议更换适配器**。
-- **治本二选一**：换正品 FT232/CP210x 线（系统自带驱动即认）；或把 CH340 驱动降级到 3.4/3.5 老版本。
+- **典型签名**：CH340（VID_1A86&PID_7523）+ WCH 驱动 `CH341SER_A64` 3.9.2024.9——设备管理器枚举正常（Status OK、ProblemCode 0）、系统事件日志无 USB 错误，但程序打开报「A device attached to the system is not functioning」（Win32 31）。克隆芯片配 3.9 新驱动是著名不兼容。
+- **精确定位（勿停在「打开失败」）**：用 raw Win32 探针逐调用隔离，实测 **`CreateFile` 成功拿到有效句柄（重叠/非重叠均可），真正失败的是 `SetCommState`（err=203）**；`GetCommState` / `SetupComm` / `SetCommTimeouts` / `EscapeCommFunction` / `GetCommModemStatus` / `PurgeComm` 全部成功。故失败点是**驱动→芯片的线路参数控制传输**，不是句柄打开、不是软件占用、也不是终端程序的端口关闭时序。
+- **间歇性且会劣化（更正旧口径）**：**不是「换波特率全失败」**——实测 9600 在 12 次扫描中成功 3 次失败 1 次，38400/57600 该轮失败，失败与波特率无关；连续重复测试可由间歇劣化为持续（末轮 38/38 全败）。重插 USB 可短暂恢复，但**换口重新枚举后仍可能立刻失败**（实测 COM4→COM5、InstanceId 变更、终端程序全关，首次 open 仍报 31）。所以「重插能好」**不能**作为软件根因的证据。
+- **对照判据（最有力）**：换一块适配器跑同一套探针。实测 Prolific PL2303（VID_067B&PID_23A3，Dtech，驱动 5.2.12.0）`SetCommState` 9600 **38/38 成功**，两轮关闭终端程序后探测均 38/38 完好，**2/2 关闭→重启→不重插重连成功**；同一系统同一探针下 CH340 末轮 **0/38**。据此判定为适配器/驱动层，而非终端程序缺陷。
+- **救急不治本**：设备管理器对该设备禁用→启用（或卸载后扫描检测硬件改动）能立刻恢复，但**重启/重插易复发**。
+- **治本二选一**：换正品 FT232/CP210x/PL2303 线；或把 CH340 驱动降级到 3.4/3.5 老版本。
+- **排查纪律**：串口 open 报 `Invalid serial port` 时**不要先怀疑终端程序的端口释放时序**。「关闭程序→下次打开失败→重插恢复」即使高度可重复，也可能是劣化硬件造成的**假相关**；定性必须靠**绕开被怀疑组件的独立探针**。另注意探针脚本要自包含——每次 shell 调用是新进程，`Add-Type` 定义的类型不跨调用保留，类型缺失时陈旧 `GetLastWin32Error` 会输出看似合理的**假错误码**，比无结果更危险。
 
 ### 串口彻底不可用时的 WEB 后备（华为 Eudemon 安全大脑）
 

@@ -147,6 +147,10 @@ func (s *Server) toolTimdftConfigDiff(ctx context.Context, req *mcp.CallToolRequ
 	res, err := discipline.ConfigDiff(leftText, rightText, discipline.DiffOptions{
 		KeepVolatile: keepVolatile,
 		Section:      in.Section,
+		// Drop the device's echo of the read command on both sides. It is
+		// normally prompt-prefixed and already stripped, but the first call
+		// after connecting has no prompt seed and the echo arrives bare.
+		CommandEcho: readCommandOrDefault(in.ReadCommand),
 	})
 	if err != nil {
 		// A section filter that matched nothing is a caller mistake worth
@@ -215,6 +219,16 @@ func (s *Server) readDeviceBackup(sessionID, which string) (string, string, erro
 	return t, fmt.Sprintf("%s %s (%s, %d bytes)", kind, e.Name, e.ModTime, e.Size), nil
 }
 
+// readCommandOrDefault resolves the live read-back command, so the tool layer
+// and readLiveConfig agree on what was actually issued (and therefore on what
+// echo to strip).
+func readCommandOrDefault(s string) string {
+	if c := strings.TrimSpace(s); c != "" {
+		return c
+	}
+	return "display current-configuration"
+}
+
 // readLiveConfig collects the running configuration through the same job
 // engine the backup uses, so pagination is handled natively. The command must
 // grade read-only: this tool never sends a write.
@@ -222,10 +236,7 @@ func (s *Server) readLiveConfig(ctx context.Context, sessionID, readCommand stri
 	if strings.TrimSpace(sessionID) == "" {
 		return "", "", fmt.Errorf("session_id is required for a live read-back")
 	}
-	cmd := strings.TrimSpace(readCommand)
-	if cmd == "" {
-		cmd = "display current-configuration"
-	}
+	cmd := readCommandOrDefault(readCommand)
 	if discipline.ClassifyNetdevCommand(cmd) != discipline.RiskRead {
 		return "", "", fmt.Errorf("read_command must be read-only, %q is not", cmd)
 	}

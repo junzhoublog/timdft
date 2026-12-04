@@ -192,3 +192,40 @@ func TestConfigDiffToolSectionErrorListsBlocks(t *testing.T) {
 		t.Fatalf("error should list the real blocks, got %v", err)
 	}
 }
+
+// TestConfigDiffToolStripsBareCommandEcho verifies the WIRING, not just the
+// comparison logic: the tool must hand the issued read command to ConfigDiff so
+// a bare (prompt-less) echo is dropped. This is the first-call-after-connect
+// shape that produced a phantom "added 1 line" on a real MSR1000 console.
+func TestConfigDiffToolStripsBareCommandEcho(t *testing.T) {
+	prefixed := "<H3C>display current-configuration\n#\n sysname H3C\n#\nreturn\n<H3C>\n"
+	bare := "display current-configuration\n#\n sysname H3C\n#\nreturn\n<H3C>\n"
+	s := &Server{env: Env{}}
+	_, out, err := s.toolTimdftConfigDiff(context.Background(), nil, configDiffIn{
+		LeftText: prefixed, RightText: bare,
+	})
+	if err != nil {
+		t.Fatalf("tool: %v", err)
+	}
+	if !out.Diff.Identical {
+		t.Fatalf("bare command echo must be stripped by the tool: %s (%+v)", out.Diff.Summary, out.Diff.Sections)
+	}
+}
+
+// TestConfigDiffToolEchoFollowsReadCommand proves the stripped echo is the
+// command actually issued, not a hardcoded default: with a different
+// read_command its bare echo must be the one that disappears.
+func TestConfigDiffToolEchoFollowsReadCommand(t *testing.T) {
+	prefixed := "<H3C>display saved-configuration\n#\n sysname H3C\n#\nreturn\n<H3C>\n"
+	bare := "display saved-configuration\n#\n sysname H3C\n#\nreturn\n<H3C>\n"
+	s := &Server{env: Env{}}
+	_, out, err := s.toolTimdftConfigDiff(context.Background(), nil, configDiffIn{
+		LeftText: prefixed, RightText: bare, ReadCommand: "display saved-configuration",
+	})
+	if err != nil {
+		t.Fatalf("tool: %v", err)
+	}
+	if !out.Diff.Identical {
+		t.Fatalf("echo of the issued read_command must be stripped: %s (%+v)", out.Diff.Summary, out.Diff.Sections)
+	}
+}

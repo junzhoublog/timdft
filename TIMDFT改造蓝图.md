@@ -395,4 +395,65 @@ validating /properties/dry_run: type: true has type "string", want one of "null,
 
 **本轮识别但未做的工作流缺环（P1/P2，待用户定优先级）**：会话重启即丢、无批量多设备下发、无结构化 ping/tracert 诊断、接入不自动关分页、技能内置 2.1MB Node 版 drawio 与原生绘图工具重复。另：写命令事前对齐（不靠重试、不靠词典，例如按脚本首行导航声明推断目标视图）属安全取舍，需用户拍板后再动。
 
+---
+
+## v1.5.8（2026-12-04，本地构建，尚未发布）
+
+**两处假差异修复 + 一处释放时序加固；第三项的原根因假设被真机推翻，已更正。**
+
+### 采集宽度与窗口解耦（假差异根因之一）
+
+`app_mcp.go` 的 `sessionScreenSize` 原把会话 `GetPendingSize()`（UI 面板尺寸）当作模拟器网格尺寸。但 `SerialSession.Resize` / `TCPSession.Resize` 都是 **no-op**——串口与裸 TCP 线上无宽度协商，设备按自己的默认 80 列输出，采集网格却在**面板宽度 44 列**处插入设备从未发送的换行，长行被切成两截、后半截行首词变化被分段器当成新配置段。算术铁证：60 列的 IPv6 address range 行切成 44+16，61 列的静态路由行切成 44+17，四条长行断点全部精确落在 44 列。
+
+修复按会话类型分派：串口 / 裸 TCP 用宽松网格 200×60；**PTY 类（local/WSL/SSH/telnet）保持真实协商宽度**，否则远端重绘错位、绝对光标定位落错行。三个生产调用点（`StartForeground` / `StartForegroundCapture` / `CaptureScreen`）同时受益，`timdft_backup` 一并修好。**原则：配置采集不得依赖窗口宽度，diff 两侧必须同宽。** 残留局限：窄面板期采集的旧备份本身仍折行，将来用作基线需重采。
+
+### 裸命令回显剔除（假差异根因之二）
+
+连接后首次调用时屏幕被登录横幅占据（串口不主动重绘），`PromptSeed()` 拿不到干净提示符，命令回显丢失 `<H3C>` 前缀变成裸行，`promptEcho` 正则匹配不上而被当成配置，报「新增 1 段 / 1 行」。修复把**实际下发的命令**经 `DiffOptions.CommandEcho` 传入比对层，整行 trim 后相等即丢弃（两侧同时适用）；命令来源抽成 `readCommandOrDefault` 供工具层与 `readLiveConfig` 共用，保证剔除的与下发的一致。用精确整行相等而非猜测，近似行保留。
+
+### CH340 误归因更正（本轮最重要的结论）
+
+**原假设**：库 `nativeOpen` 强制 `SetReadTimeout(NoTimeout)` → `Read` 经 `GetOverlappedResult(bWait=TRUE)` 无限阻塞 → overlapped IRP 永久挂起；原 `Disconnect` 关 quit 后立刻 `CloseHandle`（无 purge 无等待），在挂起 IRP 上关句柄致 CH340 驱动进入故障态。据此实施加固：`SetReadTimeout(100ms)` + quit 感知 `readLoop` + 有界排空 500ms + `PurgeComm` 后才 `CloseHandle`，并补 3 项释放时序单测（断言序列恰为 `[purge-rx, purge-tx, close]`）。
+
+**真机决定性验证未通过**。验证设计：跑修复版 → 关闭它 → **不重插**直接再连。此处有个必须记住的坑：**重建动作本身会触发故障**（关的是旧二进制），所以「重建后能连上」不构成证据。
+
+独立隔离（全程 TIMDFT 未运行）：
+
+| 步骤 | 结果 |
+|---|---|
+| 换 USB 口重插（COM4→COM5，InstanceId 变更）后首次 open | 仍 `error 31` |
+| raw `CreateFile`（重叠 / 非重叠） | **均成功拿到有效句柄** |
+| `GetCommState` / `SetupComm` / `SetCommTimeouts` / `EscapeCommFunction` / `GetCommModemStatus` / `PurgeComm` | **全部成功** |
+| **`SetCommState`** | **失败 `err=203`** |
+| 波特率扫描 12 次 | 9600 成功 3 次失败 1 次，38400/57600 失败 → 间歇性、非波特率特定 |
+| 重复 38 次 | **全部失败** → 由间歇劣化为持续 |
+| 系统事件日志 / PnP | 无 USB 错误事件，`ProblemCode 0` |
+
+**真实失败点是 `SetCommState`（驱动→芯片线路参数控制传输），与 TIMDFT 的端口释放时序无关。**「每次重建后必须重插」属误归因——重插只是暂时恢复了本就不稳定的适配器。
+
+换硬件对照（同一套探针、同一系统）：CH340（VID_1A86&PID_7523，WCH `CH341SER_A64` 3.9.2024.9）末轮 `SetCommState` 9600 **0/38**；Prolific PL2303（VID_067B&PID_23A3，Dtech，COM3，驱动 5.2.12.0）**38/38**，且两轮关闭 TIMDFT 后探测均 38/38 完好，**2/2 关闭→重启→不重插重连成功**，`timdft_config_diff` 两次均 `identical=true` / 137/137 / 增删改全 0，设备全程只读未 save。原症状在健康适配器上完全消失。
+
+**处置**：释放时序加固作为正确的 Win32 释放实践保留，但**不得描述为解决了 CH340 故障**。
+
+**排障指引（已写入 CHANGELOG）**：串口 open 报 `Invalid serial port` 时不要先怀疑本程序关闭时序；用 raw Win32 探针区分 `CreateFile` 与 `SetCommState`，若前者成功后者失败（`err=203` / `error 31`），指向适配器芯片 / USB 链路 / 驱动，应换适配器或换口对照。
+
+**技能同步**：`serial-console-ops` 的 CH340 案例已按本轮实测更正两处旧口径（原写「换波特率全失败」「拔插/换口通常无效」），补入 `SetCommState` 精确隔离法、PL2303 对照判据、「假相关」排查纪律与探针须自包含的教训；排障路径表同步补 raw Win32 区分 `CreateFile` / `SetCommState` 的步骤。
+
+### 方法论教训
+
+1. **既有技能知识应先查**：`serial-console-ops` 的 CH340 案例**早已写明**「克隆芯片配 3.9 新驱动著名不兼容」「属硬件/驱动层，不是软件占用，建议更换适配器」。本轮却先沿软件根因假设走了完整一轮修复—重建—真机验证，才由独立探针回到同一结论。**排查硬件签名类故障前，先检索本地技能与知识库的既有案例，可省一整轮修复与多次物理重插。**
+2. **相关性不等于因果**：「关闭程序 → 下次打开失败 → 重插恢复」高度可重复，但可重复的相关性仍可能是第三方（劣化中的硬件）造成的假象。定性必须靠**绕开被怀疑组件的独立探针**。
+3. **探针必须自包含**：每次 shell 调用是新进程，`Add-Type` 定义的类型不跨调用保留。一次变体探测因类型缺失全部失败，却因陈旧 `GetLastWin32Error` 值输出了看似合理的 `err=203`——**假结果比无结果更危险**，已改为落盘自包含脚本重跑。
+4. **验证失败即如实报失败**，不得因单测全过而宣称真机通过。
+
+### 构建与产物
+
+`package.ps1 1.5.8` → built 80.9MB / upx 18.2MB / installer 18.7MB。**最终待发布产物**为技能源更正后的第 4 次重建（技能内嵌为源，改 `skills/` 必须重建才进产物）：exe **19123200 B**（SHA256 `03cd45ae6b600d0d8952f0ce5d451842d7b8f4dddac69bfa91c9974182a5e38c`）、安装包 **19568625 B**（`8330d3993e9675ff1e7bb86732fd864370707d8644242079347fc1fa4fc747c7`）、`checksums.txt` 170 B 无 BOM 两条目，与实际哈希逐字一致；运行中实例（PID 6788）的 exe 哈希亦与 checksums 条目一致。`package.ps1` **不生成** checksums，须手工重生。新增 10 项回归测试（采集宽度 2 + 裸回显 5 + 释放时序 3），`go test ./...` **24 包全绿 EXIT=0**。
+
+**发布前最终真机复核**（只读、未 save）：在上述最终产物上对 COM3（PL2303）会话再跑一次 `timdft_config_diff`，`identical=true`、左右归一化均 137 行、增/删/改与段级统计全 0，左侧仍为含 8 条 `---- More ----` 分页残留的旧备份（4155 B）——页脚剥离与折行修复在待发布二进制上同时成立。
+
+**未完成**：提交 / 推送 / Release 均需用户另行授权，GitHub 仍为 v1.5.7。
+
+**更正一处过时记录**：早前记「`serial-console-ops` 两条事故纪律仍被上一轮未接受的自进化候选占用、按归属冲突协议未动」**不成立**。已核实运行实例内嵌版本**早已包含**：五步法第 4 步「回读验证：全量比对，不靠肉眼」（`SKILL.md:104`）、「## 回退不等于复原（真机事故，务必看）」专节及四条正确做法（`:107`、`:120-127`），`references/timdft-tool-reference.md:90` 亦有对应条目。该项无需再补，也不存在归属冲突阻塞。
+
 > AI生成

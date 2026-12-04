@@ -370,3 +370,70 @@ func TestIsPageFooterLine(t *testing.T) {
 		}
 	}
 }
+
+// bareEchoFixture is comwareBaseline with the command echo stripped of its
+// prompt prefix — the shape of a capture taken when the job had no prompt seed
+// (the first command after connecting, while the login banner owns the row).
+func bareEchoFixture() string {
+	return strings.Replace(comwareBaseline, "<H3C>display current-configuration", "display current-configuration", 1)
+}
+
+// TestConfigDiffStripsBareCommandEcho is the regression for the phantom
+// "added 1 section / 1 line" reported on the very first timdft_config_diff call
+// after connecting (MSR1000 console, 2026-12-04). promptEcho only matches a
+// prompt-prefixed echo, so a bare one used to be counted as configuration.
+func TestConfigDiffStripsBareCommandEcho(t *testing.T) {
+	bare := bareEchoFixture()
+
+	// Without the issued command the bare echo is indistinguishable from
+	// configuration and must still surface — this asserts the bug shape, so the
+	// test cannot pass by accidentally stripping everything.
+	res, err := ConfigDiff(comwareBaseline, bare, DiffOptions{})
+	if err != nil {
+		t.Fatalf("ConfigDiff: %v", err)
+	}
+	if res.Identical || res.Stats.LinesAdded != 1 {
+		t.Fatalf("without CommandEcho the bare echo should surface as 1 added line, got identical=%v stats=%+v",
+			res.Identical, res.Stats)
+	}
+
+	res, err = ConfigDiff(comwareBaseline, bare, DiffOptions{CommandEcho: "display current-configuration"})
+	if err != nil {
+		t.Fatalf("ConfigDiff: %v", err)
+	}
+	if !res.Identical {
+		t.Fatalf("bare echo should be stripped, got %s (%+v)", res.Summary, res.Sections)
+	}
+	if res.Stats.LeftLines != res.Stats.RightLines {
+		t.Fatalf("line counts should match: %+v", res.Stats)
+	}
+}
+
+// TestConfigDiffStripsBareEchoOnBothSides covers a baseline that was itself
+// captured without a prompt seed: the echo must be dropped on the left too,
+// otherwise it becomes a phantom removed line.
+func TestConfigDiffStripsBareEchoOnBothSides(t *testing.T) {
+	bare := bareEchoFixture()
+	res, err := ConfigDiff(bare, comwareBaseline, DiffOptions{CommandEcho: "display current-configuration"})
+	if err != nil {
+		t.Fatalf("ConfigDiff: %v", err)
+	}
+	if !res.Identical || res.Stats.LinesRemoved != 0 {
+		t.Fatalf("left-side bare echo should be stripped, got %s (%+v)", res.Summary, res.Stats)
+	}
+}
+
+// TestCommandEchoMatchesWholeLineOnly proves the check is exact whole-line
+// equality, not a prefix or keyword guess that could eat real configuration.
+func TestCommandEchoMatchesWholeLineOnly(t *testing.T) {
+	right := bareEchoFixture() +
+		" display current-configuration extra\n" +
+		" description display current-configuration\n"
+	res, err := ConfigDiff(comwareBaseline, right, DiffOptions{CommandEcho: "display current-configuration"})
+	if err != nil {
+		t.Fatalf("ConfigDiff: %v", err)
+	}
+	if res.Stats.LinesAdded != 2 {
+		t.Fatalf("near-miss lines must be kept as configuration, got stats=%+v sections=%+v", res.Stats, res.Sections)
+	}
+}

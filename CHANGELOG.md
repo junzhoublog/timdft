@@ -2,6 +2,124 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.8（2026-12-04，本地构建，尚未发布）
+
+串口采集与比对的两处假差异修复，外加一处串口释放时序加固。**第三项的真机结论
+与最初假设相反，已如实更正，见下文「CH340 误归因更正」。**
+
+### 1. 串口/裸 TCP 采集网格不再取 UI 面板宽度（假差异根因）
+
+- **症状**：`timdft_config_diff` 右侧实时回读凭空多出配置段。实测
+  `identical=false`，左侧备份 137 行、右侧 141 行，新增 6 段 / 缺失 2 段 /
+  改值 2 段，而设备配置 SHA256 与基线一致、`description Single_Line1` 已复原
+- **根因**：`app_mcp.go` 的 `sessionScreenSize` 把会话 `GetPendingSize()`（UI
+  面板尺寸）当作模拟器网格尺寸。但 `SerialSession.Resize` 与 `TCPSession.Resize`
+  都是 **no-op**——串口与裸 TCP 线上没有宽度协商，设备根本不知道我们的面板多宽，
+  按自己的默认 80 列输出。于是采集网格在**面板宽度 44 列**处插入了设备从未发送的
+  换行，把长行切成两截；后半截行首词变了，分段器将其当成新配置段
+- **算术铁证**：`address range 240E:699:C501:C00::100 240E:699:C501:C00::1FF`
+  全长 60 列 → 切成 44+16；`ip route-static 0.0.0.0 0 GigabitEthernet0/0/1
+  118.123.145.1` 全长 61 列 → 切成 44+17。四条长行断点全部精确落在 44 列，
+  而 Comware 默认 80 列不会切 60 列的行
+- **修复**：`sessionScreenSize` 按会话类型分派——`*session.SerialSession` 与
+  `*session.TCPSession` 一律用宽松网格 `screenCols × screenRows`（200×60，宽于
+  任何厂商默认）；**PTY 类会话（local/WSL/SSH/telnet）保持真实协商宽度不变**，
+  否则远端重绘错位、绝对光标定位落错行。telnet 走 NAWS、SSH 走 WindowChange，
+  都真协商宽度，不能一刀切改宽
+- **受益面**：三个生产调用点同时修好——`StartForeground`、
+  `StartForegroundCapture`、`CaptureScreen`，故 `timdft_backup` 一并受益
+- **原则**：**配置采集不得依赖窗口宽度，diff 两侧必须同宽**
+- **残留局限**：窄面板时期采集的**旧备份本身仍是折行的**。当前最旧基线恰好洁净
+  故不影响；将来拿窄面板期备份当基线仍会假差异，需重采基线
+
+### 2. 连接后首次调用：裸命令回显不再被当成配置
+
+- **症状**：连上设备后第一条命令就是 `config_diff` 时，报「新增 1 段 / 1 行」，
+  内容恰为裸的 `display current-configuration`
+- **根因**：`normalizeConfig` 的 `promptEcho` 正则要求
+  `^[<\[][^>\]]*[>\]]\s*(display|show)\b` 前缀。连接后首次调用时屏幕被登录横幅
+  占据（串口不主动重绘），job 的 `PromptSeed()` 拿不到干净 `<H3C>`，回显丢失
+  提示符前缀变成裸行，匹配不上 → 被当成配置内容
+- **修复**：`DiffOptions` 新增 `CommandEcho`，把**实际下发的命令**传入比对层，
+  整行 trim 后相等即按回显丢弃（左右两侧同时适用）。命令来源抽成
+  `readCommandOrDefault`，工具层与 `readLiveConfig` 共用，保证剔除的与下发的
+  一致，而非硬编码默认值。采用精确整行相等而非猜测，近似行仍保留
+- **真机复验**：连接后**不先唤提示符**直接调用，`identical=true`、137/137、
+  增删改全 0
+
+### 3. 串口释放时序加固（正确实践，但**未解决** CH340 故障）
+
+- **改动**：`Connect` 设 `SetReadTimeout(100ms)` 使 `port.Read` 有界返回；
+  `readLoop` 每轮检查 `quit`；`Disconnect` 先**有界等待**（500ms）读者离开
+  `port.Read`，再 `ResetInputBuffer` / `ResetOutputBuffer`（`PurgeComm` 带 ABORT
+  标志）中止驱动仍持有的 I/O，最后才 `CloseHandle`。读错误分支先显式信号
+  `readDone` 再调 `Disconnect`，避免等自己的 defer 造成死锁
+- **动机（当时的假设）**：库 `serial_windows.go` 的 `nativeOpen` 强制
+  `SetReadTimeout(NoTimeout)`，`Read` 经 `GetOverlappedResult(bWait=TRUE)` 无限
+  阻塞，一个 overlapped IRP 永久挂起；原 `Disconnect` 关 quit 后立刻
+  `port.Close()`（仅 `CloseHandle`，无 purge 无等待）。库作者在 `:303-311`
+  亲述 CH340 驱动对高位为 1 的超时值处理异常（arduino/serial-monitor#112）
+- **测试**：新增 `serial_release_test.go`，`fakeSerialPort` 实现全部 13 个
+  `serial.Port` 方法并记录事件序列，3 项测试断言关闭序列恰为
+  `[purge-rx, purge-tx, close]`、读错误路径不死锁、无读者时立即返回
+
+### CH340 误归因更正（重要，勿把上一节当作故障修复）
+
+**上述释放时序加固的真机决定性验证未通过，原根因假设被推翻。**
+
+验证设计：跑修复版 → 关闭它 → **不重插**直接再连。能连上才算修好。
+（注意坑：**重建动作本身会触发故障**，因为关的是旧二进制，所以「重建后能连上」
+不构成证据。）
+
+| 隔离步骤 | 结果 |
+|---|---|
+| 修复版连接 → 关闭 → 不重插重连 | **失败**，会话未建立 |
+| .NET `SerialPort` 独立探针（不经 TIMDFT 代码） | `error 31` device not functioning |
+| 换 USB 口重插（COM4→COM5，InstanceId 变更），TIMDFT **全关** | 首次 open **仍** `error 31` |
+| raw `CreateFile`（重叠 / 非重叠） | **均成功拿到有效句柄** |
+| `GetCommState` / `SetupComm` / `SetCommTimeouts` / `EscapeCommFunction` / `GetCommModemStatus` / `PurgeComm` | **全部成功** |
+| **`SetCommState`** | **失败 `err=203`** |
+| 波特率扫描 12 次 | 9600 成功 3 次失败 1 次，38400/57600 失败 → **间歇性，非波特率特定** |
+| 重复测试 38 次 | **全部失败** → 由间歇劣化为持续 |
+| 系统事件日志 / PnP | 无 USB 错误事件，`ProblemCode 0`，设备判定正常 |
+
+**真实失败点是 `SetCommState`（驱动→芯片的线路参数控制传输），在 TIMDFT 完全
+未运行、设备刚换口重新枚举的情况下即可复现。**故「挂起 IRP 上直接 CloseHandle」
+不是本次故障的成因；此前「每次重建后必须重插」的相关性属**误归因**——重插只是
+暂时恢复了这块本就不稳定的适配器。驱动为 wch.cn `CH341SER_A64` 3.9.2024.9
+（2024-09-16）。
+
+**换硬件对照（同一套探针、同一系统）**：
+
+| 适配器 | `SetCommState` 9600 × 38 | 关闭 TIMDFT 后探测 | 不重插重连 |
+|---|---|---|---|
+| CH340（VID_1A86&PID_7523） | 末轮 **0/38** | — | **失败** |
+| Prolific PL2303（VID_067B&PID_23A3，Dtech，COM3） | **38/38** | 两轮均 **38/38** | **2/2 成功** |
+
+PL2303 上 `timdft_config_diff` 两次均 `identical=true`、137/137、增删改全 0，
+设备全程只读、未 save。**原「每次重建必重插」症状在健康适配器上完全消失。**
+
+**处置**：释放时序加固作为正确的 Win32 释放实践予以保留（有界排空 + purge 后
+关句柄本就是应当遵守的次序），但**不得描述为解决了 CH340 故障**。
+
+**排障指引**：串口 open 报 `Invalid serial port` 时，不要先怀疑本程序的关闭
+时序。用 raw Win32 探针区分 `CreateFile` 与 `SetCommState`：若 `CreateFile`
+成功而 `SetCommState` 失败（尤其 `err=203` / `error 31`），指向适配器芯片 /
+USB 链路 / 驱动，应换适配器或换 USB 口对照，而非改本程序代码。
+
+### 测试与构建
+
+新增 10 项回归测试（采集宽度 2 + 裸回显 5 + 释放时序 3）。`go test ./...`
+**24 包全绿 EXIT=0**（修复 2、3 两轮均未撞上已知 flake）。
+
+已知环境项（沿用 v1.5.7 记录，本轮未处理）：① `backend/sync` 需 git 在 PATH；
+② 根包 `TestApp_TestConnection_RidesJumpHostTunnel` /
+`TestSessionJumpHostChainTraffic` 经真实 SSH 栈写用户真实
+`~/.timdft/known_hosts`，随机回环端口撞历史条目即触发 MITM 保护假失败，重跑即绿。
+
+构建：`package.ps1 1.5.8` → built 80.9MB / upx 18.2MB / installer 18.7MB。
+`checksums.txt` 须手工重生（`package.ps1` 不生成），GNU 格式两空格、**无 BOM**。
+
 ## v1.5.7（2026-12-04）
 
 配置比对工具：把五步法第 4 步「回读验证」从肉眼比对变成机械化全量比对。

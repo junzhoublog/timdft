@@ -93,6 +93,12 @@ type DiffOptions struct {
 	// header (case-insensitive; exact match preferred, then prefix). Empty
 	// compares the whole configuration.
 	Section string
+	// CommandEcho is the read command actually issued for a live capture
+	// (e.g. "display current-configuration"). Whole lines equal to it are
+	// dropped as the device's echo of our own command, on BOTH sides, so a
+	// baseline captured without a prompt seed compares clean too. Empty
+	// disables the check.
+	CommandEcho string
 }
 
 // DiffLine is one differing configuration line, attributed to its block and
@@ -191,10 +197,11 @@ func isSeparator(trimmed string) bool {
 
 // normalizeConfig turns a raw capture into comparable lines with block
 // attribution. It returns the kept lines and the volatile lines it dropped.
-func normalizeConfig(text string, keepVolatile bool) ([]configLine, []string) {
+func normalizeConfig(text string, keepVolatile bool, commandEcho string) ([]configLine, []string) {
 	text = configANSI.ReplaceAllString(text, "")
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
+	cmdEcho := strings.TrimSpace(commandEcho)
 
 	var out []configLine
 	var ignored []string
@@ -217,6 +224,18 @@ func normalizeConfig(text string, keepVolatile bool) ([]configLine, []string) {
 			continue
 		}
 		if promptEcho.MatchString(trimmed) || barePrompt.MatchString(trimmed) {
+			continue
+		}
+		// The device echoes the command we typed. Normally the prompt is painted
+		// on the same row and promptEcho catches it, but when the job's prompt
+		// seed is missing — the first command after connecting, while the login
+		// banner still owns the prompt row — the echo arrives bare and would be
+		// counted as configuration (field-confirmed 2026-12-04: a phantom
+		// "added 1 section / 1 line" on the very first call after connect).
+		// Exact whole-line equality with the command actually issued is precise
+		// rather than a guess: no configuration line can equal
+		// "display current-configuration".
+		if cmdEcho != "" && trimmed == cmdEcho {
 			continue
 		}
 		// The configuration terminator is not configuration.
@@ -284,7 +303,7 @@ func filterSection(lines []configLine, want string) []configLine {
 // SectionHeaders lists the distinct block headers of a capture, in order.
 // Useful for telling the caller what it could have filtered on.
 func SectionHeaders(text string) []string {
-	lines, _ := normalizeConfig(text, false)
+	lines, _ := normalizeConfig(text, false, "")
 	seen := map[string]bool{}
 	var out []string
 	for _, l := range lines {
@@ -385,8 +404,8 @@ func commandKeyword(line string) string {
 // Both are raw configuration text: a backup file, an arbitrary .cfg, or a
 // live display current-configuration / show running-config capture.
 func ConfigDiff(left, right string, opts DiffOptions) (ConfigDiffResult, error) {
-	lLines, lIgnored := normalizeConfig(left, opts.KeepVolatile)
-	rLines, rIgnored := normalizeConfig(right, opts.KeepVolatile)
+	lLines, lIgnored := normalizeConfig(left, opts.KeepVolatile, opts.CommandEcho)
+	rLines, rIgnored := normalizeConfig(right, opts.KeepVolatile, opts.CommandEcho)
 
 	if strings.TrimSpace(opts.Section) != "" {
 		lSel := filterSection(lLines, opts.Section)

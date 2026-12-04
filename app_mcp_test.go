@@ -701,3 +701,60 @@ func TestSendKeyInterruptReleasesForegroundLock(t *testing.T) {
 		})
 	}
 }
+
+// TestSessionScreenSizeIgnoresUIOnlyConsoleSize guards the fix for the phantom
+// configuration diff: a serial/raw-TCP console stores a pending size purely for
+// UI consistency (Resize is a no-op, nothing is negotiated on the wire), so that
+// size must never become the capture grid width. PTY sessions are the opposite
+// case and must keep following the live pane.
+func TestSessionScreenSizeIgnoresUIOnlyConsoleSize(t *testing.T) {
+	serial := session.NewSerialSession("console")
+	serial.SetPendingSize(44, 20)
+	if c, r := sessionScreenSize(serial); c != screenCols || r != screenRows {
+		t.Fatalf("serial grid = %dx%d, want the %dx%d fallback: a UI-only pane width must not wrap device output",
+			c, r, screenCols, screenRows)
+	}
+
+	raw := session.NewTCPSession("raw")
+	raw.SetPendingSize(44, 20)
+	if c, r := sessionScreenSize(raw); c != screenCols || r != screenRows {
+		t.Fatalf("raw TCP grid = %dx%d, want the %dx%d fallback", c, r, screenCols, screenRows)
+	}
+
+	// SSH negotiates a real PTY width; widening the grid here would misplace
+	// remote repaints (see the screenCols comment).
+	ssh := session.NewSSHSession("pty")
+	ssh.SetPendingSize(54, 30)
+	if c, r := sessionScreenSize(ssh); c != 54 || r != 30 {
+		t.Fatalf("ssh grid = %dx%d, want the live PTY size 54x30", c, r)
+	}
+}
+
+// TestSerialCaptureKeepsLongConfigLinesIntact reproduces the field failure at
+// the emulator level (MSR1000 console, 2026-12-04): one 60-column Comware line
+// captured through a 44-column pane grid splits into two rows, which made
+// timdft_config_diff report phantom added/removed sections against an unwrapped
+// baseline. Through the grid sessionScreenSize picks for a serial console the
+// line must survive intact.
+func TestSerialCaptureKeepsLongConfigLinesIntact(t *testing.T) {
+	const line = " address range 240E:699:C501:C00::100 240E:699:C501:C00::1FF"
+	const paneCols = 44
+	if len(line) <= paneCols {
+		t.Fatalf("fixture must exceed the narrow pane width: %d <= %d", len(line), paneCols)
+	}
+
+	narrow := mcp.NewScreen(paneCols, 20)
+	narrow.Feed([]byte(line + "\r\n"))
+	if parts := strings.Split(narrow.Text(), "\n"); len(parts) != 2 {
+		t.Fatalf("44-column grid produced %d rows (%q), want the 2-row wrap that caused the bug", len(parts), parts)
+	}
+
+	s := session.NewSerialSession("console")
+	s.SetPendingSize(paneCols, 20)
+	cols, rows := sessionScreenSize(s)
+	wide := mcp.NewScreen(cols, rows)
+	wide.Feed([]byte(line + "\r\n"))
+	if got := wide.Text(); got != line {
+		t.Fatalf("serial capture = %q, want the single intact line %q", got, line)
+	}
+}

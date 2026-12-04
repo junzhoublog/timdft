@@ -4,10 +4,21 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"time"
 
 	"go.bug.st/serial"
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/transform"
+)
+
+const (
+	// serialReadPoll bounds how long a single port.Read may block. It exists for
+	// an orderly release, not for tuning: see Connect.
+	serialReadPoll = 100 * time.Millisecond
+	// serialDrainTimeout bounds the wait for readLoop to leave port.Read before
+	// the handle is closed. Generous next to serialReadPoll, but never unbounded
+	// — a wedged reader must not hang application shutdown.
+	serialDrainTimeout = 500 * time.Millisecond
 )
 
 // SerialConfig holds serial port connection parameters.
@@ -25,6 +36,11 @@ type SerialSession struct {
 	config   SerialConfig
 	quit     chan struct{}
 	quitOnce sync.Once
+	// readDone is closed once readLoop has left port.Read, so Disconnect can
+	// close the handle without a pending overlapped IRP. Nil until Connect
+	// starts the reader.
+	readDone     chan struct{}
+	readDoneOnce sync.Once
 
 	mu             sync.RWMutex
 	enc            encoding.Encoding
@@ -78,6 +94,21 @@ func (s *SerialSession) Connect(config ConnectionConfig) error {
 	// on a closed port (returns an error), matching SSH/Telnet convention of
 	// not nil-ing closed handles.
 	s.port = port
+	// A finite read timeout is a correctness requirement here, not a tuning
+	// choice. go.bug.st/serial opens with NoTimeout, which leaves a ReadFile IRP
+	// pending on the handle indefinitely; closing the handle in that state is
+	// what wedges CH340 adapters into ERROR_GEN_FAILURE ("A device attached to
+	// the system is not functioning") until they are physically re-plugged. The
+	// library itself documents this chipset's timeout-handling bug (see
+	// SetReadTimeout in serial_windows.go, arduino/serial-monitor#112). With a
+	// finite timeout Read returns periodically, readLoop can observe quit, and
+	// Disconnect can drain the reader before closing.
+	if err := port.SetReadTimeout(serialReadPoll); err != nil {
+		port.Close()
+		s.setStatus(StatusError)
+		return fmt.Errorf("serial set read timeout on %s: %w", s.config.PortName, err)
+	}
+	s.readDone = make(chan struct{})
 	s.setStatus(StatusConnected)
 
 	s.startEmitLoop()
@@ -192,10 +223,20 @@ func (s *SerialSession) encodeInput(data []byte) []byte {
 }
 
 func (s *SerialSession) readLoop() {
+	// Safety net: whichever exit path is taken, tell Disconnect the reader has
+	// left port.Read so it can close the handle without a pending IRP.
+	defer s.readDoneOnce.Do(func() { close(s.readDone) })
 	// 16 KiB reused read buffer; emitData/emitBinary's callbacks copy the
 	// bytes, so buf[:n] can be handed off without an extra allocation.
 	buf := make([]byte, 16384)
 	for {
+		// Read carries a finite timeout (see Connect), so it returns even when
+		// the device is silent and this check is reached promptly.
+		select {
+		case <-s.quit:
+			return
+		default:
+		}
 		n, err := s.port.Read(buf)
 		if n > 0 {
 			data := buf[:n]
@@ -216,6 +257,9 @@ func (s *SerialSession) readLoop() {
 			} else {
 				s.emitData(disconnectNotice("Serial device disconnected."))
 			}
+			// Signal BEFORE calling Disconnect: Disconnect waits on readDone,
+			// and relying on our own deferred close would deadlock.
+			s.readDoneOnce.Do(func() { close(s.readDone) })
 			s.Disconnect()
 			return
 		}
@@ -257,6 +301,19 @@ func (s *SerialSession) Disconnect() error {
 		s.SetZmodemMode(false)
 		close(s.quit)
 		if s.port != nil {
+			// Let the reader leave port.Read before the handle goes away.
+			if s.readDone != nil {
+				select {
+				case <-s.readDone:
+				case <-time.After(serialDrainTimeout):
+				}
+			}
+			// Abort anything the driver still holds, then close. PurgeComm with
+			// the ABORT flags is the documented way to terminate pending comm
+			// I/O; doing it before CloseHandle keeps the driver from completing
+			// an IRP against an OVERLAPPED the reader is about to release.
+			_ = s.port.ResetInputBuffer()
+			_ = s.port.ResetOutputBuffer()
 			s.port.Close()
 		}
 		s.setStatus(StatusDisconnected)

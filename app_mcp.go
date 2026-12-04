@@ -1266,7 +1266,29 @@ const (
 // sessionScreenSize returns the emulator grid size for foreground jobs and
 // captures: the session's live PTY size when it reports one, the generous
 // fallback constants otherwise.
+//
+// Serial and raw-TCP consoles are the exception. Their Resize is a documented
+// no-op — there is no terminal-size negotiation on the wire — and the pending
+// size they store exists only for UI consistency. The far side therefore never
+// learns our pane width and wraps at its own default (80 columns on
+// Comware/VRP/IOS). Feeding that UI-only size into the grid makes the emulator
+// insert line breaks the device never sent: through a 44-column pane a
+// 60-column `address range 240E:…::100 240E:…::1FF` came back as two rows
+// (44 + 16), and timdft_config_diff then reported phantom added/removed
+// sections against an unwrapped baseline (field-confirmed 2026-12-04 on an
+// MSR1000 console: identical=false, 141 vs 137 lines, every long line split at
+// exactly the pane width).
+//
+// Configuration capture must not depend on how wide the user dragged the
+// window, and both sides of a diff must be collected at the same width. These
+// sessions use the fallback grid, which is wider than any vendor default, so
+// the only line breaks left are the ones the device actually emitted. PTY
+// sessions keep the live size for the repaint reasons documented above.
 func sessionScreenSize(s session.Session) (int, int) {
+	switch s.(type) {
+	case *session.SerialSession, *session.TCPSession:
+		return screenCols, screenRows
+	}
 	if sized, ok := s.(interface{ GetPendingSize() (cols, rows int) }); ok {
 		if cols, rows := sized.GetPendingSize(); cols > 0 && rows > 0 {
 			return cols, rows
