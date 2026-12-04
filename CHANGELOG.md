@@ -2,6 +2,35 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.5（2026-12-04）
+
+设备操作正确性专项审计（视图判定 / 报错识别 / 提示符 / 风险词典）：
+
+- **写命令缩写绕过分级（安全）**：`int g0/0/1`、`shut`、`un shutdown` 等唯一前缀
+  缩写此前被判为只读，既跳过确认，又落进自动视图爬升重试路径——等于写命令
+  被执行两次。现为 write 动词补上与 danger 同款的缩写防护（宁可多确认）
+- **tab 分隔命令漏判（安全）**：动词/短语匹配只按空格切分，脚本行
+  `interface\tGigabitEthernet0/0/1`、`reset\tsaved-configuration` 的 head 带着
+  tab，匹配不到任何动词，配置/破坏性命令被判只读。现统一归一化空白
+- **文件系统操作漏判**：`copy` / `move` / `rename` / `mkdir` / `rmdir` 修改设备
+  存储却被判只读，现归入 write（`more` 仍为只读，未误伤）
+- **华为未提交态提示符不识别**：两阶段提交的 `[*Device]`（已改未提交）不在
+  提示符模式内，导致每条命令都失去完成信号、跑满硬超时；且 `*` 未剥离使
+  视图被误判为深层视图。现模式接受 `*`/`~`，视图判定两者都归系统视图
+- **Cisco/Ruijie/ZTE 视图误判 + 爬升词错误**：`R1(config)#` 此前判为用户视图，
+  且爬升一律发华为的 `system-view`/`return`（在这些设备上无效）。现
+  `(config)` 判系统视图、`(config-*)` 判深层视图，并按提示符风格选择
+  `configure terminal`/`end`
+- **厂商报错漏判**：H3C/Cisco 的 `% Ambiguous command` / `% Unknown command`
+  此前不匹配（旧条目要求 `error:` 前缀），命令被拒却看起来正常，脚本继续
+  往下执行。现补 `ambiguous command` / `unknown command` / `too many parameters`
+- **save/reboot/reload 前导空白**：`commandHead` 只按空格切首词，`  save` 或
+  `save\tflash:/x.cfg` 取不到 head，错过预对齐交互路径而挂在 Y/N 提示上。
+  现按空白分词
+
+新增 5 组回归测试；`go vet ./backend/...` 通过；backend 全域测试通过
+（仅剩 3 项本机未装 WSL 导致的环境依赖失败，与改动前基线一致）。
+
 ## v1.5.4（2026-12-04）
 
 程序架构审计修复（逻辑 / 并发 / 资源类，非安全审计）：

@@ -226,10 +226,28 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **环境依赖失败（非回归）**：全量测试恒剩 3 项失败——`TestCompletionCommandsInRealShells/bash`、`TestCompletionCommandGBKFilter`、`TestGeneratedStartupCwdHookHasValidBashSyntax`，均因本机未装 WSL（GBK 乱码报错）。git 不在 PATH，实际在 `工作空间\tools\git\cmd\git.exe`。
 
-**MCP 客户端坑**：TeleAgent 侧把布尔参数序列化成字符串，`dry_run=true`/`send_enter=false` 均被 schema 拒绝（want boolean）；规避方式是省略该参数用默认值。`uniterm_send_key` 的 input 为纯空格会被判空拒绝。
+**MCP 客户端坑**：TeleAgent 侧把布尔参数序列化成字符串，`dry_run=true`/`send_enter=false` 均被 schema 拒绝（want boolean）；**整数同样被序列化成字符串**（`kb_search` 的 `limit=3` 报 want integer）。规避方式一律是省略该参数用默认值。`uniterm_send_key` 的 input 为纯空格会被判空拒绝。
 
 **待办**：CHANGELOG 缺 v1.4~v1.5.3 条目可补。分页与页脚净化两项修复均已真机复验通过。
 
 **发布记录**：v1.5.4 已 push（`2f2e190..5ec285a`）并建 GitHub Release（Latest，非 draft/prerelease），三资产齐：安装包 19538509 B、exe 19092992 B、checksums.txt 170 B；本地 SHA256 与 checksums.txt 逐一对上。注：UPX 打包后的产物未能再跑一次真机冒烟（适配器故障复发），但两项修复已在**同一份源码**构建的二进制上真机确认，UPX 为无损压缩。
+
+**设备操作正确性专项审计（2026-12-04，v1.5.5）**
+
+前两轮审的是安全与通用架构，这轮审**设备操作正确性链路**——视图判定、厂商报错识别、提示符模式、风险词典。共 7 类修复，其中两类是实质安全缺口：
+
+| 缺陷 | 后果 | 修法 |
+|---|---|---|
+| write 动词无缩写防护 | `int g0/0/1`/`shut`/`un shutdown` 判只读 → 跳过确认 + 落进自动爬升重试 → **写命令执行两次** | 补上与 danger 同款唯一前缀防护（宁可多确认） |
+| tab 分隔漏判 | 动词匹配只按空格切，`reset\tsaved-configuration` 的 head 带 tab → 破坏性命令判只读 | ClassifyNetdevCommand 统一归一化空白 |
+| 文件系统操作漏判 | copy/move/rename/mkdir/rmdir 判只读 | 归入 write；`more` 仍只读未误伤 |
+| 华为 `[*Device]` 不识别 | 两阶段提交未提交态提示符不在模式内 → 每条命令失去完成信号、跑满硬超时；`*` 未剥离还误判深层视图 | 模式接受 `*`/`~`，两者都归系统视图 |
+| Cisco 视图误判 + 爬升词错 | `R1(config)#` 判用户视图；爬升一律发华为 `system-view`/`return`（Cisco/Ruijie/ZTE 上无效） | `(config)`→系统视图、`(config-*)`→深层；按提示符风格选 `configure terminal`/`end` |
+| 厂商报错漏判 | H3C/Cisco `% Ambiguous command`/`% Unknown command` 不匹配（旧条目要求 `error:` 前缀）→ 命令被拒却看起来正常，**脚本继续往下执行** | 补 ambiguous/unknown command、too many parameters |
+| save 前导空白 | `commandHead` 只按空格切首词，`  save`/`save\tflash:/x.cfg` 错过预对齐交互路径 → 挂在 Y/N 提示 | 按空白分词 |
+
+**审计方法记录**：`parseView` 的既有测试断言了 `R1(config)#` → viewUser，即**把错误行为固化成了期望值**——修分类时必须同步修正该断言，否则测试会"保护"缺陷。
+
+**验证**：新增 5 组回归测试；go vet 通过；backend 全域测试通过（sync 需 git 在 PATH，否则 14 项假失败）。本轮均为纯逻辑修复（分级/解析/模式匹配），单测可完整覆盖，不像分页缺陷那样依赖真实线上字节流。真机复验被适配器故障阻塞（每次重启 TIMDFT 后 COM4 复发「设备未正常工作」，重插 USB 可恢复）。
 
 > AI生成

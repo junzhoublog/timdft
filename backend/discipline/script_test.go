@@ -67,6 +67,14 @@ func TestLooksLikeVendorError(t *testing.T) {
 		"% Invalid input detected",
 		"Error: Incomplete command",
 		"Error: Wrong parameter",
+		// H3C / Cisco prefix these with "%", not "Error:" — the old
+		// "error: ambiguous" entry never matched them, so a rejected command
+		// looked clean and the script ran on past the failure.
+		"% Ambiguous command found at '^' position.",
+		"% Ambiguous command: \"show\"",
+		"% Unknown command: \"dispaly\"",
+		"Error: Too many parameters found at '^' position.",
+		"% Incomplete command found at '^' position.",
 	}
 	for _, s := range yes {
 		if !LooksLikeVendorError(s) {

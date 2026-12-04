@@ -68,7 +68,11 @@ func parseView(prompt, deviceName string) (viewState, string) {
 		return viewUser, strings.TrimSuffix(strings.TrimPrefix(p, "<"), ">")
 	case strings.HasPrefix(p, "["):
 		inner := strings.TrimSuffix(strings.TrimPrefix(p, "["), "]")
-		inner = strings.TrimPrefix(inner, "~")
+		// Huawei two-phase commit prefixes the system prompt with "~"
+		// (committed) or "*" (changed, uncommitted). Both are the system view,
+		// not a nested one — leaving "*" in made [*Device] look deeper than
+		// [Device] and misclassified the view.
+		inner = strings.TrimLeft(inner, "~*")
 		if deviceName != "" && inner == deviceName {
 			return viewSystem, inner
 		}
@@ -87,7 +91,16 @@ func parseView(prompt, deviceName string) (viewState, string) {
 		if i := strings.IndexAny(p, "#>"); i > 0 {
 			name := strings.TrimSpace(p[:i])
 			if j := strings.Index(name, "("); j > 0 {
-				name = name[:j] // "R1(config)#" → R1
+				// Cisco/Ruijie/ZTE: "R1(config)#" is global configuration (the
+				// system view equivalent), "R1(config-if)#" is deeper. Returning
+				// viewUser for both sent the climb into the wrong direction.
+				mode := strings.TrimSuffix(name[j:], ")")
+				mode = strings.TrimPrefix(mode, "(")
+				name = name[:j]
+				if mode == "config" {
+					return viewSystem, name
+				}
+				return viewDeep, name
 			}
 			return viewUser, name
 		}
@@ -95,13 +108,29 @@ func parseView(prompt, deviceName string) (viewState, string) {
 	return viewUnknown, ""
 }
 
-// commandHead returns cmd's first token, lowercased.
-func commandHead(cmd string) string {
-	head := cmd
-	if i := strings.IndexByte(head, ' '); i >= 0 {
-		head = head[:i]
+// navCommands returns the navigation vocabulary of the vendor implied by the
+// prompt style. Huawei/H3C use <Name>/[Name] with system-view/return;
+// Cisco/Ruijie/ZTE use Name#/Name(config)# with configure terminal/end.
+// Sending Huawei's vocabulary to a Cisco-style prompt always failed, so the
+// climb never recovered a rejected command on those devices.
+func navCommands(prompt string) (enterConfig, exitToUser string) {
+	p := strings.TrimSpace(prompt)
+	if strings.HasPrefix(p, "<") || strings.HasPrefix(p, "[") {
+		return "system-view", "return"
 	}
-	return strings.ToLower(head)
+	return "configure terminal", "end"
+}
+
+// commandHead returns cmd's first token, lowercased. Leading whitespace and
+// tabs are stripped: a padded "  save" or a tab-separated "save\tflash:/x.cfg"
+// otherwise produced an empty or glued head, so save/reboot/reload missed the
+// pre-aligned interactive path and hung the job on their Y/N prompt.
+func commandHead(cmd string) string {
+	fields := strings.Fields(cmd)
+	if len(fields) == 0 {
+		return ""
+	}
+	return strings.ToLower(fields[0])
 }
 
 // userViewPreamble returns the preamble that steps the session back to the
@@ -110,9 +139,11 @@ func commandHead(cmd string) string {
 // must be pre-aligned because probing one of them hangs the job on its
 // confirmation prompt instead of failing fast.
 func (s *Server) userViewPreamble(sessionID string) string {
-	state, _ := parseView(s.capturePrompt(sessionID), s.deviceName(sessionID))
+	prompt := s.capturePrompt(sessionID)
+	state, _ := parseView(prompt, s.deviceName(sessionID))
 	if state == viewSystem || state == viewDeep {
-		return "return"
+		_, exitToUser := navCommands(prompt)
+		return exitToUser
 	}
 	return ""
 }
@@ -205,7 +236,9 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 		return s.runForeground(ctx, sessionID, cmd, 30000)
 	}
 
-	state, _ := parseView(s.capturePrompt(sessionID), s.deviceName(sessionID))
+	prompt := s.capturePrompt(sessionID)
+	state, _ := parseView(prompt, s.deviceName(sessionID))
+	enterConfig, exitToUser := navCommands(prompt)
 
 	// Everything else: probe as typed; retry from one view over only when
 	// the device rejects the probe. Write/danger commands are NEVER retried
@@ -224,23 +257,23 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 	}
 	switch state {
 	case viewUser:
-		if out, err := s.tryAfter(ctx, sessionID, "system-view", cmd); err == nil &&
+		if out, err := s.tryAfter(ctx, sessionID, enterConfig, cmd); err == nil &&
 			!discipline.LooksLikeVendorError(out) {
 			return out, nil
 		}
 		return stdout, fmt.Errorf("command %q rejected at the user view and again after retrying from the system view", cmd)
 	case viewSystem:
-		if out, err := s.tryAfter(ctx, sessionID, "return", cmd); err == nil &&
+		if out, err := s.tryAfter(ctx, sessionID, exitToUser, cmd); err == nil &&
 			!discipline.LooksLikeVendorError(out) {
 			return out, nil
 		}
 		return stdout, fmt.Errorf("command %q rejected in the system view and again after retrying from the user view", cmd)
 	case viewDeep:
-		if out, err := s.tryAfter(ctx, sessionID, "return", cmd); err == nil &&
+		if out, err := s.tryAfter(ctx, sessionID, exitToUser, cmd); err == nil &&
 			!discipline.LooksLikeVendorError(out) {
 			return out, nil
 		}
-		if out, err := s.tryAfter(ctx, sessionID, "system-view", cmd); err == nil &&
+		if out, err := s.tryAfter(ctx, sessionID, enterConfig, cmd); err == nil &&
 			!discipline.LooksLikeVendorError(out) {
 			return out, nil
 		}

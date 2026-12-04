@@ -128,11 +128,18 @@ func SaveLines(lines []ScriptLine) []ScriptLine {
 // VendorErrorMarkers are vendor error phrasings that mark a failed command
 // line. Stopping the script on the first marker is the conservative
 // discipline behavior (a real error mid-script rarely self-heals).
+// The "command" phrasings are matched WITHOUT a vendor prefix: H3C and Cisco
+// emit "% Ambiguous command …" / "% Unknown command …", which the earlier
+// "error: ambiguous" entry never matched — a rejected command looked clean and
+// the script kept running past the failure.
 var VendorErrorMarkers = []string{
 	"unrecognized command",
 	"incomplete command",
+	"ambiguous command",
+	"unknown command",
 	"invalid input",
 	"wrong parameter",
+	"too many parameters",
 	"% error",
 	"% invalid",
 	"error: unrecognized",

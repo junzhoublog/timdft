@@ -21,8 +21,16 @@ func TestParseView(t *testing.T) {
 		{"[H3C-GigabitEthernet0/0/1]", viewDeep},
 		{"[Huawei-Vlanif10]", viewDeep},
 		{"[FZ-FW-policy-rule-local_mgmt_ssh_https]", viewDeep},
+		// Huawei two-phase commit: "~" committed, "*" changed-but-uncommitted.
+		// Both are the SYSTEM view, never a nested one.
+		{"[~FZ-FW]", viewSystem},
+		{"[*FZ-FW]", viewSystem},
+		{"[*FZ-FW-GigabitEthernet0/0/1]", viewDeep},
 		{"Switch#", viewUser},
-		{"R1(config)#", viewUser},
+		// Cisco/Ruijie/ZTE: (config) is global configuration, (config-*) deeper.
+		{"R1(config)#", viewSystem},
+		{"R1(config-if)#", viewDeep},
+		{"R1(config-line)#", viewDeep},
 		{"", viewUnknown},
 		{"some output line", viewUnknown},
 	}
@@ -30,6 +38,57 @@ func TestParseView(t *testing.T) {
 		state, _ := parseView(c.prompt, "FZ-FW")
 		if state != c.state {
 			t.Errorf("parseView(%q) = %v, want %v", c.prompt, state, c.state)
+		}
+	}
+}
+
+// Huawei's uncommitted-change prompt must be recognised as a vendor prompt at
+// all: failing prompt detection left the job with no completion signal and it
+// ran to its hard timeout on every command.
+func TestNetdevPromptRecognisesHuaweiCommitMarkers(t *testing.T) {
+	for _, p := range []string{"[~FZ-FW]", "[*FZ-FW]", "[*FZ-FW-GigabitEthernet0/0/1]"} {
+		if !isNetdevPromptLine(p) {
+			t.Errorf("isNetdevPromptLine(%q) = false, want true", p)
+		}
+	}
+}
+
+// The climb vocabulary must follow the vendor implied by the prompt style;
+// Huawei's system-view/return are invalid on Cisco/Ruijie/ZTE.
+func TestNavCommandsByVendor(t *testing.T) {
+	cases := []struct{ prompt, enter, exit string }{
+		{"<FZ-FW>", "system-view", "return"},
+		{"[FZ-FW]", "system-view", "return"},
+		{"[*FZ-FW]", "system-view", "return"},
+		{"R1>", "configure terminal", "end"},
+		{"R1#", "configure terminal", "end"},
+		{"R1(config)#", "configure terminal", "end"},
+		{"R1(config-if)#", "configure terminal", "end"},
+	}
+	for _, c := range cases {
+		enter, exit := navCommands(c.prompt)
+		if enter != c.enter || exit != c.exit {
+			t.Errorf("navCommands(%q) = (%q,%q), want (%q,%q)", c.prompt, enter, exit, c.enter, c.exit)
+		}
+	}
+}
+
+// A padded or tab-separated command must still reach the pre-aligned
+// interactive path: missing it hung save/reboot/reload on their Y/N prompt.
+func TestCommandHeadWhitespaceRobust(t *testing.T) {
+	cases := []struct{ cmd, want string }{
+		{"save", "save"},
+		{"  save", "save"},
+		{"\tsave\tflash:/x.cfg", "save"},
+		{"SAVE flash:/x.cfg", "save"},
+		{"  reboot  ", "reboot"},
+		{"display version", "display"},
+		{"   ", ""},
+		{"", ""},
+	}
+	for _, c := range cases {
+		if got := commandHead(c.cmd); got != c.want {
+			t.Errorf("commandHead(%q) = %q, want %q", c.cmd, got, c.want)
 		}
 	}
 }

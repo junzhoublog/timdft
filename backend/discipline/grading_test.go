@@ -58,6 +58,29 @@ func TestClassifyNetdevCommand(t *testing.T) {
 		{"reset snmp statistics", RiskWrite},
 		{"reset stp", RiskWrite},
 		{"reset ssh statistics", RiskWrite},
+		// write-verb abbreviations must not escape the write grade: graded
+		// read-only they skip confirmation AND become eligible for the
+		// automatic view-climb retry, i.e. executed twice.
+		{"int GigabitEthernet0/0/1", RiskWrite},
+		{"shut", RiskWrite},
+		{"un shutdown", RiskWrite},
+		{"sys NEWNAME", RiskWrite},
+		{"vl 100", RiskWrite},
+		// tab-separated script lines: the verb matchers split on ' ' only, so
+		// without whitespace normalisation these graded read-only.
+		{"interface\tGigabitEthernet0/0/1", RiskWrite},
+		{"reset\tsaved-configuration", RiskDangerous},
+		{"reboot\tfast", RiskDangerous},
+		{"display\tversion", RiskRead},
+		// filesystem operations modify device storage
+		{"copy flash:/a.cfg flash:/b.cfg", RiskWrite},
+		{"move flash:/a.cfg flash:/b.cfg", RiskWrite},
+		{"rename flash:/a.cfg flash:/b.cfg", RiskWrite},
+		{"mkdir flash:/test", RiskWrite},
+		{"rmdir flash:/test", RiskWrite},
+		{"delete flash:/old.cfg", RiskDangerous},
+		// "more" pages a file and must stay read-only despite "move"
+		{"more flash:/vrpcfg.zip", RiskRead},
 	}
 	for _, c := range cases {
 		if got := ClassifyNetdevCommand(c.cmd); got != c.want {

@@ -84,7 +84,9 @@ func isNetdevDanger(low string) bool {
 }
 
 // netdevWriteVerbs are configuration-level commands: they modify device
-// state and default to write-level confirmation.
+// state and default to write-level confirmation. Filesystem operations are
+// included: copy/move/rename/mkdir/rmdir/delete change device storage just as
+// a configuration command changes running state.
 var netdevWriteVerbs = []string{
 	"save", "startup", "clock", "header", "banner", "description", "shutdown",
 	"sysname", "interface", "vlan", "acl", "nat", "aaa", "ospf", "bgp", "isis", "rip",
@@ -93,6 +95,7 @@ var netdevWriteVerbs = []string{
 	"user-interface", "line", "username", "local-user", "radius",
 	"hwtacacs", "qos", "mpls", "info-center", "ip", "ipv6",
 	"undo", "no", "apply", "commit",
+	"copy", "move", "rename", "mkdir", "rmdir", "delete",
 }
 
 func isNetdevWrite(low string) bool {
@@ -102,6 +105,15 @@ func isNetdevWrite(low string) bool {
 	}
 	for _, v := range netdevWriteVerbs {
 		if head == v {
+			return true
+		}
+		// Unique-prefix abbreviations ("int g0/0/1" = interface, "shut" =
+		// shutdown, "un" = undo) must not escape the write grade. A write
+		// command graded read-only skips confirmation AND becomes eligible
+		// for the automatic view-climb retry, which would execute it twice.
+		// Over-matching only costs an extra confirmation; under-matching
+		// costs an unconfirmed, possibly duplicated state change.
+		if len(head) >= 2 && len(head) < len(v) && strings.HasPrefix(v, head) {
 			return true
 		}
 	}
@@ -121,7 +133,12 @@ func splitSegments(cmd string) []string {
 func ClassifyNetdevCommand(cmd string) Risk {
 	overall := RiskRead
 	for _, seg := range splitSegments(cmd) {
-		low := strings.ToLower(strings.TrimSpace(seg))
+		// Collapse every whitespace run to one space. The verb/phrase matchers
+		// below split on ' ' only, so a tab-separated script line
+		// ("interface\tGigabitEthernet0/0/1", "reset\tsaved-configuration")
+		// otherwise kept the tab inside the head, matched nothing, and graded
+		// a configuration or destructive command as read-only.
+		low := strings.Join(strings.Fields(strings.ToLower(seg)), " ")
 		if low == "" {
 			continue
 		}

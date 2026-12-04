@@ -21,11 +21,15 @@ import (
 
 // netdevPromptPatterns matches the prompt forms of the vendors TIMDFT
 // targets: Huawei VRP / H3C Comware (<Hostname>, [Hostname],
-// [Hostname-GigabitEthernet0/0/1], [~Hostname]) and Ruijie RGOS / Cisco IOS /
-// ZTE ZXR10 (Hostname#, Hostname(config)#, Hostname>).
+// [Hostname-GigabitEthernet0/0/1], [~Hostname], [*Hostname]) and Ruijie RGOS /
+// Cisco IOS / ZTE ZXR10 (Hostname#, Hostname(config)#, Hostname>).
+// Huawei's two-phase commit marks the system prompt with a leading "~"
+// (committed) or "*" (configuration changed, not yet committed). Both are the
+// SYSTEM view; without "*" every command on such a device failed prompt
+// detection and ran to its hard timeout.
 var netdevPromptPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`^<[\w\-.]+>$`),
-	regexp.MustCompile(`^\[~?[\w\-.]+(-[\w\-./]+)*\]$`),
+	regexp.MustCompile(`^\[[~*]?[\w\-.]+(-[\w\-./]+)*\]$`),
 	regexp.MustCompile(`^[\w\-.@]+(\([\w\-.]+\))?#$`),
 	regexp.MustCompile(`^[\w\-.@]+>$`),
 }
