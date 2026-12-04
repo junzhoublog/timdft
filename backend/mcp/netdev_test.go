@@ -143,3 +143,49 @@ func TestNetdevTrackerIdleAndPageGap(t *testing.T) {
 		t.Error("plain data treated as a page request")
 	}
 }
+
+// A real Comware console highlights the footer with reverse video, so the wire
+// bytes are not the literal marker the rendered screen shows. Matching the raw
+// chunk literally made every long display command hang at the first page.
+func TestNetdevPageFooterWithANSIHighlight(t *testing.T) {
+	tr := newNetdevTracker(time.Now())
+	wire := []byte("---- \x1b[7mMore\x1b[0m ----")
+	if !tr.PageRequest(wire, time.Now()) {
+		t.Fatal("ANSI-highlighted More footer was not recognised")
+	}
+}
+
+// At 9600 baud a 14-byte footer arrives across several reads; detection must
+// span chunk boundaries instead of testing each chunk in isolation.
+func TestNetdevPageFooterSplitAcrossReads(t *testing.T) {
+	tr := newNetdevTracker(time.Now())
+	now := time.Now()
+	if tr.PageRequest([]byte("---- Mo"), now) {
+		t.Fatal("partial footer triggered a page too early")
+	}
+	if !tr.PageRequest([]byte("re ----"), now.Add(10*time.Millisecond)) {
+		t.Fatal("footer split across two reads was never recognised")
+	}
+}
+
+// A footer deferred by the rate limit must still be answered later: the device
+// sends nothing while waiting for a key, so the data path cannot retry it.
+func TestNetdevDeferredPageIsRetried(t *testing.T) {
+	base := time.Now()
+	tr := newNetdevTracker(base)
+	if !tr.PageRequest([]byte("---- More ----"), base) {
+		t.Fatal("first footer not accepted")
+	}
+	if tr.PageRequest([]byte("---- More ----"), base.Add(netdevPageGap/2)) {
+		t.Fatal("second footer inside the gap was not throttled")
+	}
+	if tr.RetryPage(base.Add(netdevPageGap / 2)) {
+		t.Fatal("retry fired before the gap elapsed")
+	}
+	if !tr.RetryPage(base.Add(netdevPageGap)) {
+		t.Fatal("deferred footer was never answered after the gap")
+	}
+	if tr.RetryPage(base.Add(2 * netdevPageGap)) {
+		t.Fatal("answered footer was sent a second time")
+	}
+}

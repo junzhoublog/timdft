@@ -89,6 +89,18 @@ var netdevPageMarkers = []string{
 	"请按任意键继续",
 }
 
+// netdevANSI matches the escape sequences a vendor CLI interleaves with its
+// pagination footer. Comware highlights "More" with reverse video, so the wire
+// bytes read "---- \x1b[7mMore\x1b[0m ----" while the rendered screen shows
+// "---- More ----". A literal match on the raw chunk therefore never fires.
+var netdevANSI = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)|\x1b[()][0-9A-B]`)
+
+// netdevPageTailMax bounds the rolling window kept for footer detection. A
+// 9600-baud console delivers a 14-byte marker across several reads, so the
+// match must span chunks; stripping ANSI from the whole window also survives
+// an escape sequence split down the middle.
+const netdevPageTailMax = 512
+
 func netdevWantsPage(data []byte) bool {
 	s := string(data)
 	for _, m := range netdevPageMarkers {
@@ -123,6 +135,12 @@ type netdevTracker struct {
 	mu       sync.Mutex
 	lastData time.Time
 	lastPage time.Time
+	// pageTail is the recent raw window used for footer detection (see
+	// netdevPageTailMax): it spans read boundaries and is ANSI-stripped whole.
+	pageTail []byte
+	// pagePending marks a footer that was seen but not yet answered because
+	// the rate limit had not elapsed. The watcher ticker retries it.
+	pagePending bool
 }
 
 func newNetdevTracker(now time.Time) *netdevTracker {
@@ -147,14 +165,40 @@ func (t *netdevTracker) Idle(now time.Time) bool {
 // acknowledged with a space, rate-limited so one logical footer sends one
 // space even when its bytes arrive split across chunks.
 func (t *netdevTracker) PageRequest(data []byte, now time.Time) bool {
-	if !netdevWantsPage(data) {
-		return false
-	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.pageTail = append(t.pageTail, data...)
+	if len(t.pageTail) > netdevPageTailMax {
+		t.pageTail = append([]byte(nil), t.pageTail[len(t.pageTail)-netdevPageTailMax:]...)
+	}
+	if !netdevWantsPage(netdevANSI.ReplaceAll(t.pageTail, nil)) {
+		return false
+	}
+	return t.answerPageLocked(now)
+}
+
+// RetryPage answers a footer an earlier chunk saw but the rate limit deferred.
+// Without this a deferred footer is never answered at all: the device is
+// waiting for a key and sends nothing further, so no new data ever arrives to
+// re-run the detection and the command hangs until its hard timeout.
+func (t *netdevTracker) RetryPage(now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.pagePending {
+		return false
+	}
+	return t.answerPageLocked(now)
+}
+
+// answerPageLocked applies the rate limit and consumes the recognised footer.
+func (t *netdevTracker) answerPageLocked(now time.Time) bool {
 	if !t.lastPage.IsZero() && now.Sub(t.lastPage) < netdevPageGap {
+		t.pagePending = true
 		return false
 	}
 	t.lastPage = now
+	t.pagePending = false
+	// Consume the footer so the same bytes cannot trigger a second space.
+	t.pageTail = t.pageTail[:0]
 	return true
 }

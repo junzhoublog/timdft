@@ -426,11 +426,21 @@ func (r *Registry) watch(pty Pty, job *Job, hardLimit time.Duration, maxOutput i
 			// and a vendor prompt on the cursor row. Same lock as the data
 			// path so the prompt read is coherent with the stream.
 			netdevDone := false
+			pageRetry := false
+			if job.netdev != nil && !job.finished {
+				// A footer deferred by the rate limit is answered here: the
+				// device sends nothing while it waits for a key, so the data
+				// path alone would never retry it.
+				pageRetry = job.netdev.RetryPage(now)
+			}
 			if job.netdev != nil && job.screen != nil && !job.finished &&
 				now.Sub(job.createdAt) >= netdevMinRun && job.netdev.Idle(now) {
 				netdevDone = isNetdevPromptLine(job.screen.PromptSeed().Line)
 			}
 			job.mu.Unlock()
+			if pageRetry && !closed && !netdevDone {
+				_ = pty.Write([]byte(" "))
+			}
 			if closed {
 				flushTail()
 				r.finish(job, StateSessionClosed, -1, ErrSessionClosed)
