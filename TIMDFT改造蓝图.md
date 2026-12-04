@@ -312,9 +312,23 @@ validating /properties/dry_run: type: true has type "string", want one of "null,
 | 写命令无导航 | `interface GigabitEthernet0/0/1` + `description …` | `% Unrecognized command`，报 rejected (write-level, not auto-retried)，剩余行不执行 |
 | 写命令带导航 | 首行 `system-view` + 同上两行 | 三行全成功，视图 `<H3C>` → `[H3C]` → `[H3C-GigabitEthernet0/0/1]` |
 | 回读验证 | `display current-configuration interface …` | `description TIMDFT-VERIFY` 已落地 |
-| 回退 | `system-view` + `interface …` + `undo description` + `return` | 回读确认该行消失、其余配置原样，**全程未 save** |
+| 回退 | `system-view` + `interface …` + `undo description` + `return` | 回读确认测试值消失、接口段其余行原样，**全程未 save**；但误删了原有 `description Single_Line1`，见踩坑记录七 |
 
-**更正后重建的 v1.5.6 二进制上复跑同一链路**（用户重新接好 COM4 后）：`display version` 验明正身为 H3C MSR1000 / Comware 9.1.041 R9119P12；只读执行、无导航写命令被拒（新文案 `prepend the view navigation (e.g. system-view) to the script and resend` 在线确认）、带 `system-view` 三行成功、回读落地、`undo description` 回退后与基准逐行一致，全程未 save。种子机制二次确认：`netcfg-studio` 命中「清单==磁盘」的安全更新路径（无需备份），落盘副本与源码 SHA256 一致，执行侧适配说明已可经 `skill_read` 读到。
+**更正后重建的 v1.5.6 二进制上复跑同一链路**（用户重新接好 COM4 后）：`display version` 验明正身为 H3C MSR1000 / Comware 9.1.041 R9119P12；只读执行、无导航写命令被拒（新文案 `prepend the view navigation (e.g. system-view) to the script and resend` 在线确认）、带 `system-view` 三行成功、回读落地、`undo description` 回退后接口段其余行原样，全程未 save（**该轮同样误删了原有 description，见踩坑记录七**）。种子机制二次确认：`netcfg-studio` 命中「清单==磁盘」的安全更新路径（无需备份），落盘副本与源码 SHA256 一致，执行侧适配说明已可经 `skill_read` 读到。
+
+**踩坑记录七：回退不等于复原——`undo` 删的是当前值，不是本次新增值**
+
+上表「回退」行当时下的结论是「设备已复原 / 与基准逐行一致」，**这个结论是错的**。基准备份 `H3C_20261204-120652.cfg` 第 57 行原本就有 ` description Single_Line1`；测试把 description 改成 `TIMDFT-VERIFY` 后用 `undo description` 回退，删掉的是「当前有 description」这个事实，而不是「本次新增的那条」——原有配置跟着一起没了。
+
+为什么没当时发现：回读只看了 `display current-configuration interface GigabitEthernet0/0/1` 的输出，目视比对「测试值没了、其余行还在」，**没有拿备份做全量逐行比对**。少一行在 200 多行里肉眼很难察觉，尤其是它本来就不属于本次改动范围。
+
+事后纠正：取新备份与基线做 208 行全量比对，确认唯一差异就是缺失的 ` description Single_Line1`（4035 B → 4009 B，差 26 字节 = 该行 + 换行）；补回该行后重新备份，**208/208 行零差异、SHA256 相同**（`718ce814…`），全程未 save。
+
+三条教训，已固化进工具与技能：
+
+1. **验证必须全量比对，不能只看改动段**。改动段以外的损失正是目视比对的盲区。
+2. **回退前先查原值**。`undo <key>` 是「清除该项」而非「恢复原值」；原值存在时必须用 `description <原值>` 显式写回，而不是 `undo`。
+3. **人工比对不可靠，交给程序**。此事故直接促成 v1.5.7 的 `timdft_config_diff`：以首登备份为基线、实时回读为当前值，做归一化 + 分段 + 行级差异，把「少了一行」变成结构化输出。
 
 **踩坑记录六：写命令不自动对齐视图，而文档一直说会自动对齐**
 
@@ -330,6 +344,53 @@ validating /properties/dry_run: type: true has type "string", want one of "null,
 
 处置：**只改文档，不改代码**。不重试是安全取舍，不应为了便利放开；统一更正 README / 蓝图 / SKILL.md / tool-reference 的表述，serial-console-ops 新增「写命令必须自带视图导航」整节（含真机反例与正例），netcfg-studio 补「交给 `timdft_script` 执行时首行补 `system-view`」的适配说明——**生成口径保持不变**，适配责任落在执行侧。`timdft_script` 报错文案里的「or use timdft_script」提示有歧义（脚本行同样走 `execNetdevCommand`，不带导航一样被拒），已改为「prepend the view navigation (e.g. system-view) to the script and resend」，`view.go` 头部注释同步补上「仅只读命令重试」的限定。**执行行为零改动**。
 
-**本轮识别但未做的工作流缺环（P1/P2，待用户定优先级）**：无配置比对工具（五步法第 4 步回读验证与误改恢复全靠人工比对）、会话重启即丢、无批量多设备下发、无结构化 ping/tracert 诊断、接入不自动关分页、技能内置 2.1MB Node 版 drawio 与原生绘图工具重复。另：写命令事前对齐（不靠重试、不靠词典，例如按脚本首行导航声明推断目标视图）属安全取舍，需用户拍板后再动。
+**配置比对工具（2026-12-04，v1.5.7）——把五步法第 4 步机械化**
+
+踩坑记录七的直接产物。用户从 P1 缺环里选了「优先做配置比对工具」。事故说明的不是「AI 不够仔细」，而是**验证手段本身缺失**：200 多行配置靠目视比对，改动段以外的损失必然漏检。
+
+| 能力 | 实现位置 | 说明 |
+|---|---|---|
+| 行级比对纯逻辑 | `backend/discipline/configdiff.go` | 归一化 → 分段 → LCS 行级差异 → 同段改值配对 → 中文结论。纯逻辑层，不依赖 mcp，可无终端测试 |
+| MCP 工具 | `backend/mcp/tools_configdiff.go` | `timdft_config_diff`，四种源（实时回读 / 设备备份 / 任意文件 / 内联文本）两侧独立解析 |
+| 注册 | `backend/mcp/tools.go` | `registerConfigDiffTool`，接在 `registerDisciplineTools` 之后 |
+
+设计取舍（每条都有理由，不是随手定的）：
+
+1. **默认基线 = 首登基线，不是最新备份**。`BackupStore.List` 按 ModTime 倒序，故 `first` 取最后一个元素。只传 `session_id` 就答「自首登以来改了什么」——这是现场最常用的问法，也是误改恢复的起点。`latest` 用于「上次备份到现在改了什么」。
+2. **分段不用厂商词典**。按分隔符（`#` / 裸 `!`）与「缩进回退到当前块头缩进」切块。Comware 的实际形态是全局命令缩进 1 空格、接口头在第 0 列，缩进规则天然覆盖；VRP / IOS 同构。符合「通用动态方案优于硬编码词典」的既定口径，也避免新增厂商就要补词表。
+3. **易变行默认剔除但必须报告**。版本横幅、`!Last configuration was updated/saved at …`、`Current configuration : N bytes`、`Building configuration…` 每次采集都变，计作差异则每次比对都假报、真差异被淹没。识别用「显式前缀表 + `!` 注释含绝对日期/时钟时间的通用正则」，剔除清单进 `ignored` 字段——**剔除不等于隐瞒**，`keep_volatile=true` 可全保留。
+4. **只读，且不生成回滚脚本**。工具不发任何写命令，也不输出「建议执行的恢复命令」。恢复是一次独立的、需用户确认的五步法变更；把回滚脚本塞进比对结果会诱导跳过确认直接下发，与「宁可多确认」的口径冲突。差异清单本身已含原值，足够作为恢复依据。
+5. **回读命令必须过风险分级**。`read_command` 非 `RiskRead` 一律拒绝，杜绝把写命令伪装成回读。回读走与备份同一套 job 引擎（`StartForeground` + `pollForeground`），分页原生处理；**未完成或空回显一律拒绝比对**——半截配置当完整态会得出「零差异」的假结论，正是慢链路截断事故的翻版。
+6. **section 匹配防前缀误中**。大小写不敏感、精确匹配优先，否则要求「块名 + 空格」前缀，`0/0/1` 绝不会误中 `0/0/10`。块名不存在时报错并列出真实存在的块，不静默返回空差异（空差异会被读成「验证通过」）。
+7. **保留原始源文件行号**。归一化会丢行，但差异行报的是**原文件行号**，便于人工去备份里定位核对。
+8. **规模保护不静默截断**。LCS 先裁公共前后缀，int32 表；超上限报错并提示用 `section` 收窄，不返回半截结果。
+9. **页脚标记双份 + 漂移守卫**。`discipline.PageMarkers` 与 `netdev.go` 的翻页标记刻意重复（纯逻辑层不得反向依赖 mcp，否则循环导入）。加 `TestPageMarkersDoNotDrift` 逐条比对，任一侧改动而另一侧未同步即测试失败——重复本身不可怕，无声漂移才可怕。
+
+**验证**：新增 13 组纯逻辑层测试（含事故回归 `TestConfigDiffCatchesRollbackDeletingOriginalLine`：回退误删原有行必须被检出；华为 VRP / Cisco IOS 形态；易变行剔除与保留；section 过滤与 `0/0/1` vs `0/0/10` 边界；移动/重复行；空输入；无词典结构分段；页脚误伤守卫）+ 7 组工具层测试（文件对文件端到端、输入校验、备份 first/latest 选择、无备份指引、section 错误列块、漂移守卫）。
+
+**技能与文档同步**：serial-console-ops 五步法第 4 步改为「全量比对，不靠肉眼」、误改恢复流程改为「差异清单即恢复清单」，新增**「回退不等于复原」**专节（真机事故复现 + 四条正确做法 + 同类成对操作提醒）；工具 map 与 tool-reference 补参数、默认值与用法要点；README 交付能力、五步法、MCP 工具面同步。
+
+**真实事故数据核验（不依赖设备）**：设备适配器故障期间，改用现存三份备份跑同一份源码做五项核验，全部符合设计——① 基线 vs 误删态精确检出 `[modified] interface GigabitEthernet0/0/1` → `- (line 57) description Single_Line1` 并附「回退操作可能连原有配置一起删掉了」警示，**与踩坑记录七记载的行号完全一致**；② 基线 vs 写回原值后 `identical=true`（归一化 137/137 行）；③ 基线自比对零差异；④ `section` 收窄到该接口段 9 vs 8 行同样命中；⑤ 前缀边界 `0/0/10` 正确报 not found，未误中 `0/0/1`。这条路径的价值在于：**事故本身成了工具的回归用例**，不必再上设备就能证明「当初漏掉的那一行现在必被检出」。
+
+**全量测试与环境说明**：`go test ./...` 全部通过。① `backend/sync` 需 git 在 PATH（本轮把 `tools\git\cmd` 加入后 59.5s 全过），否则 14 项假失败；② 此前记录的「恒剩 3 项 WSL 失败」在 `tools\git\usr\bin`（含 bash）入 PATH 后不再出现；③ 根包出现一次 `host key … changed` 假失败，定性见下方既有缺陷条。
+
+**构建与产物（v1.5.7）**：exe 19120128 B、安装包 19566046 B、`checksums.txt` 170 B（GNU 格式、无 BOM、含 exe 与安装包两条；注意 v1.5.6 那份只有安装包一条 93 B，解析器兼容但覆盖不全，本轮补全）。运行中 exe SHA256 `41a7b924…` 与 checksums 逐字一致。技能种子更新触达二次确认：`skill_list` 描述已含 `timdft_config_diff`，`skill_read` 已能读到新工具行与「用法要点」「回退不等于复原」新增内容。
+
+**真机全链路验证已通过**（用户物理重插 USB 后 CH340 恢复——报错从 device not functioning 变为 Access denied，即「硬件故障态」转「被 TIMDFT 正常占用」，这个报错变化本身就是恢复判据）。`display version` 验明正身 H3C MSR1000 / Comware 9.1.041 R9119P12 后跑完闭环：
+
+| 步骤 | 结果 |
+|---|---|
+| 真机采集 vs 首登基线 | `identical=true`，归一化 137/137 行 |
+| **含页脚的最旧备份 vs 洁净采集** | `identical=true`——`H3C_20261204-111635.cfg`（4155 B，8 条 More 残留，页脚净化修复前的采集）与真机 4035 B 洁净采集判为一致。**这条是意外收获**：`use_backup=first` 取最旧，而本机最旧恰是污染采集，页脚剥离让默认基线依然可用 |
+| 人为改动四行 | 全成功，采集 4038 B（+3 = `TIMDFT-DIFFTEST` 15 字符 vs `Single_Line1` 12 字符） |
+| 检差 | 配对为一条改值 `~ (line 57 -> 57) description Single_Line1 => description TIMDFT-DIFFTEST`，**原值直接呈现**，正是回退前所需；`section` 收窄同样命中 |
+| 回退 | **显式写回 `description Single_Line1`，刻意不用 `undo description`**——踩坑记录七的教训第一次被正向执行 |
+| 复原核验 | `identical=true` + **SHA256 逐字相同**（`718ce814…`）+ 208/208 行，全程未 save，设备停在 `<H3C>` |
+
+**验证路径的如实标注**：比对由与发布产物**同一份 `discipline.ConfigDiff` 源码**对真机采集文件执行（`.temp/diffcheck`，一次性核验程序），覆盖「真机取全 → 归一化 → 分段 → 检差 → 复原判据」完整链路。`timdft_config_diff` 的 MCP 包装层「实时回读」分支**未经 MCP 在真机直接调用**：客户端工具清单是会话建立时快照，服务端新增工具不会出现在已加载清单里，**TIMDFT 侧重连不刷新**（本轮实测：重连后 `list_sessions`/`skill_read` 均正常，但新工具仍不可调用）。该分支由 7 组工具层测试覆盖，取全路径与 `timdft_backup` 共用同一 job 引擎（本轮真机反复验证）。**教训**：给已连接客户端新增 MCP 工具后，验证要么等新会话，要么走等价路径，不要误以为服务端重启就等于客户端可见。
+
+**顺带查出的既有缺陷（与本轮改动无关，用户选择先记录不处理）**：根包 `TestSessionJumpHostChainTraffic` 经 `App` 直连真实 SSH 栈，而 `hostkey_path_desktop.go` 的 `KnownHostsPath()` 用 `os.UserHomeDir()` 解析到**真实用户目录** `C:\Users\zj\.timdft\known_hosts`，测试未把它指向 `t.TempDir()`。后果有两层：① **污染用户数据**——该文件现有 623 行，其中 603 行是 `127.0.0.1` 测试条目，每跑一次测试就追加；② **概率性假失败**——测试每次 `net.Listen("127.0.0.1:0")` 取随机端口并新生成 ed25519 主机密钥，端口一旦撞上历史条目，MITM 保护正确触发 `host key ... changed`，测试失败。本轮全量测试即撞上一次，重跑（端口不同）即绿。修法应是让该测试注入临时 known_hosts 路径，而非清理用户文件。**注意**：把 `USERPROFILE` 指向临时目录再跑该测试会挂住（首次未知主机密钥的接受路径在等待），故隔离验证不能靠改环境变量简单实现。
+
+**本轮识别但未做的工作流缺环（P1/P2，待用户定优先级）**：会话重启即丢、无批量多设备下发、无结构化 ping/tracert 诊断、接入不自动关分页、技能内置 2.1MB Node 版 drawio 与原生绘图工具重复。另：写命令事前对齐（不靠重试、不靠词典，例如按脚本首行导航声明推断目标视图）属安全取舍，需用户拍板后再动。
 
 > AI生成

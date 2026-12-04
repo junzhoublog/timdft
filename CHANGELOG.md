@@ -2,6 +2,102 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.7（2026-12-04）
+
+配置比对工具：把五步法第 4 步「回读验证」从肉眼比对变成机械化全量比对。
+
+- **新增 `timdft_config_diff`（只读）**：逐行比对两份配置，返回每条差异的
+  **所属配置段 + 原始源文件行号**，同段内首词相同、文本不同的删除+新增合并为
+  一条「改值」而非一删一增。两侧各自独立解析：右侧（当前态）优先
+  `right_text` / `right_file`，否则用 `session_id` 实时回读；左侧（基线）优先
+  `left_text` / `left_file`，否则取该设备备份，`use_backup=first`（最旧 = 首登
+  基线，默认）或 `latest`。**只传 `session_id` 即答「自首登以来改了什么」**，
+  这是现场最常用的调用。同一侧给两个来源报 ambiguous；`section` 可收窄到单块
+- **动机是一次真机误判（v1.5.6 验证事故）**：`undo description` 把接口**原有**的
+  `description Single_Line1` 一并删掉，而当时只目视比对改动段其余行就下了
+  「设备已复原」的结论。**危险方向不是「改没改上」，而是「回退把原有配置删了」**
+  ——后者在改动段的回读里完全看不出来。人眼比对 200+ 行不可靠，必须由程序做
+- **分段无厂商词典**：按分隔符（`#` / 裸 `!`）与「缩进回退到当前块头缩进」切块，
+  Comware（全局缩进 1 空格、接口头在第 0 列）/ 华为 VRP / Cisco IOS 通用，
+  不维护接口名或命令关键词表。`section` 大小写不敏感、精确匹配优先，否则按
+  「块名 + 空格」前缀匹配——`0/0/1` 绝不会误中 `0/0/10`；块名不存在时报错并
+  列出真实存在的块，不静默返回空差异
+- **采集时点标记默认剔除并报告**：版本横幅、`!Last configuration was
+  updated/saved at …`、`Current configuration : N bytes`、`Building
+  configuration…` 等每次采集都变的行不计作差异（否则每次比对都假报），剔除
+  清单在 `ignored` 中列出，`keep_volatile=true` 可保留。识别用「显式前缀表 +
+  `!` 注释含绝对日期/时钟时间的通用正则」，不靠穷举厂商文案
+- **回读走与备份同一套 job 引擎**：分页原生处理，不需要先关分页；
+  `read_command` 经风险分级校验，**非只读一律拒绝**（默认
+  `display current-configuration`，Cisco/锐捷传 `show running-config`）；
+  未完成或空回显一律拒绝比对——**半截配置不得当作完整态**
+- **只读，不生成回滚脚本**：本工具不发任何写命令，也不输出「建议执行的恢复
+  命令」。恢复是一次独立的、需用户确认的五步法变更；把回滚脚本塞进比对结果
+  会诱导跳过确认直接下发。差异清单本身即恢复依据（含原值）
+- **归一化与规模保护**：剥 ANSI、CRLF/CR 统一、tab→单空格、去行尾空格，
+  丢弃页脚行/命令回显行/裸提示符/`return`/空行；行级 LCS 先裁公共前后缀，
+  超规模上限报错并提示用 `section` 收窄，不静默截断
+- **页脚标记双份防漂移**：`discipline.PageMarkers` 与 `netdev.go` 的翻页标记
+  刻意重复（纯逻辑层不得反向依赖 mcp），加守卫测试逐条比对，任一侧改动而
+  另一侧未同步即测试失败
+- **技能与文档同步**：serial-console-ops 五步法第 4 步改为全量比对、误改恢复
+  流程改为「差异清单即恢复清单」，新增**「回退不等于复原」**专节（含真机事故
+  复现与四条正确做法）；工具 map 与 `references/timdft-tool-reference.md`
+  补 `timdft_config_diff` 参数、默认值与用法要点；README 交付能力与五步法同步
+
+新增 13 组纯逻辑层比对测试（含事故回归：回退误删原有行必须被检出；华为 VRP /
+Cisco IOS 形态；易变行剔除与保留；section 过滤与 `0/0/1` vs `0/0/10` 边界；
+移动/重复行；空输入；无词典结构分段；页脚误伤守卫）+ 7 组工具层测试
+（文件对文件端到端、输入校验、备份 first/latest 选择、无备份指引、
+section 错误列块、页脚标记漂移守卫）。
+
+**真实事故数据核验（不依赖设备，用现存三份备份跑同一份源码）**：
+
+| 核验 | 结果 |
+|---|---|
+| 基线 vs 误删态 | 精确检出 `[modified] interface GigabitEthernet0/0/1` → `- (line 57) description Single_Line1`，并附警示「回退操作可能连原有配置一起删掉了」——**正是当初肉眼漏掉的那一行、那个行号** |
+| 基线 vs 写回原值后 | `identical=true`，归一化后 137/137 行零差异 |
+| 基线自比对 | `identical=true` |
+| `section` 收窄到该接口段 | 9 vs 8 行，同样检出第 57 行 |
+| 前缀边界 `0/0/10` | 正确报 `section … not found on either side`，未误中 `0/0/1` |
+
+**全量测试**：`go test ./...` 全部通过。两点环境说明：① `backend/sync` 需 git 在
+PATH，否则 14 项假失败（本轮把 `tools\git\cmd` 加入 PATH 后 59.5s 全过）；
+② 根包 `TestSessionJumpHostChainTraffic` 出现一次 `host key … changed` 失败，
+定性为**既有测试隔离缺陷**而非本轮回归——该测试经真实 SSH 栈把主机密钥写进
+用户真实 `~/.timdft/known_hosts`（现有 623 行，其中 603 行是 127.0.0.1 测试
+条目），每次随机端口 + 新生成密钥，端口撞上历史条目即触发 MITM 保护；重跑
+（端口不同）即绿。已记入蓝图待办，用户选择本轮不处理。
+
+**构建与产物**：exe 19120128 B（UPX 后 18.2MB）、安装包 19566046 B、
+`checksums.txt` 170 B（GNU 格式、无 BOM、含 exe 与安装包两条）。
+运行中 exe 的 SHA256 `41a7b924…` 与 checksums 条目逐字一致。
+
+**技能种子更新触达已确认**：重启后 `timdft_skill_list` 返回的 serial-console-ops
+描述已含 `timdft_config_diff`，`timdft_skill_read` 读到的
+`references/timdft-tool-reference.md` 已含新工具行与「用法要点」「回退不等于
+复原」两处新增内容——证明 v1.5.6 修的种子机制对本轮内容改动同样生效。
+
+**真机全链路验证已通过**（用户重插 USB 后 CH340 恢复，H3C MSR1000 /
+Comware 9.1.041 R9119P12，`display version` 验明正身）：
+
+| 步骤 | 操作 | 结果 |
+|---|---|---|
+| 零差异基准 | `timdft_backup` 取真机全量 → 与首登基线比对 | `identical=true`，归一化 137/137 行 |
+| 页脚 robustness | 含 8 条 `---- More ----` 残留的**修复前**最旧备份（4155 B）vs 真机洁净采集（4035 B） | `identical=true`——页脚剥离在真实数据上生效，`use_backup=first` 选到污染采集也不会假报 |
+| 人为改动 | `system-view` + `interface GE0/0/1` + `description TIMDFT-DIFFTEST` + `return`，四行全成功 | 采集 4038 B（+3 = 新旧值长度差） |
+| 检差 | 基线 vs 改动后采集 | 配对为**一条改值**而非一删一增：`~ (line 57 -> 57) description Single_Line1 => description TIMDFT-DIFFTEST`，**原值直接呈现**；`section` 收窄同样命中 |
+| 回退 | **显式写回原值** `description Single_Line1`（刻意不用 `undo description`） | 四行全成功 |
+| 复原核验 | 基线 vs 回退后采集 | `identical=true`，**SHA256 逐字相同**（`718ce814…`）、208/208 行，**全程未 save** |
+
+**验证路径说明（如实标注）**：上述比对由**与发布产物同一份 `discipline.ConfigDiff`
+源码**对真机采集文件执行，覆盖「真机取全 → 归一化 → 分段 → 检差 → 复原判据」
+完整链路。`timdft_config_diff` 的 MCP 包装层中「实时回读」分支未在真机上经 MCP
+直接调用——原因是**客户端工具清单为会话建立时快照**，服务端新增工具不会出现在
+已加载清单里（TIMDFT 侧重连不刷新）。该分支由 7 组工具层测试覆盖，且其取全
+路径与 `timdft_backup` 共用同一 job 引擎（本轮真机已反复验证）。待客户端刷新
+工具清单后可补一次单参数调用冒烟。
+
 ## v1.5.6（2026-12-04）
 
 现场使用视角专项：配置下发阻断、技能更新触达、技能工具链过时。
@@ -64,14 +160,25 @@
 `display clock` 经 `dry_run=false` 实际执行并取回回显；配置脚本首行带
 `system-view` 时三行全部成功，视图依次 `<H3C>` → `[H3C]` →
 `[H3C-GigabitEthernet0/0/1]`，回读确认 `description TIMDFT-VERIFY` 落地；
-随后 `undo description` + `return` + 回读确认该行消失、其余配置原样，
-**全程未 save**，设备已复原。同一脚本不带 `system-view` 时按预期被拒且
+随后 `undo description` + `return` + 回读确认该行消失、接口段其余行原样，
+**全程未 save**。同一脚本不带 `system-view` 时按预期被拒且
 不重试，据此更正了上述文档口径。
+
+> **结论更正（2026-12-04 事后全量比对）**：当时「设备已复原 / 与基准逐行
+> 一致」的说法**不成立**。基准备份 `H3C_20261204-120652.cfg` 第 57 行原本就有
+> ` description Single_Line1`，`undo description` 把这条**原有配置**一并删了；
+> 当时只目视比对了接口段其余行，未做全量比对，因而漏检。事后对 208 行全量
+> 比对确认唯一差异即该行，已补回 `description Single_Line1`，重新备份后与
+> 基线 **208/208 行零差异、SHA256 相同**（`718ce814…`），全程未 save。
+> 教训：**回退不等于复原**——`undo` 删的是「当前值」而非「本次新增的值」，
+> 验证必须全量比对而不是只看改动段。此事故直接促成 v1.5.7 的
+> `timdft_config_diff` 配置比对工具。
 
 上述链路在**更正后重新构建的 v1.5.6 二进制上复跑一遍**（H3C MSR1000，
 Comware 9.1.041 R9119P12，`display version` 验明正身）：只读执行、无导航
 写命令被拒、带 `system-view` 三行成功、回读落地、`undo description` 回退
-后配置与基准逐行一致，全程未 save。新报错文案已在线确认：
+后接口段其余行原样，全程未 save（**该轮回退同样误删了原有的
+`description Single_Line1`，见上方结论更正**）。新报错文案已在线确认：
 `rejected (write-level, not auto-retried to avoid double execution);
 prepend the view navigation (e.g. system-view) to the script and resend`。
 种子更新二次确认：`netcfg-studio` 走「清单==磁盘」的安全更新路径，落盘副本

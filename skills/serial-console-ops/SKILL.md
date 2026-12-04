@@ -1,8 +1,8 @@
 ---
 name: serial-console-ops
-description: Operate console-attached network devices (H3C Comware / Huawei VRP / Cisco IOS) through TIMDFT's own MCP tools (timdft_script / timdft_save_gate / timdft_backup / timdft_audit plus the uniterm_* terminal tools). Covers session checks, prompt and view probing, per-command echo verification, the five-step config-change discipline with a separate save gate, batch script execution in NetCfg format, native auto-paging and first-login backup, and serial/USB-adapter troubleshooting. Topology drawing uses the native timdft_topology tool group (.drawio + white-background PNG + PDF). Use when the user asks AI to run display or config commands on a device connected via Console/串口/COM口/telnet/SSH-to-vendor, mentions TIMDFT or 串口调试台, or needs a topology / 组网图 / 架构图 / 流程图 drawn (画拓扑图、出图).
+description: Operate console-attached network devices (H3C Comware / Huawei VRP / Cisco IOS) through TIMDFT's own MCP tools (timdft_script / timdft_save_gate / timdft_backup / timdft_audit plus the uniterm_* terminal tools). Covers session checks, prompt and view probing, per-command echo verification, the five-step config-change discipline with a separate save gate, full-configuration diff verification against the first-login baseline (timdft_config_diff), batch script execution in NetCfg format, native auto-paging and first-login backup, and serial/USB-adapter troubleshooting. Topology drawing uses the native timdft_topology tool group (.drawio + white-background PNG + PDF). Use when the user asks AI to run display or config commands on a device connected via Console/串口/COM口/telnet/SSH-to-vendor, mentions TIMDFT or 串口调试台, or needs a topology / 组网图 / 架构图 / 流程图 drawn (画拓扑图、出图).
 name_cn: 串口控制台设备操作
-description_cn: 通过 TIMDFT 原生 MCP 工具操作 Console 接入的网络设备：会话检查、提示符与视图探测、回显核对、改配置五步法与独立保存闸门、NetCfg 批量脚本、原生自动翻页与首登备份、串口与 USB 适配器排障；拓扑图/组网图/架构图/流程图走原生 timdft_topology 工具组，直接出三件套（.drawio + PNG + PDF）。
+description_cn: 通过 TIMDFT 原生 MCP 工具操作 Console 接入的网络设备：会话检查、提示符与视图探测、回显核对、改配置五步法与独立保存闸门、与首登基线的全量配置比对验证（timdft_config_diff）、NetCfg 批量脚本、原生自动翻页与首登备份、串口与 USB 适配器排障；拓扑图/组网图/架构图/流程图走原生 timdft_topology 工具组，直接出三件套（.drawio + PNG + PDF）。
 ---
 
 # 串口控制台设备操作（TIMDFT 原生 MCP）
@@ -30,6 +30,7 @@ description_cn: 通过 TIMDFT 原生 MCP 工具操作 Console 接入的网络设
 | 批量脚本：解析计划 / 逐行执行 | `timdft_script` |
 | 保存（独立闸门，多段交互全自动） | `timdft_save_gate` |
 | 备份运行配置 | `timdft_backup` |
+| **全量配置比对**（回读验证 / 找回原值） | `timdft_config_diff` |
 | 当日操作日志尾部 | `timdft_audit` |
 | 知识库检索 | `timdft_kb_search` / `kb_show` / `kb_query` / `kb_docs` / `kb_images` |
 | 拓扑绘图 | `timdft_drawio_library` / `timdft_topology` / `topology_png` / `topology_pdf` / `topology_edit` / `topology_pages` / `topology_preview` |
@@ -100,8 +101,32 @@ description XXX
 1. **列清单**：把要发的命令原样列出（含连带改动，如改 WAN IP 要连带处理默认路由下一跳），摆给用户。**配置脚本首行必须显式写 `system-view`**，深层视图切换靠脚本自身的 `quit` / `return`——写命令不会被程序自动对齐视图（见上节）。
 2. **等确认**：用户明确同意才执行；`reboot / reset saved-configuration / delete / format` 类危险命令必须单独点名确认。
 3. **逐行执行**：`timdft_script` 先 `dry_run`（默认）出计划 → 用户确认 → `dry_run=false` 执行。每条核对回显。Comware 静默成功、报错才出文字——"无报错 + 提示符回归"才算这条成功。
-4. **回读验证**：`display current-configuration interface ...`、`| include xxx` 逐项核对。**发了什么不算数，设备里是什么才算数。**
+4. **回读验证：全量比对，不靠肉眼**。`timdft_config_diff` 传 `session_id` 即把**首登备份**与**当前运行配置**逐行比对，返回每条差异的所属配置段与原始行号；只看单个接口段用 `section="interface GigabitEthernet0/0/1"`。**发了什么不算数，设备里是什么才算数；改动段干净也不算数，全量零差异才算数。** 需要单项确认时再补 `display current-configuration interface ...` / `| include xxx`。
 5. **单独 save**：`timdft_save_gate`，永远最后一步、单独确认后执行。脚本里的 save 行会被自动摘出交闸门，不会在脚本内执行。改完不 save 掉电即丢——必须主动提醒用户当前未保存。
+
+## 回退不等于复原（真机事故，务必看）
+
+`undo <key>` 删的是**当前值**，不是「本次新增的值」。原来就有配置时，一条 `undo` 会把**原有配置一起删掉**，而改动段的回读看起来完全干净。
+
+真机实测（H3C Comware，GE0/0/1 原本就有 `description Single_Line1`）：
+
+```
+基线：  description Single_Line1
+改成：  description TIMDFT-VERIFY      ← 本次改动
+回退：  undo description               ← 以为是"撤销本次改动"
+实际：  该行整条消失                    ← 原有配置被一并删除
+```
+
+当时只目视比对了接口段其余行，就下了「设备已复原」的结论——**错的**。事后对 208 行做全量比对才发现唯一差异正是这条被误删的原有配置。
+
+**正确做法：**
+
+1. **回退前先取原值**：`timdft_config_diff`（或 `timdft_backup` + 读基线文件）看清该行**原来是什么**，不要假设原来是空的。
+2. **原值存在就显式写回原值**，不要用 `undo`：上例应发 `description Single_Line1`，而不是 `undo description`。
+3. **原值确实不存在时才用 `undo`**（即本次是纯新增）。
+4. **回退后必须再跑一次全量比对**，以「零差异」为复原的唯一判据，不以「改动段看着对了」为判据。
+
+同理适用于所有「成对」操作：`undo ip address` 会连原有地址一起清、`undo port trunk allow-pass vlan` 会连原有放行 VLAN 一起删。华为 VRP 二层口回三层的恢复顺序之所以不能乱，也是这个道理。
 
 ## 批量脚本：timdft_script（承接 NetCfg Studio 口径）
 
@@ -166,7 +191,7 @@ description XXX
 纪律融入：
 
 1. **改配置五步法的前置检查**：列清单确认前先看本设备是否已有可信备份；没有或可疑则先 `timdft_backup` 全量留存。
-2. **误改恢复**：`timdft_audit` 定位改动 → 取原始备份 → 对照 `display current-configuration` 找差异段 → 按五步法逐段回刷 → 回读验证。
+2. **误改恢复**：`timdft_audit` 定位改动 → `timdft_config_diff`（`session_id` + 默认首登基线）列出**全部**差异行与原值 → 按五步法逐段回刷 → 再跑一次 `timdft_config_diff` 确认零差异。差异清单就是恢复清单，不要凭记忆猜原来是什么。
 3. 备份文件含设备真实配置（可能含 cipher 密文），留存本地，不外发。
 
 ## 拓扑绘图：原生 timdft_topology 工具组

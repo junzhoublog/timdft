@@ -66,7 +66,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | 组 | 工具 | 职责 |
 |---|---|---|
 | 连接/执行 | `list_connections` `list_sessions` `connect` `uniterm_exec` | 会话与命令执行（ netdev 完成判定） |
-| 装维纪律 | `timdft_script` `timdft_backup` `timdft_audit` `timdft_save_gate` | dry_run 脚本 / 首登备份 / 审计 / save 闸门 |
+| 装维纪律 | `timdft_script` `timdft_backup` `timdft_config_diff` `timdft_audit` `timdft_save_gate` | dry_run 脚本 / 首登备份 / 全量配置比对 / 审计 / save 闸门 |
 | 知识库 | `timdft_kb_search` `kb_show` `kb_query` `kb_docs` `kb_images` | 主库 + 83 手册 + 375 图 三库检索 |
 | 技能 | `timdft_skill_list` `timdft_skill_read` | 调阅内置装维技能细则 |
 | 文件 | `list_remote_dir` `download` `upload` | SFTP/SCP 传输 |
@@ -78,10 +78,13 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 - **风险分级闸门**：reboot / reset saved-configuration / delete /unreserved / erase / format 等高危命令强制弹窗确认；save 等写级命令走写审批——审批策略四档可调（全部确认/写确认/高危确认/免确认）
 - **save 闸门**（`timdft_save_gate`）：save 永不混入批量脚本，单独确认下发；设备 Y/N 二次提问毫秒级自动应答
 - **首登自动备份**：串口/Telnet 会话首次执行命令前自动采集 `display current-configuration` 落盘 `backups/`，改坏了随时回溯
+- **全量配置比对**（`timdft_config_diff`）：只传 `session_id` 即把**首登基线**与**当前运行配置**逐行比对，返回每条差异的所属配置段与原始行号。按分隔符与缩进切块（无厂商词典，Comware/VRP/IOS 通用），采集时点标记（版本横幅、`Last configuration updated at`、`Current configuration : N bytes`）默认剔除并报告，避免每次比对都假报。**只读，不发写命令、不生成回滚脚本**——恢复仍走五步法单独确认。回退前用它取原值，回退后用它确认零差异
 - **按日操作审计**：`operations-YYYYMMDD.log` 中文操作日志，每条命令留痕（时间/工具/摘要/成败）
 - **厂商 CLI 深度适配**：华为/H3C/锐捷提示符识别、命令完成判定（静默+提示符双条件）、`---- More ----` 多页输出自动翻页、`Error: Unrecognized command` 回显校验
 
-**标准工作流（五步法）**：`timdft_script` dry_run 出计划 → 逐行执行核对 → `display` 回读验证 → `timdft_save_gate` 单独保存 → 审计/备份可回溯。
+**标准工作流（五步法）**：`timdft_script` dry_run 出计划 → 逐行执行核对 → `timdft_config_diff` 全量比对验证 → `timdft_save_gate` 单独保存 → 审计/备份可回溯。
+
+> **回退不等于复原**：`undo <key>` 删的是「当前值」而非「本次新增的值」，原值存在时会连原有配置一起删掉，而改动段的回读看起来完全干净（真机实测踩过）。回退前先取原值、原值存在就显式写回，回退后以**全量零差异**为复原判据。
 
 ## 故障处理能力：知识库 + 终端联动
 
@@ -92,7 +95,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 ## AI 接入：内置 + MCP 双通道
 
 - **内置 AI 面板**：TIMDFT 自带 AI Agent，装维技能作为系统提示词自动生效，单机开箱即用
-- **MCP Server**（25+ 工具）：连接/执行/文件 + 装维纪律 4 工具（script/backup/audit/save_gate）+ 知识库 5 工具（search/show/query/docs/images）+ 技能读取 2 工具——TeleAgent 等 AI 客户端经 HTTP 61207 + Bearer 令牌接入，凭据不出应用
+- **MCP Server**（25+ 工具）：连接/执行/文件 + 装维纪律 5 工具（script/backup/config_diff/audit/save_gate）+ 知识库 5 工具（search/show/query/docs/images）+ 技能读取 2 工具——TeleAgent 等 AI 客户端经 HTTP 61207 + Bearer 令牌接入，凭据不出应用
 - **一键对接**：生成令牌弹窗内置 TeleAgent / Claude Code / Codex 等客户端配置模板，复制粘贴即接入
 
 ## 内置装维技能
@@ -102,7 +105,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | 技能 | 用途 |
 |---|---|
 | **netcfg-studio** | 华为/H3C/锐捷配置脚本生成规范（NetCfg 口径：纯命令、无包裹、不编造命令） |
-| **serial-console-ops** | 串口运维纪律（五步法、回显核对、备份翻页实测经验） |
+| **serial-console-ops** | 串口运维纪律（五步法、回显核对、全量比对与回退取原值、备份翻页实测经验） |
 | **survey-delivery-fault-kb** | 装维知识库使用与数据重建流程 |
 
 ## 知识库更新链路

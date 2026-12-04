@@ -32,11 +32,23 @@
 | `timdft_script` | `session_id`、`script`；`dry_run` **默认 true** | NetCfg 风格脚本。true 只出执行计划（行号/命令/风险分级/danger/摘出的 save 行），不写字节；**false 才逐行下发**，命中厂商报错即停 |
 | `timdft_save_gate` | `session_id` | 独立保存闸门：自动判视图（配置视图先 `return`）、驱动整段 Y/N 对话、**只在看到成功回显且提示符回归时报 ok** |
 | `timdft_backup` | `session_id` | 备份运行配置到备份目录，返回路径与字节数。串口/telnet 首次执行命令且无备份时也会自动备份 |
+| `timdft_config_diff` | `session_id`；`left_file` / `right_file` / `left_text` / `right_text`；`use_backup` 默认 `first`；`read_command` 默认 `display current-configuration`；`section`；`keep_volatile` 默认 false | **全量配置比对**（只读）。只传 `session_id` = 首登备份 vs 当前运行配置，答「自首登以来改了什么」。返回每条差异的所属配置段、原始行号与中文结论 |
 | `timdft_audit` | `lines` 默认 50 | 读当日 `operations-YYYYMMDD.log` 尾部 |
 
 脚本格式：`#` / `!` 开头为注释/告警行不下发；空行跳过；单独一行 `y` 为确认行原样发送；save 行被摘出交闸门，**永不在脚本内执行**。
 
 **视图导航必须写进脚本**：程序只对**只读**命令做「被拒后换视图重试一次」；**写命令一律不自动重试**（防厂商报错误判导致 `undo` 等改状态命令发两遍），从错误视图发出去撞墙一次即放弃、剩余行不再执行。因此配置脚本**首行必须显式带 `system-view`**，深层视图切换靠脚本自身的 `quit`（退一级）/ `return`（退到用户视图）。例外：`save` / `reboot` / `reload` 由程序事前对齐到用户视图并内联应答 Y/N，无需脚本带导航。
+
+### timdft_config_diff 用法要点
+
+- **两侧各自独立解析**：右侧（当前态）优先 `right_text` / `right_file`，都没给就用 `session_id` 实时回读；左侧（基线）优先 `left_text` / `left_file`，都没给就取该设备备份，`use_backup=first`（最旧 = 首登基线，默认）或 `latest`（最新）。同一侧给两个来源会报 ambiguous。
+- **回读命令必须只读**：`read_command` 经风险分级校验，非只读一律拒绝。Cisco / 锐捷传 `show running-config`。回读走与备份同一套 job 引擎，**分页原生处理**；未完成或空回显一律拒绝比对（不把半截配置当完整态）。
+- **只读，不回滚**：本工具不发任何写命令、**不生成恢复脚本**。恢复是一次独立的、需确认的五步法变更。
+- **易变行默认剔除并报告**：版本横幅、`!Last configuration was updated/saved at …`、`Current configuration : N bytes`、`Building configuration…` 等采集时点标记不计作差异（否则每次比对都假报），剔除清单在 `ignored` 里列出。要看它们传 `keep_volatile=true`。
+- **分段无厂商词典**：按分隔符（`#` / 裸 `!`）与「缩进回退到块头缩进」切块，Comware / VRP / IOS 通用。`section` 大小写不敏感，精确匹配优先，否则按「块名 + 空格」前缀匹配——`0/0/1` 绝不会误中 `0/0/10`。传了不存在的块名会报错并列出真实存在的块。
+- **差异配对**：同段内首词相同、文本不同的删除+新增会合并为一条 changed（改值），而不是报成一删一增。
+- **超大配置**：行级 LCS 有规模上限，超限报错并提示用 `section` 收窄到单块比对。
+- **典型调用**：改完配置验证 `timdft_config_diff(session_id=…)`；回退前找原值同上；两份备份对比 `left_file` + `right_file`（不需会话）。
 
 ## 知识库（内嵌，无需 Python）
 
@@ -75,3 +87,4 @@
 - **非关键参数不确定时优先省略用默认值**，不要猜测取值；但 `dry_run` 例外——要真执行就必须显式传 `false`，省略等于只空跑。
 - 危险命令（`reboot` / `reset saved-configuration` / `delete` / `format`）必须先取得用户单独确认。
 - 保存永远单独走 `timdft_save_gate`，且需用户确认；改完不保存掉电即丢，必须主动提醒。
+- **回退不等于复原**：`undo <key>` 删的是当前值而非「本次新增的值」，原值存在时会连原有配置一起删掉。回退前先用 `timdft_config_diff` 取原值，原值存在就**显式写回原值**；回退后再跑一次全量比对，以零差异为复原判据。
