@@ -1,6 +1,6 @@
 ---
 name: survey-delivery-fault-kb
-description: 勘察设计与交付故障知识库检索（电信装维/政企条线实战知识，含 CLI，支持主库+附件联合检索）。基于四川电信内部 274 页知识库 PDF 构建的本地结构化知识库，用 scripts/kb.py 检索。覆盖：云电脑/云专线、天翼安全大脑二层/三层/旁路部署、物联网VPDN/5G定制网/5G双域快网、视频监控勘查设计与魔镜平台故障处理、无线AC+AP组网/FTTR-B/无线调优与排障、标准ICT高阶网关、局域网设计选型（交换机/路由器/带宽/带机量计算）、华为/H3C/锐捷配置命令（IRF堆叠/OSPF/VRRP/IPSec-SSL-VPDN/IPv6/DHCP snooping/ARP防护/IPSG）、网络故障排查（二层环路/断网卡顿/私接小路由/地址冲突/Wireshark抓包/NAT回流）、SDWAN、OTN两线业务。当用户询问装维交付、勘察设计、组网配置、网络故障排查、政企业务开通，或提到"知识库"并涉及这些主题时使用本技能检索答案。
+description: 勘察设计与交付故障知识库检索（电信装维/政企条线实战知识，含 CLI，支持主库+附件联合检索）。基于四川电信内部 274 页知识库 PDF 构建的本地结构化知识库；在 TIMDFT 中优先用原生 MCP 工具（timdft_kb_search / kb_show / kb_query / kb_docs / kb_images）检索，独立部署或脚本自动化时用 scripts/kb.py。覆盖：云电脑/云专线、天翼安全大脑二层/三层/旁路部署、物联网VPDN/5G定制网/5G双域快网、视频监控勘查设计与魔镜平台故障处理、无线AC+AP组网/FTTR-B/无线调优与排障、标准ICT高阶网关、局域网设计选型（交换机/路由器/带宽/带机量计算）、华为/H3C/锐捷配置命令（IRF堆叠/OSPF/VRRP/IPSec-SSL-VPDN/IPv6/DHCP snooping/ARP防护/IPSG）、网络故障排查（二层环路/断网卡顿/私接小路由/地址冲突/Wireshark抓包/NAT回流）、SDWAN、OTN两线业务。当用户询问装维交付、勘察设计、组网配置、网络故障排查、政企业务开通，或提到"知识库"并涉及这些主题时使用本技能检索答案。
 name_cn: 勘察设计与交付故障知识库
 description_cn: '在两线及战新业务的学习过程中，一线装维交付人员普遍面临资料繁杂、理论与实践脱节的问题。现有指导材料多侧重于概念阐释、定义说明和原理讲解，缺乏具体、可操作的实施步骤，导致新员工难以快速上手，影响了勘察设计及故障处理等交付环节的效率与准确性。本知识库旨在通过通俗易懂的方式，提供清晰、实用的操作指引，切实解决上述问题。  '
 create_source: super-agent-skill-creator
@@ -10,7 +10,21 @@ create_source: super-agent-skill-creator
 
 四川电信装维/政企条线内部知识库（274 页 PDF）的结构化检索工具。全部数据本地化存储于 `references/kb_data.json`，CLI 零依赖（Python 3.7+ 标准库），不联网。
 
-## 快速开始
+## 在 TIMDFT 中：优先用原生 MCP 工具
+
+TIMDFT 已把本知识库**内嵌进程序**，检索直接走原生 MCP 工具——不需要 Python、不需要定位 kb.py 路径、不受磁盘副本是否就位影响：
+
+| 需求 | 原生工具 | 对应 CLI 命令 |
+|---|---|---|
+| 主库检索 | `timdft_kb_search` | `search` |
+| 读子节/整章全文 | `timdft_kb_show` | `show` |
+| 主库+附件+图片语义一次查全 | `timdft_kb_query` | `query` |
+| 附件手册全文检索 | `timdft_kb_docs` | `docs` |
+| 按描述语义找截图 | `timdft_kb_images` | `search-images` |
+
+**在 TIMDFT 里一律先用上表工具**；下方 CLI 口径用于独立部署、脚本自动化或原生工具不可用时的兜底。检索策略、章节结构与数据边界两者完全一致。
+
+## 快速开始（CLI 兜底）
 
 Windows PowerShell 下先设编码再调用（必须）：
 

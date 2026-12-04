@@ -1,0 +1,77 @@
+# TIMDFT 设备操作工具速查
+
+> 全部工具由 TIMDFT 自身提供（MCP 服务，默认回环监听）。**不存在外部桥接程序**：AITS 的 `aits_serial.exe` / `aits_ai.exe` / TCP 7566 / `aits_serial_*` 工具已整体退役，不要调用。
+
+## 会话与连接
+
+| 工具 | 关键参数 | 说明 |
+|---|---|---|
+| `list_connections` | — | 列已保存连接（SSH/本地/WSL/telnet/mosh/串口/TCP），不返回凭据 |
+| `list_sessions` | — | 列活动会话，取 `id` 作为后续 `session_id` |
+| `connect` | `connection_id`；无保存配置时 `type=local\|wsl` + `shell_path` | 打开可见终端，返回 session_id；**等 `list_sessions` 出现 connected 再执行命令** |
+
+**会话易失**：TIMDFT 重启后所有会话丢失，必须重新 `connect`。会话 id 也会变化，每次操作前重新 `list_sessions`，不要缓存旧 id。
+
+## 终端读写（任何已连接终端通用）
+
+| 工具 | 关键参数与默认值 | 说明 |
+|---|---|---|
+| `uniterm_capture` | `tail_lines` 默认 200 | **只读**抓当前屏幕，已解析重绘、无转义序列。发按键前必须先用它看到提示符 |
+| `uniterm_send_key` | `input` 文本 / `control=ctrl_c\|ctrl_d\|enter`；`send_enter` 默认 true | 往活终端打字。**只在 capture 看到提示符后才发，绝不盲打** |
+| `uniterm_collect_output` | `timeout_ms` 默认 30000；`head_lines` 100 / `tail_lines` 300 | 不发命令，只等后续输出；等完成或超时，不以静默判完成 |
+| `uniterm_exec` | `timeout_ms` 默认 60000；`head_lines` 50 / `tail_lines` 300 | 跑命令并等 **shell 退出码**。**网络设备 CLI 没有退出码 → 必然超时，不要用它跑设备命令** |
+| `uniterm_exec_result` | `job_id`；`offset` 默认 0；`max_bytes` 默认/上限 65536 | 取 job 输出，支持分页续读 |
+| `uniterm_interrupt` | `job_id`；`signal` 默认 SIGINT | 停止仍在跑的 job（命令本身可能还需 `ctrl_c`） |
+
+设备侧单条查询的正确组合：`uniterm_capture` 看提示符 → `uniterm_send_key` 发命令 → `uniterm_capture` / `uniterm_collect_output` 收回显。
+
+## 装维纪律工具
+
+| 工具 | 关键参数与默认值 | 说明 |
+|---|---|---|
+| `timdft_script` | `session_id`、`script`；`dry_run` **默认 true** | NetCfg 风格脚本。true 只出执行计划（行号/命令/风险分级/danger/摘出的 save 行），不写字节；**false 才逐行下发**，命中厂商报错即停 |
+| `timdft_save_gate` | `session_id` | 独立保存闸门：自动判视图（配置视图先 `return`）、驱动整段 Y/N 对话、**只在看到成功回显且提示符回归时报 ok** |
+| `timdft_backup` | `session_id` | 备份运行配置到备份目录，返回路径与字节数。串口/telnet 首次执行命令且无备份时也会自动备份 |
+| `timdft_audit` | `lines` 默认 50 | 读当日 `operations-YYYYMMDD.log` 尾部 |
+
+脚本格式：`#` / `!` 开头为注释/告警行不下发；空行跳过；单独一行 `y` 为确认行原样发送；save 行被摘出交闸门，**永不在脚本内执行**。
+
+**视图导航必须写进脚本**：程序只对**只读**命令做「被拒后换视图重试一次」；**写命令一律不自动重试**（防厂商报错误判导致 `undo` 等改状态命令发两遍），从错误视图发出去撞墙一次即放弃、剩余行不再执行。因此配置脚本**首行必须显式带 `system-view`**，深层视图切换靠脚本自身的 `quit`（退一级）/ `return`（退到用户视图）。例外：`save` / `reboot` / `reload` 由程序事前对齐到用户视图并内联应答 Y/N，无需脚本带导航。
+
+## 知识库（内嵌，无需 Python）
+
+| 工具 | 关键参数与默认值 | 说明 |
+|---|---|---|
+| `timdft_kb_search` | `query`（空格分词）；`mode` 默认 and；`chapter`；`limit` 默认 5 | 主库检索，返回子节 ID + 片段 |
+| `timdft_kb_show` | `section_id`（`13-05` 或整章 `13`） | 读子节/整章全文，含附件引用 |
+| `timdft_kb_query` | `query`（**单关键词效果最好**）；`limit` 默认 5 | 主库 + 附件全文 + 图片语义三库一次查全 |
+| `timdft_kb_docs` | `query`；`limit` 默认 5 | 83 份附件手册全文检索 |
+| `timdft_kb_images` | `query`（描述关键词）；`limit` 默认 5 | 375 张截图按语义描述检索 |
+
+## 拓扑绘图（原生，无需 Node.js）
+
+| 工具 | 关键参数 | 说明 |
+|---|---|---|
+| `timdft_drawio_library` | `id`（如 `cisco19` / `huawei`）；省略则列全部库 | 查图标风格名，建图前必查 |
+| `timdft_topology` | `xml`（mxGraphModel）、`name` | 校验并落盘 `.drawio`，返回路径 |
+| `timdft_topology_edit` | `file`、`ops`（JSON 数组）、`page` | 增/改/删单元格 |
+| `timdft_topology_pages` | `action=list\|add\|rename\|delete`、`file`、`name`、`page`、`xml` | 多页管理 |
+| `timdft_topology_png` | `file` | 纯白底高清 PNG |
+| `timdft_topology_pdf` | `file` | 本地 PDF |
+| `timdft_topology_preview` | `file`；`port` 默认 6010 | 起本地 HTTP 实时预览，返回 URL |
+
+## 技能与文件
+
+| 工具 | 说明 |
+|---|---|
+| `timdft_skill_list` | 列内置与用户技能（名称/描述/是否内置/参考与脚本数） |
+| `timdft_skill_read` | 读技能内文件，默认 `SKILL.md`，可传 `references/…` 路径 |
+| `upload_file` / `download_file` | 经连接的文件传输协议（SFTP/SCP）传文件，需用户批准 |
+| `list_remote_dir` | 列远端目录（上限 500 条） |
+
+## 调用注意
+
+- **参数类型**：部分 MCP 客户端会把布尔与整数序列化成字符串（`"true"` / `"50"`）。TIMDFT 已在校验前按工具声明的 schema 自动归位，因此 `dry_run=false`、`lines=50` 这类调用可正常表达。若仍收到 `validating /properties/...: type: ... has type "string"` 报错，说明 TIMDFT 版本过旧，需升级——**不要靠省略参数绕过**：`dry_run` 省略即默认 true，脚本永远只空跑，配置一行都发不出去。
+- **非关键参数不确定时优先省略用默认值**，不要猜测取值；但 `dry_run` 例外——要真执行就必须显式传 `false`，省略等于只空跑。
+- 危险命令（`reboot` / `reset saved-configuration` / `delete` / `format`）必须先取得用户单独确认。
+- 保存永远单独走 `timdft_save_gate`，且需用户确认；改完不保存掉电即丢，必须主动提醒。

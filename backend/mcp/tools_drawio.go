@@ -18,37 +18,37 @@ import (
 // native MCP tools so external agents can generate network topologies without
 // reading the skill docs first.
 func (s *Server) registerDrawioTools(srv *mcp.Server) {
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_topology",
 		Description: "Create a draw.io topology from mxGraphModel XML (generate the XML per the 拓智图 rules: Cisco19 icons, straight layered layout, interface labels). Validates the XML and saves a .drawio file; returns the file path. Use timdft_topology_png / timdft_topology_pdf to render it.",
 	}, s.toolTopologyCreate)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_topology_png",
 		Description: "Render a .drawio topology to a white-background high-resolution PNG (拓智图 deliverable).",
 	}, s.toolTopologyPNG)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_topology_pdf",
 		Description: "Render a .drawio topology to a local PDF (拓智图 deliverable).",
 	}, s.toolTopologyPDF)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_topology_edit",
 		Description: "Edit cells in a .drawio file (add/update/delete mxCells). ops is a JSON array of edit operations; page optionally targets a specific page.",
 	}, s.toolTopologyEdit)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_topology_pages",
 		Description: "Multi-page management: list / add / rename / delete pages in a .drawio file. action=list|add|rename|delete; name for add/rename; page selector for rename/delete; xml for add's starting content.",
 	}, s.toolTopologyPages)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_drawio_library",
 		Description: "Query icon libraries: list all available libraries, or get icon names for one library (e.g. huawei). Use before generating topology XML to get correct icon style names.",
 	}, s.toolTopologyLibrary)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_topology_preview",
 		Description: "Start a local HTTP server for real-time browser preview of a .drawio file. Returns the URL — open it in a browser to see the live canvas.",
 	}, s.toolTopologyPreview)

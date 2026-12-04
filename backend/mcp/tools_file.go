@@ -50,17 +50,17 @@ type downloadOut struct {
 // registerFileTools installs the file tools (read-only listing/reading plus
 // policy-gated transfers — upload/download go through gateExec as write risk).
 func (s *Server) registerFileTools(srv *mcp.Server) {
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "list_remote_dir",
 		Description: "List one remote directory (name, size, isDir, mtime, mode) on a connected SSH session, using the connection's file transfer protocol (SFTP or SCP). Bounded to 500 entries.",
 	}, s.toolListRemoteDir)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "upload_file",
 		Description: "Upload a local file to a remote host over the connection's file transfer protocol (SFTP or SCP, per the connection's fileTransferProto setting). Streams disk to disk — content never passes through the model. Requires user approval.",
 	}, s.toolUploadFile)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "download_file",
 		Description: "Download a remote file to a local directory over the connection's file transfer protocol (SFTP or SCP, per the connection's fileTransferProto setting). Streams disk to disk; an existing file at the local destination is overwritten. Requires user approval.",
 	}, s.toolDownloadFile)

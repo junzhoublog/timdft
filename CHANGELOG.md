@@ -2,6 +2,81 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.6（2026-12-04）
+
+现场使用视角专项：配置下发阻断、技能更新触达、技能工具链过时。
+
+- **MCP 参数被字符串化导致配置完全下发不了（阻断级）**：部分 MCP 客户端
+  把布尔与整数一律序列化成 JSON 字符串（`"true"` / `"50"`），SDK 在工具
+  处理器之前按 schema 校验，直接拒绝：
+  `validating /properties/dry_run: type: true has type "string", want boolean`。
+  对 `timdft_script` 是致命而非表象——`dry_run` 默认 true，唯一能真正执行的
+  方式是传 false，而客户端永远表达不出来，**五步法第 3 步「逐行执行」整条
+  不可达**。现新增接收中间件，在校验前按各工具自己推断出的 input schema
+  把字符串归位为布尔/整数/浮点（含 anyOf 可空、嵌套对象与数组递归），
+  由 schema 驱动而非参数名词典，覆盖全部 18 个工具及后续新增工具；
+  已满足 schema 的值一律不改写，真字符串字段不受影响
+- **内嵌技能更新永远触达不了已安装副本**：`installBuiltinSkills` 只在目录
+  不存在时安装，已装即跳过。后果是技能内容在新版里改好了，老用户仍永远
+  读旧副本——**内容修复对现场完全失效**。现改为按内容哈希清单
+  （`.system/.seed-manifest.json`）判定：清单与磁盘一致 = 未经用户改动的
+  厂商副本，安全更新；不一致 = 用户编辑，保留不动；无清单记录的历史安装
+  先备份到 `skills/.seed-backup/<名>-<时间戳>/` 再更新。备份目录点前缀，
+  不会被技能扫描误收
+- **serial-console-ops 技能整篇指向已退役的 AITS 工具链**：`aits_serial_*` /
+  `aits_kb_*` / `aits_audit` / `aits_ai.exe` / TCP 7566 / `kb.py` 三级降级 /
+  依赖 Node.js 的 `tools/drawio/cli.mjs` 在 TIMDFT 中均不存在，AI 照做即
+  走错路。现工具层全部改写为 TIMDFT 原生工具，并新增「已由程序原生实现、
+  不要手工重复」一节（自动翻页、首登备份、只读命令视图重试、保存多段交互、
+  报错即停、写命令缩写防护），删除与内置自动化冲突的手工步骤；五步法、华为
+  VRP 实操要点、蓝牙 SPP 认口、CH340 驱动案例、WEB 后备等厂商通用知识
+  全部保留。新增 `references/timdft-tool-reference.md`（工具参数与默认值）
+  与 `references/backup-pagination.md`（原生翻页机制与备份完整性核验）
+- **知识库技能未指向原生工具**：与「内嵌为源、MCP 读取优先内嵌」的设计
+  相悖。现在开头明确 TIMDFT 中优先用 `timdft_kb_*` 五工具，CLI 降为独立
+  部署与脚本自动化的兜底，并给出命令对照表
+- **文档口径纠错：写命令并不自动对齐视图（真机实测）**：`execNetdevCommand`
+  只对**只读**命令做「被拒后换视图重试一次」，写命令一律不重试——这是刻意
+  的防重复执行保护（厂商报错匹配一旦误判，`undo` 会被发两遍）。但 README、
+  蓝图 v1.2.3 记录与新写的技能都表述成「全命令视图自动对齐、脚本不必自带
+  system-view」，照做即撞墙：真机从 `<H3C>` 用户视图发
+  `interface GigabitEthernet0/0/1` 得到 `% Unrecognized command`，工具报
+  `rejected (write-level, not auto-retried)`，剩余行不再执行。现统一更正为
+  准确口径，并在 serial-console-ops 新增「写命令必须自带视图导航」一节、
+  在 netcfg-studio 补「交给 timdft_script 执行时首行补 system-view」的适配
+  说明（**生成口径不变**，仍按用户铁律不带包裹）。`view.go` 报错文案由
+  「or use timdft_script」（脚本行同样不重试，提示有歧义）改为「prepend the
+  view navigation (e.g. system-view) to the script and resend」，头部注释
+  补上「仅只读命令重试」限定。**执行行为零改动**
+
+新增 4 组参数归位测试（含端到端证明中间件早于校验生效）+ 6 组种子更新
+测试（新装/幂等/厂商更新触达/保留用户编辑/历史安装备份/备份不被误扫）。
+全量测试通过，仅剩 3 项本机未装 WSL 导致的环境依赖失败，与改动前基线一致。
+
+验证：`timdft_audit` 传 `lines=5` 精确返回 5 行（整数归位）；`timdft_script`
+传 `dry_run=true` 正常出计划（exec 2 / save 1，save 正确摘出）；传
+`dry_run=false` **不再被 schema 拒绝**，进入执行分支并尝试下发（dummy
+会话报 session not found，属预期）——修复前此处必为 validating 错误。
+种子更新真机确认：清单已建、两个历史副本已备份、`skill_read` 通过 MCP
+读到的已是新内容与新参考文件。
+
+真机字节下发已验证（H3C Comware，COM4@9600，用户重插 USB 后适配器恢复）：
+`display clock` 经 `dry_run=false` 实际执行并取回回显；配置脚本首行带
+`system-view` 时三行全部成功，视图依次 `<H3C>` → `[H3C]` →
+`[H3C-GigabitEthernet0/0/1]`，回读确认 `description TIMDFT-VERIFY` 落地；
+随后 `undo description` + `return` + 回读确认该行消失、其余配置原样，
+**全程未 save**，设备已复原。同一脚本不带 `system-view` 时按预期被拒且
+不重试，据此更正了上述文档口径。
+
+上述链路在**更正后重新构建的 v1.5.6 二进制上复跑一遍**（H3C MSR1000，
+Comware 9.1.041 R9119P12，`display version` 验明正身）：只读执行、无导航
+写命令被拒、带 `system-view` 三行成功、回读落地、`undo description` 回退
+后配置与基准逐行一致，全程未 save。新报错文案已在线确认：
+`rejected (write-level, not auto-retried to avoid double execution);
+prepend the view navigation (e.g. system-view) to the script and resend`。
+种子更新二次确认：`netcfg-studio` 走「清单==磁盘」的安全更新路径，落盘副本
+与源码 SHA256 逐字节一致，新增的执行侧适配说明已可经 `skill_read` 读到。
+
 ## v1.5.5（2026-12-04）
 
 设备操作正确性专项审计（视图判定 / 报错识别 / 提示符 / 风险词典）：
@@ -141,6 +216,7 @@
 ## v1.2.3 ~ v1.2.5（2026-12-02）
 
 - 全命令视图对齐（view.go）：下发前识别用户/系统/深层视图，自动 return/system-view 对齐；深层视图探测-攀升策略（字典无关，任何命令自适应）
+  - **口径更正见 v1.5.6**：当时表述不准确。实际只对**只读**命令做被拒后重试，写命令一律不自动重试，配置脚本须首行自带 `system-view`
 
 ## v1.2.0 ~ v1.2.2（2026-12-02）
 

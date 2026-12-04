@@ -14,29 +14,29 @@ import (
 // and 375 image semantic records, reachable from any AI client without an
 // external skill install.
 func (s *Server) registerKBTools(srv *mcp.Server) {
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_kb_search",
 		Description: "Search the embedded telecom I&M knowledge base (274 pages: survey design, delivery configs, fault handling) by keywords. " +
 			"Multiple keywords separated by spaces; mode=and (default) requires all terms, mode=or matches any. " +
 			"chapter restricts to a chapter id ('13') or title fragment. Returns section ids + snippets; read full text with timdft_kb_show.",
 	}, s.toolKBSearch)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_kb_show",
 		Description: "Read one knowledge-base section in full (section id like '13-05' from timdft_kb_search), or a whole chapter by two-digit id ('13'). Includes attachment references.",
 	}, s.toolKBShow)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_kb_query",
 		Description: "Three-library query: one keyword searched across the main library, attachment manual full texts and image semantic descriptions at once. Best with a single keyword.",
 	}, s.toolKBQuery)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_kb_docs",
 		Description: "Search the 83 attachment manuals' full texts (deployment guides, fault case PDFs) by keyword. Returns matching manuals with content snippets.",
 	}, s.toolKBDocs)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_kb_images",
 		Description: "Semantic image search over the 375 knowledge-base screenshots (topologies, configuration UIs, device photos) by description keywords. Returns image descriptions and page locations.",
 	}, s.toolKBImages)

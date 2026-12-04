@@ -22,10 +22,14 @@ import (
 //     the caller always sees the full byte stream (a retry's preamble
 //     echo is prepended to the returned output too).
 //   - Only a vendor error marker in the output triggers one climb and
-//     retry: user view → "system-view", system view → "return", deep view
-//     → "return" then "system-view" — configuration commands land where
-//     they belong, while user-view commands (screen-length / dir / boot /
-//     startup …) run clean with no preamble at all.
+//     retry, and ONLY for read-level commands: user view → "system-view",
+//     system view → "return", deep view → "return" then "system-view" —
+//     read queries land where they belong, while user-view commands
+//     (screen-length / dir / boot / startup …) run clean with no preamble
+//     at all. Write/danger commands are never retried (a false-positive
+//     error match would re-send a state-changing command twice), so a
+//     configuration script must carry its own view navigation — first
+//     line "system-view", deeper levels via quit/return.
 //   - No command dictionary: the previous six-word "user-view command"
 //     whitelist classified everything else as a configuration command and
 //     dragged user-view commands into the system view, where they always
@@ -253,7 +257,7 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 		return stdout, nil
 	}
 	if risk != RiskRead {
-		return stdout, fmt.Errorf("command %q rejected (write-level, not auto-retried to avoid double execution); align the view manually or use timdft_script", cmd)
+		return stdout, fmt.Errorf("command %q rejected (write-level, not auto-retried to avoid double execution); prepend the view navigation (e.g. system-view) to the script and resend", cmd)
 	}
 	switch state {
 	case viewUser:

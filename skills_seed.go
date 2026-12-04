@@ -1,50 +1,245 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
+	"encoding/json"
 	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 )
 
 // builtinSkillsFS holds the three telecom I&M skills shipped with TIMDFT
 // (netcfg-studio / serial-console-ops / survey-delivery-fault-kb), installed
-// into <configDir>/skills/.system/ on first run so they appear as built-in
-// system skills in the Skills page and are usable by the built-in AI panel.
+// into <configDir>/skills/.system/ so they appear as built-in system skills
+// in the Skills page and are usable by the built-in AI panel.
 
 //go:embed all:skills
 var builtinSkillsFS embed.FS
 
-// installBuiltinSkills copies every embedded skill into
-// <configDir>/skills/.system/<name>/ when it is not already present. Existing
-// installs are never overwritten (user edits stay user edits). Returns the
-// names installed this run.
+// Seed update propagation.
+//
+// The original seeder installed a skill only when its directory was absent,
+// so a skill corrected in a later release never reached an existing install:
+// the stale copy was read forever. That made content fixes inert in the field
+// (2026-12-04: serial-console-ops still described the retired AITS bridge).
+//
+// Updates now propagate, while user edits are still preserved:
+//
+//   - absent            → install
+//   - manifest matches  → the copy is verbatim vendor content, safe to update
+//   - manifest differs  → the user edited it, leave it alone
+//   - no manifest entry → legacy install of unknown provenance: keep a backup
+//     under skills/.seed-backup/ first, then update
+//
+// The manifest records the content hash at install time, which is what makes
+// "unmodified" decidable without guessing.
+const seedManifestName = ".seed-manifest.json"
+
+type seedManifest struct {
+	Version int               `json:"version"`
+	Skills  map[string]string `json:"skills"` // skill dir name → content hash
+}
+
+// installBuiltinSkills seeds or refreshes the embedded system skills. Returns
+// the names installed or updated this run.
 func installBuiltinSkills(configDir string) []string {
 	root := filepath.Join(configDir, "skills", ".system")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return nil
 	}
-	var installed []string
 	entries, err := fs.ReadDir(builtinSkillsFS, "skills")
 	if err != nil {
 		return nil
 	}
+	man := loadSeedManifest(root)
+	var changed []string
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		dst := filepath.Join(root, e.Name())
-		if _, err := os.Stat(dst); err == nil {
-			continue // already installed — keep user edits
+		name := e.Name()
+		src := "skills/" + name
+		want, err := hashEmbeddedDir(src)
+		if err != nil {
+			continue
 		}
-		if copySkillDir("skills/"+e.Name(), dst) {
-			installed = append(installed, e.Name())
-			log.Printf("Installed builtin skill: %s", e.Name())
+		dst := filepath.Join(root, name)
+		if _, err := os.Stat(dst); err != nil {
+			if copySkillDir(src, dst) {
+				man.Skills[name] = want
+				changed = append(changed, name)
+				log.Printf("Installed builtin skill: %s", name)
+			}
+			continue
+		}
+		have, err := hashDiskDir(dst)
+		if err != nil {
+			continue
+		}
+		if have == want {
+			man.Skills[name] = want // already current; adopt into the manifest
+			continue
+		}
+		recorded, tracked := man.Skills[name]
+		if tracked && recorded != have {
+			// User edits: never overwrite.
+			log.Printf("Builtin skill %s locally modified — keeping user copy", name)
+			continue
+		}
+		if !tracked {
+			if err := backupSeedDir(configDir, name, dst); err != nil {
+				log.Printf("Builtin skill %s: backup failed (%v) — keeping existing copy", name, err)
+				continue
+			}
+		}
+		if err := os.RemoveAll(dst); err != nil {
+			continue
+		}
+		if copySkillDir(src, dst) {
+			man.Skills[name] = want
+			changed = append(changed, name)
+			log.Printf("Updated builtin skill: %s", name)
 		}
 	}
-	return installed
+	saveSeedManifest(root, man)
+	return changed
+}
+
+// loadSeedManifest reads the manifest, tolerating absence or corruption.
+func loadSeedManifest(root string) seedManifest {
+	man := seedManifest{Version: 1, Skills: map[string]string{}}
+	raw, err := os.ReadFile(filepath.Join(root, seedManifestName))
+	if err != nil {
+		return man
+	}
+	var got seedManifest
+	if err := json.Unmarshal(raw, &got); err != nil || got.Skills == nil {
+		return man
+	}
+	return got
+}
+
+func saveSeedManifest(root string, man seedManifest) {
+	raw, err := json.MarshalIndent(man, "", "  ")
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(root, seedManifestName), raw, 0o644)
+}
+
+// backupSeedDir preserves a legacy install of unknown provenance before it is
+// replaced. Backups live outside .system so they are never scanned as skills.
+func backupSeedDir(configDir, name, dst string) error {
+	stamp := time.Now().Format("20060102-150405")
+	backupRoot := filepath.Join(configDir, "skills", ".seed-backup")
+	target := filepath.Join(backupRoot, name+"-"+stamp)
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		return err
+	}
+	return copyDiskDir(dst, target)
+}
+
+// copyDiskDir recursively copies an on-disk directory.
+func copyDiskDir(src, dst string) error {
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		sp := filepath.Join(src, e.Name())
+		dp := filepath.Join(dst, e.Name())
+		if e.IsDir() {
+			if err := os.MkdirAll(dp, 0o755); err != nil {
+				return err
+			}
+			if err := copyDiskDir(sp, dp); err != nil {
+				return err
+			}
+			continue
+		}
+		data, err := os.ReadFile(sp)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(dp, data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// hashEmbeddedDir hashes a skill directory inside the embedded FS.
+func hashEmbeddedDir(root string) (string, error) {
+	h := sha256.New()
+	var paths []string
+	err := fs.WalkDir(builtinSkillsFS, root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		paths = append(paths, p)
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	sort.Strings(paths)
+	for _, p := range paths {
+		data, err := fs.ReadFile(builtinSkillsFS, p)
+		if err != nil {
+			return "", err
+		}
+		rel := strings.TrimPrefix(p, root+"/")
+		h.Write([]byte(rel))
+		h.Write([]byte{0})
+		h.Write(data)
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// hashDiskDir hashes an installed skill directory the same way, so the two
+// are directly comparable.
+func hashDiskDir(root string) (string, error) {
+	h := sha256.New()
+	var paths []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		paths = append(paths, p)
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	sort.Strings(paths)
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return "", err
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return "", err
+		}
+		h.Write([]byte(filepath.ToSlash(rel)))
+		h.Write([]byte{0})
+		h.Write(data)
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // copySkillDir recursively copies one embedded skill directory to dst.

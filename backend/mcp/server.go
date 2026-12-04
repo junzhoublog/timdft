@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/junzhoublog/timdft/backend/log"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -286,6 +287,10 @@ type Server struct {
 	// replacement flow (s.mu alone only guards the map, and Kill/Wait may
 	// block, so they must not run under s.mu).
 	previewMu sync.Mutex
+	// argSchemas records each tool's inferred input schema so the argument
+	// normalization middleware can repair client-side type drift (argnorm.go).
+	argMu      sync.RWMutex
+	argSchemas map[string]*jsonschema.Schema
 }
 
 // TokenInfo is the stored form of one client token.
@@ -338,7 +343,9 @@ func (s *Server) Start(port int, allowRemote bool) error {
 		Name:    "TIMDFT",
 		Version: "1.0.0",
 	}, nil)
-	srv.AddReceivingMiddleware(recoverMiddleware)
+	// Normalization runs inside recoverMiddleware so a panic while repairing
+	// arguments is still contained, and before the SDK validates them.
+	srv.AddReceivingMiddleware(recoverMiddleware, s.normalizeArgsMiddleware)
 	s.registerTools(srv)
 
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {

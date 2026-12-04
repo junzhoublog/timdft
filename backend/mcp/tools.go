@@ -14,6 +14,7 @@ import (
 // are always available; side effects are governed by the approval policy
 // (gateExec) and every call is audited.
 func (s *Server) registerTools(srv *mcp.Server) {
+	s.resetArgSchemas()
 	connectionsDesc := "List saved SSH connection profiles with safe metadata only. Use connectionId with connect."
 	sessionsDesc := "List SSH sessions. Pass sessionId to exec_command."
 	if s.execMode() == ModeForeground {
@@ -21,43 +22,43 @@ func (s *Server) registerTools(srv *mcp.Server) {
 		sessionsDesc = "List all text-terminal sessions, including local, WSL, SSH, telnet, mosh, serial and TCP. Use id as session_id with the foreground tools."
 	}
 	// ── Discovery group ─────────────────────────────────────────────
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "list_connections",
 		Description: connectionsDesc,
 	}, s.toolListConnections)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "list_sessions",
 		Description: sessionsDesc,
 	}, s.toolListSessions)
 
 	// ── Exec group ──────────────────────────────────────────────────
 	if s.execMode() == ModeForeground {
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name:        "connect",
 			Description: "Open a visible terminal from connection_id in list_connections (SSH, local, WSL, telnet, mosh, serial or TCP). Without a saved profile, set type=local or wsl and optionally shell_path. Returns session_id; wait for connected status in list_sessions before executing.",
 		}, s.toolConnectTerminal)
 	} else {
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name:        "connect",
 			Description: "Open a background SSH session from a saved connectionId in list_connections. The user can view the terminal in the MCP sessions menu. Wait for connected status in list_sessions before executing.",
 		}, s.toolConnect)
 	}
 
 	if s.execMode() != ModeForeground {
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name: "exec_command",
 			Description: "Run a shell command on a remote host over an existing connected uniTerm SSH session (non-interactive; separate stdout/stderr; real exit code). " +
 				"Prefer this over writing into the user's terminal. Long-running commands (longer than ~20s) return a commandId you can poll with get_command_output. " +
 				"Each command may require user approval in the uniTerm window.",
 		}, s.toolExecCommand)
 
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name:        "get_command_output",
 			Description: "Fetch output (and status) of a command started by exec_command, by commandId. Supports paging via offset. Use for long-running commands.",
 		}, s.toolGetCommandOutput)
 
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name:        "interrupt_command",
 			Description: "Send a signal (SIGINT/SIGTERM/SIGKILL) to a still-running command started via exec_command.",
 		}, s.toolInterruptCommand)

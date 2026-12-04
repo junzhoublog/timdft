@@ -62,6 +62,8 @@ create_source: super-agent-skill-creator
   - >60 行或多设备（堆叠每台一段、批量场景）：写成 `.txt` 文件交付。
 - 回复末尾提醒一句：生成的配置是草稿，上生产前先在实验环境验证。
 
+**交给 `timdft_script` 执行时的适配（不改本技能输出口径）**：上面的「不带 system-view/return 包裹」是**交付给人工粘贴**的口径——人自己先敲 `system-view`。若脚本改由 TIMDFT 的 `timdft_script` 下发，**执行方必须在脚本首行补 `system-view`**：写命令不做自动视图对齐（防重复执行），从用户视图起步会撞 `% Unrecognized command` 且剩余行不再执行。深层视图切换按脚本自身的 `quit`/`return` 走；save 仍单独走 `timdft_save_gate`。详见 serial-console-ops 技能「写命令必须自带视图导航」。
+
 ## 红线
 
 - 三厂商命令**绝不混用**；拿不准的差异查 `references/syntax-rules.md` 差异对照表。

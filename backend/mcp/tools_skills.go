@@ -13,12 +13,12 @@ import (
 // survey-delivery-fault-kb) are readable through MCP so an external agent
 // can consult their rules (e.g. the five-step configuration discipline).
 func (s *Server) registerSkillTools(srv *mcp.Server) {
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_skill_list",
 		Description: "List the skills installed in TIMDFT (built-in telecom I&M skills plus user skills): name, description, whether built-in, reference/script counts.",
 	}, s.toolSkillList)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_skill_read",
 		Description: "Read a file inside an installed skill (SKILL.md by default, or a references/… path from timdft_skill_list). Used to consult a skill's rules before acting.",
 	}, s.toolSkillRead)

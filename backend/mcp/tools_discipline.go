@@ -14,7 +14,7 @@ import (
 // tool group: script execution with dry-run plans, first-login backups,
 // per-day operation logs and the save gate.
 func (s *Server) registerDisciplineTools(srv *mcp.Server) {
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_script",
 		Description: "Execute a NetCfg-style command script on a network-device session " +
 			"(serial/telnet/SSH-to-vendor). dry_run (default true) only parses the script and " +
@@ -24,19 +24,19 @@ func (s *Server) registerDisciplineTools(srv *mcp.Server) {
 			"sent verbatim. Save lines are never executed here — run them through timdft_save_gate.",
 	}, s.toolTimdftScript)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_backup",
 		Description: "Back up the device's running configuration (display current-configuration) " +
 			"to the backups directory and return the file path. On serial/telnet sessions the " +
 			"first command execution also auto-backs-up when no backup exists yet.",
 	}, s.toolTimdftBackup)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "timdft_audit",
 		Description: "Read the tail of today's TIMDFT operation log (operations-YYYYMMDD.log).",
 	}, s.toolTimdftAudit)
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_save_gate",
 		Description: "Send the save command on its own — never inside a script. " +
 			"Automatically detects the current view: if the terminal sits in a " +

@@ -181,6 +181,8 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **现场修复（v1.2.1 / v1.2.2 / v1.2.3）**：① 审计日志截断 bug——`OpsLog.Append` 改 O_APPEND 追加模式（并发写入不再互相覆盖），补 20 路并发回归测试；② save 闸门视图检测——save_gate 先 capture 提示符，配置视图自动先发 `return`；③ **全命令视图对齐（view.go）**——任何命令（脚本行或单命令）下发前 capture 提示符推断实际视图：save/return/quit 等用户视图命令在配置视图 → 自动先发 `return`；interface/vlan 等配置命令在用户视图 → 自动先发 `system-view`；display 等全视图命令不动。批量刷配置可从任意视图状态安全执行。
 
+> **口径更正（2026-12-04，v1.5.6）**：上述③的「全命令视图对齐」表述不准确，已被真机实测推翻。实际实现是「**探发优先、被拒才爬升**」，且**只对只读命令重试**；写命令一律不自动重试（防厂商报错误判把 `undo` 发两遍），配置脚本必须首行自带 `system-view`。详见下方踩坑记录六。
+
 **M3 完成记录（2026-12-02，v1.3.0）——知识库 + TeleAgent 对接**
 
 | 能力 | 实现位置 | 说明 |
@@ -255,5 +257,79 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 **发布记录**：v1.5.5 已 push（至 `d89b386`）并建 GitHub Release（Latest，非 draft/prerelease），三资产齐：安装包 19540261 B、exe 19092992 B、checksums.txt 170 B。发布后已重启加载新版。
 
 **发布产物真机冒烟已通过**（补上最后一环：此前复验跑在 UPX 压缩前的构建上）：运行中 exe 的 SHA256 `3b5333…` 与已发布 checksums.txt 逐字一致，确认就是发布产物本身。① 备份 4035 字节 / 208 行 / 页脚残留 0，与复验基准 `H3C_20261204-120652.cfg` **逐行比对完全一致**；② dry_run 分级 6 行全对（`int`/`shut`/`un`→write，`more`→read，tab 分隔 `reset`/`reboot`→danger，has_danger=true）。UPX 无损压缩未改变任何行为，发布闭环完成。
+
+**现场使用视角专项（2026-12-04，v1.5.6）**
+
+前三轮审的是代码正确性（安全 / 架构 / 设备操作链路）。这轮换视角：**不找代码 bug，找现场交付与排障工作流的缺环**。结论是三项互相依赖的缺陷，其中一项把核心能力整条堵死。
+
+**踩坑记录四：MCP 参数被字符串化，配置一行都发不出去（阻断级）**
+
+此前只把它当"客户端小毛病"，规避方式是省略参数用默认值——**这个规避恰恰掩盖了致命后果**。实测复现：
+
+```
+timdft_script(dry_run=true) →
+validating /properties/dry_run: type: true has type "string", want one of "null, boolean"
+```
+
+推理链：`dry_run` 默认 true（只解析计划）→ 唯一能真正执行的方式是显式传 false → 客户端把 false 也序列化成字符串 → schema 校验拒绝 → **只能省略 → 永远默认 true → 永远空跑**。即五步法第 3 步「逐行执行」整条不可达，`timdft_script` 这个配置交付核心工具通过该客户端**完全失效**。整数同理（`lines`/`timeout_ms`/`tail_lines` 全不可传）。
+
+修法（`backend/mcp/argnorm.go`）：加接收中间件，在 SDK 校验**之前**重写原始 arguments。要点：
+- 由**各工具自己推断出的 input schema** 驱动（`jsonschema.For[In]`），不是参数名词典——覆盖全部 18 个工具与后续新增工具，符合"通用动态方案优于硬编码"的口径
+- 只归位「schema 声明为布尔/整数/浮点、实际到达为字符串」的值；**已满足 schema 的一律不改写**，真字符串字段不受影响；支持 anyOf 可空、嵌套对象与数组递归；反向漂移（声明字符串却到达裸数字）也归位
+- 解析失败一律保持原样，让 SDK 报出原始准确错误，不掩盖问题
+- 注册点用 `addTool(s, srv, …)` 包装 `mcp.AddTool` 记录 schema（37 处）。**注意 Go 不支持泛型方法**，包装器只能是泛型函数；批量替换时须排除包装器自身，否则内部调用被改成自调用 → 无限递归
+
+**踩坑记录五：内嵌技能更新永远触达不了已安装副本**
+
+`installBuiltinSkills` 原逻辑：`os.Stat(dst)` 成功即 `continue`（"保留用户编辑"）。技能虽 `//go:embed all:skills` 内嵌，但**只在首次运行种一次**。后果：技能内容在新版里改好了，老用户仍永远读旧副本——**任何技能内容修复对现场完全失效**。这意味着若不先修种子机制，本轮技能改写做了也白做。
+
+修法（`skills_seed.go`）：内容哈希清单 `.system/.seed-manifest.json` 记录安装时哈希，使"未经改动"可判定：
+
+| 状态 | 判定 | 动作 |
+|---|---|---|
+| 目录不存在 | 新装 | 安装并记哈希 |
+| 清单哈希 == 磁盘哈希 | 未经用户改动的厂商副本 | 安全更新到内嵌新版 |
+| 清单哈希 != 磁盘哈希 | 用户编辑过 | **保留不动**，记日志 |
+| 无清单记录 | 历史安装，provenance 未知 | 先备份到 `skills/.seed-backup/<名>-<时间戳>/` 再更新 |
+
+备份目录点前缀，`scanDir` 跳过，不会被误收成技能（已加测试断言）。
+
+**技能工具链过时（P0 内容缺陷）**
+
+`serial-console-ops` 整篇为**已退役的 AITS 桥**而写：`aits_serial_status/ports/open/cmd/send/read/script`、`aits_kb_search/show`、`aits_audit`、`aits_ai.exe --cmd`、7566 监听检查、`kb.py` 三级降级、依赖 Node.js 的 `tools/drawio/cli.mjs`——在 TIMDFT 中**全部不存在**。技能是给 AI 读的指令，照做即走错路。更麻烦的是它与内置自动化**重复冲突**：教 AI 手工关分页、手工分三段发 y 保存、手工首登备份，而这些程序已原生实现。
+
+改写口径：工具层全换 TIMDFT 原生工具；新增「已由程序原生实现、不要手工重复」一节（自动翻页 / 首登备份 / 只读命令视图重试 / 保存多段交互 / 报错即停 / 写命令缩写防护）；**厂商通用知识全部保留**（五步法、华为 VRP 实操要点、蓝牙 SPP 认口、CH340 驱动案例、WEB 后备、慢链路截断教训）。新增 `references/timdft-tool-reference.md` 与 `references/backup-pagination.md`。知识库技能改为 TIMDFT 中优先 `timdft_kb_*` 五工具、CLI 降为兜底并给命令对照表。
+
+**验证**：新增 4 组参数归位测试（含端到端证明中间件早于校验生效）+ 6 组种子测试（新装 / 幂等 / 厂商更新触达 / 保留用户编辑 / 历史安装备份 / 备份不被误扫）。全量测试通过，仅剩 3 项 WSL 环境依赖失败（基线一致）。
+
+不依赖设备的归位验证：`timdft_audit` 传 `lines=5` 精确返回 5 行；`timdft_script` 传 `dry_run=true` 正常出计划（exec 2 / save 1，save 正确摘出）；传 `dry_run=false` **不再被 schema 拒绝**，进入执行分支并尝试下发（dummy 会话报 session not found，属预期）。种子更新真机确认：清单已建、两个历史副本已备份、`skill_read` 经 MCP 读到的已是新内容与新参考文件。
+
+**真机字节下发验证（已完成）**：CH340 适配器一度进入硬件故障态——OS 层直接用 `[System.IO.Ports.SerialPort]` 开 COM4 同样报 device not functioning，而 PnP 枚举正常、错误码 0，确认非软件占用；**用户物理重插 USB 线后恢复**（AI 无法代做）。随后在 H3C Comware（COM4@9600）上跑通全链路：
+
+| 步骤 | 脚本 | 结果 |
+|---|---|---|
+| 只读执行 | `display clock`（`dry_run=false`） | 实际下发，回显 `00:28:43 UTC Thu 01/07/2021`，提示符回归 |
+| 写命令无导航 | `interface GigabitEthernet0/0/1` + `description …` | `% Unrecognized command`，报 rejected (write-level, not auto-retried)，剩余行不执行 |
+| 写命令带导航 | 首行 `system-view` + 同上两行 | 三行全成功，视图 `<H3C>` → `[H3C]` → `[H3C-GigabitEthernet0/0/1]` |
+| 回读验证 | `display current-configuration interface …` | `description TIMDFT-VERIFY` 已落地 |
+| 回退 | `system-view` + `interface …` + `undo description` + `return` | 回读确认该行消失、其余配置原样，**全程未 save** |
+
+**更正后重建的 v1.5.6 二进制上复跑同一链路**（用户重新接好 COM4 后）：`display version` 验明正身为 H3C MSR1000 / Comware 9.1.041 R9119P12；只读执行、无导航写命令被拒（新文案 `prepend the view navigation (e.g. system-view) to the script and resend` 在线确认）、带 `system-view` 三行成功、回读落地、`undo description` 回退后与基准逐行一致，全程未 save。种子机制二次确认：`netcfg-studio` 命中「清单==磁盘」的安全更新路径（无需备份），落盘副本与源码 SHA256 一致，执行侧适配说明已可经 `skill_read` 读到。
+
+**踩坑记录六：写命令不自动对齐视图，而文档一直说会自动对齐**
+
+上表第二行不是偶发故障，是设计行为与文档口径长期不一致。`view.go` 的实际语义：
+
+- 探发优先（probe first），命令按原样下发，回显即回执；
+- 仅当回显命中厂商报错标记时爬升重试一次，**且仅限 `risk == RiskRead`**；
+- 写命令不重试的理由是正确的：`LooksLikeVendorError` 一旦误判，重试会把改状态的命令（尤其 `undo`）发两遍；
+- 刻意**不用命令词典**判定该进哪个视图（历史上六词白名单把用户视图命令拖进系统视图，MSR1000 console 上 `screen-length disable` 连续失败三次）；
+- 例外：`save` / `reboot` / `reload` 事前对齐到用户视图（它们在任何视图都会弹 Y/N，探发会挂住 30s job）；`quit` / `return` 按字面执行。
+
+两者叠加的后果：**写命令从用户视图发出去撞墙一次就被放弃**，而 README、蓝图 v1.2.3 记录、以及本轮新写的技能都写着「脚本不必自带 system-view，程序自动对齐」——AI 照做即一行都配不上。更隐蔽的是它与 NetCfg Studio 的生成铁律（不带 system-view/return 包裹，用户实测口径）叠加后看起来「天经地义」，实际缺了执行侧的适配环节。
+
+处置：**只改文档，不改代码**。不重试是安全取舍，不应为了便利放开；统一更正 README / 蓝图 / SKILL.md / tool-reference 的表述，serial-console-ops 新增「写命令必须自带视图导航」整节（含真机反例与正例），netcfg-studio 补「交给 `timdft_script` 执行时首行补 `system-view`」的适配说明——**生成口径保持不变**，适配责任落在执行侧。`timdft_script` 报错文案里的「or use timdft_script」提示有歧义（脚本行同样走 `execNetdevCommand`，不带导航一样被拒），已改为「prepend the view navigation (e.g. system-view) to the script and resend」，`view.go` 头部注释同步补上「仅只读命令重试」的限定。**执行行为零改动**。
+
+**本轮识别但未做的工作流缺环（P1/P2，待用户定优先级）**：无配置比对工具（五步法第 4 步回读验证与误改恢复全靠人工比对）、会话重启即丢、无批量多设备下发、无结构化 ping/tracert 诊断、接入不自动关分页、技能内置 2.1MB Node 版 drawio 与原生绘图工具重复。另：写命令事前对齐（不靠重试、不靠词典，例如按脚本首行导航声明推断目标视图）属安全取舍，需用户拍板后再动。
 
 > AI生成

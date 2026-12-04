@@ -200,7 +200,7 @@ func (s *Server) execMode() string {
 // registerJobTools installs the uniterm_* toolset for the configured mode.
 func (s *Server) registerJobTools(srv *mcp.Server) {
 	if s.execMode() == ModeForeground {
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name: "uniterm_exec",
 			Description: "Run a command by typing it into the user's live terminal. Works on any connected terminal (SSH, local, telnet, serial). " +
 				"Completion requires a shell completion signal with exit code. Silence never means completion; unsupported shells wait for timeout. " +
@@ -208,26 +208,26 @@ func (s *Server) registerJobTools(srv *mcp.Server) {
 				"A new command on the same session automatically stops a timed-out or long-running previous one (state killed) instead of failing busy. " +
 				"Check the screen with uniterm_capture first when the command may hit an interactive prompt, and answer prompts with uniterm_send_key.",
 		}, s.toolUnitermExecFg)
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name:        "uniterm_exec_result",
 			Description: "Fetch output (and status) of a job started by uniterm_exec, by job_id. Supports paging via offset. Output is the screen-resolved terminal text — no escape sequences, no duplicated redraw lines.",
 		}, s.toolUnitermResult)
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name:        "uniterm_interrupt",
 			Description: "Stop a still-running job started by uniterm_exec (detaches the job watcher; the command itself may need ctrl_c via uniterm_send_key).",
 		}, s.toolUnitermInterrupt)
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name: "uniterm_capture",
 			Description: "Take an instant snapshot of a live session's terminal screen — what the user currently sees, redraw-resolved, no escape sequences. " +
 				"Read-only. Use to check the current state, to SEE an interactive prompt (password, y/n, confirmation) before answering it with uniterm_send_key, " +
 				"or to inspect a still-running command's progress.",
 		}, s.toolUnitermCapture)
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name: "uniterm_collect_output",
 			Description: "Wait for further output from a live terminal without sending a command. " +
 				"Returns the original job_id when available, preserving buffered output. Waits for completion or timeout, never silence.",
 		}, s.toolUnitermCollect)
-		mcp.AddTool(srv, &mcp.Tool{
+		addTool(s, srv, &mcp.Tool{
 			Name: "uniterm_send_key",
 			Description: "Type text or send a control key into a live session's terminal. ONLY send keys when you can SEE the prompt via uniterm_capture first — never blind-type. " +
 				"control=ctrl_c interrupts the running command; ctrl_d sends EOF; enter presses Enter alone. With input, send_enter (default true) appends Enter.",
@@ -235,16 +235,16 @@ func (s *Server) registerJobTools(srv *mcp.Server) {
 		return
 	}
 
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name: "uniterm_exec",
 		Description: "Run a command on a connected SSH session over a separate non-PTY exec channel: real exit code, separate stdout/stderr, the user's terminal is untouched. " +
 			"SSH sessions only. Waits up to timeoutMs, then returns an async job_id to poll. Poll with uniterm_exec_result(job_id), stop with uniterm_interrupt(job_id).",
 	}, s.toolUnitermExecBg)
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "uniterm_exec_result",
 		Description: "Fetch output (and status/exit code) of a job started by uniterm_exec, by job_id. Supports paging via offset.",
 	}, s.toolUnitermResult)
-	mcp.AddTool(srv, &mcp.Tool{
+	addTool(s, srv, &mcp.Tool{
 		Name:        "uniterm_interrupt",
 		Description: "Stop a still-running job started by uniterm_exec (SIGINT/SIGTERM/SIGKILL for background jobs).",
 	}, s.toolUnitermInterrupt)

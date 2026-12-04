@@ -73,7 +73,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 
 ## 交付能力：AI 改配置，纪律兜底
 
-- **视图自动对齐**：改配置前自动识别当前视图（用户/系统/接口/policy 深层视图），命令与视图不符时自动 `return`/`system-view` 对齐再下发——从任何视图状态开始刷配置都不撞 unrecognized command
+- **只读命令视图自动重试**：按原样探发，被设备拒绝后自动换视图重试一次（用户视图→`system-view`，系统视图→`return`，深层→`return` 再 `system-view`），`display` 类查询从任何视图都能跑通。**写命令刻意不自动重试**（防厂商报错误判把 `undo` 发两遍），配置脚本需首行显式带 `system-view`；`save`/`reboot`/`reload` 由程序事前对齐到用户视图
 - **脚本纪律引擎**（`timdft_script`）：NetCfg 口径脚本，`dry_run` 默认开（先出执行计划）、`#`/`!` 注释跳过、单独 `y` 确认行、**逐行下发核对回显、厂商报错即停**，返回已执行/失败/剩余清单
 - **风险分级闸门**：reboot / reset saved-configuration / delete /unreserved / erase / format 等高危命令强制弹窗确认；save 等写级命令走写审批——审批策略四档可调（全部确认/写确认/高危确认/免确认）
 - **save 闸门**（`timdft_save_gate`）：save 永不混入批量脚本，单独确认下发；设备 Y/N 二次提问毫秒级自动应答
