@@ -254,4 +254,6 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 
 **发布记录**：v1.5.5 已 push（至 `d89b386`）并建 GitHub Release（Latest，非 draft/prerelease），三资产齐：安装包 19540261 B、exe 19092992 B、checksums.txt 170 B。发布后已重启加载新版。
 
+**发布产物真机冒烟已通过**（补上最后一环：此前复验跑在 UPX 压缩前的构建上）：运行中 exe 的 SHA256 `3b5333…` 与已发布 checksums.txt 逐字一致，确认就是发布产物本身。① 备份 4035 字节 / 208 行 / 页脚残留 0，与复验基准 `H3C_20261204-120652.cfg` **逐行比对完全一致**；② dry_run 分级 6 行全对（`int`/`shut`/`un`→write，`more`→read，tab 分隔 `reset`/`reboot`→danger，has_danger=true）。UPX 无损压缩未改变任何行为，发布闭环完成。
+
 > AI生成
