@@ -26,9 +26,15 @@ const (
 
 // Default caps; the MCP layer can override per call.
 const (
-	DefaultHardLimit     = 5 * time.Minute
-	DefaultMaxOutput     = 64 * 1024
-	defaultOutputCap     = DefaultMaxOutput * 4
+	DefaultHardLimit = 5 * time.Minute
+	DefaultMaxOutput = 64 * 1024
+	// defaultOutputCap bounds each stream buffer. A full device configuration
+	// read-back can exceed the old 256 KiB (DefaultMaxOutput*4); losing the tail
+	// silently made config_diff report a false "identical" and stored a
+	// truncated baseline. 1 MiB covers real configs while keeping the worst
+	// case bounded (8 concurrent jobs x 2 streams x 1 MiB = 16 MiB). Overflow
+	// is still counted in Job.dropped and refused by the config paths.
+	defaultOutputCap     = DefaultMaxOutput * 16
 	defaultJobTTL        = 10 * time.Minute
 	defaultMaxConcurrent = commandlimit.Default
 
@@ -85,6 +91,12 @@ type Job struct {
 	createdAt time.Time
 	observe   bool
 	released  bool // guarded by Registry.mu
+	// dropped counts bytes discarded because a stream buffer hit
+	// defaultOutputCap. Non-zero means the capture is INCOMPLETE and the lost
+	// tail cannot be recovered by re-polling: a configuration backup or
+	// read-back must refuse to act on it instead of treating a truncated
+	// capture as the whole configuration.
+	dropped int64
 }
 
 // Snapshot returns a consistent copy of the current output/state.
@@ -96,6 +108,15 @@ func (j *Job) Snapshot() (stdout, stderr []byte, exitCode int, state string, err
 	errOut := make([]byte, len(j.stderr))
 	copy(errOut, j.stderr)
 	return out, errOut, j.exitCode, j.state, j.err
+}
+
+// DroppedBytes reports how many output bytes this job discarded when a stream
+// buffer filled. Non-zero means the captured output is incomplete and the
+// missing tail is unrecoverable by re-polling.
+func (j *Job) DroppedBytes() int64 {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.dropped
 }
 
 func (j *Job) setState(state string, exitCode int, err error) bool {
@@ -116,9 +137,13 @@ func (j *Job) setState(state string, exitCode int, err error) bool {
 }
 
 func (j *Job) appendLocked(dst *[]byte, b []byte) {
-	// Keep a stable prefix so byte offsets remain valid throughout polling.
 	remaining := defaultOutputCap - len(*dst)
+	if remaining <= 0 {
+		j.dropped += int64(len(b))
+		return
+	}
 	if len(b) > remaining {
+		j.dropped += int64(len(b) - remaining)
 		b = b[:remaining]
 	}
 	*dst = append(*dst, b...)
@@ -660,6 +685,27 @@ func (r *Registry) Collect(sessionID string, timeout time.Duration) (*Job, bool)
 	job.waitUntil = time.Now().Add(timeout)
 	job.mu.Unlock()
 	return job, true
+}
+
+// FinishedLatestJobID returns the session's latest foreground job id when that
+// job has already finished, else "". Collect cannot resume a finished job (its
+// taps are unsubscribed), so it starts a fresh observer; this lets the caller
+// still point at the completed result, which stays pollable until TTL expiry,
+// instead of losing it behind a new empty observer.
+func (r *Registry) FinishedLatestJobID(sessionID string) string {
+	r.mu.Lock()
+	job := r.jobs[r.latest[sessionID]]
+	r.mu.Unlock()
+	if job == nil {
+		return ""
+	}
+	job.mu.Lock()
+	finished := job.finished
+	job.mu.Unlock()
+	if !finished {
+		return ""
+	}
+	return job.ID
 }
 
 // Lookup returns the job for polling.

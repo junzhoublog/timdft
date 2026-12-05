@@ -98,6 +98,26 @@ var netdevWriteVerbs = []string{
 	"copy", "move", "rename", "mkdir", "rmdir", "delete",
 }
 
+// netdevReadVerbs are read-only command heads. They exist to detect an
+// abbreviation that is AMBIGUOUS between a read and a write verb: "sh" prefixes
+// both "show" (read) and "shutdown" (write). Grading every "sh version" as a
+// write command demanded confirmation for a harmless read; grading "sh" as a
+// read everywhere would instead let an H3C interface-view "sh" (= shutdown)
+// run unconfirmed. The ambiguity is resolved by CLI family at the call site.
+var netdevReadVerbs = []string{
+	"show", "display", "dir", "more", "type", "cat", "pwd",
+	"ping", "tracert", "traceroute",
+}
+
+// prefixesVerb reports whether head is verb itself or a unique-prefix-style
+// abbreviation of it (same >=2 rune rule as the write matcher).
+func prefixesVerb(head, verb string) bool {
+	if head == verb {
+		return true
+	}
+	return len(head) >= 2 && len(head) < len(verb) && strings.HasPrefix(verb, head)
+}
+
 func isNetdevWrite(low string) bool {
 	head := low
 	if i := strings.IndexByte(low, ' '); i >= 0 {
@@ -129,8 +149,19 @@ func splitSegments(cmd string) []string {
 }
 
 // ClassifyNetdevCommand grades a command line typed on a network-device CLI.
-// Per-segment, worst class wins.
+// Per-segment, worst class wins. Without a CLI family it stays conservative:
+// an ambiguous abbreviation such as "sh" keeps the write grade.
 func ClassifyNetdevCommand(cmd string) Risk {
+	return ClassifyNetdevCommandFamily(cmd, false)
+}
+
+// ClassifyNetdevCommandFamily is ClassifyNetdevCommand with the CLI family
+// supplied by the caller (derived from the prompt style). ciscoStyle selects
+// the Cisco/Ruijie/ZTE vocabulary, where an abbreviation that also prefixes a
+// read-only verb is a read command ("sh" = show). On Huawei/H3C the same
+// letters can be the unique abbreviation of a write verb ("sh" = shutdown),
+// so the conservative write grade is kept there.
+func ClassifyNetdevCommandFamily(cmd string, ciscoStyle bool) Risk {
 	overall := RiskRead
 	for _, seg := range splitSegments(cmd) {
 		// Collapse every whitespace run to one space. The verb/phrase matchers
@@ -146,8 +177,27 @@ func ClassifyNetdevCommand(cmd string) Risk {
 			return RiskDangerous
 		}
 		if isNetdevWrite(low) {
+			if ciscoStyle && ambiguousReadAbbrev(low) {
+				continue
+			}
 			overall = RiskWrite
 		}
 	}
 	return overall
+}
+
+// ambiguousReadAbbrev reports whether the segment's head also prefixes a
+// read-only verb, i.e. the write match is an abbreviation collision rather
+// than a clear configuration command.
+func ambiguousReadAbbrev(low string) bool {
+	head := low
+	if i := strings.IndexByte(low, ' '); i >= 0 {
+		head = low[:i]
+	}
+	for _, v := range netdevReadVerbs {
+		if prefixesVerb(head, v) {
+			return true
+		}
+	}
+	return false
 }

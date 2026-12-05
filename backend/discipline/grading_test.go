@@ -88,3 +88,43 @@ func TestClassifyNetdevCommand(t *testing.T) {
 		}
 	}
 }
+
+// "sh" prefixes both "show" (read) and "shutdown" (write). On a Cisco/Ruijie
+// CLI it is show and must not demand confirmation; on Huawei/H3C the same
+// letters can be the unique abbreviation of shutdown, so the conservative
+// write grade is kept. The family-free classifier stays conservative.
+func TestClassifyNetdevCommandFamilyAmbiguousAbbrev(t *testing.T) {
+	cases := []struct {
+		cmd        string
+		ciscoStyle bool
+		want       Risk
+	}{
+		{"sh version", true, RiskRead},
+		{"sh run", true, RiskRead},
+		{"show running-config", true, RiskRead},
+		{"mo flash:/x", true, RiskRead}, // more, not move
+		// Exact / unambiguous write verbs stay write on BOTH families.
+		{"shutdown", true, RiskWrite},
+		{"shut", true, RiskWrite},
+		{"interface GigabitEthernet0/0/1", true, RiskWrite},
+		{"save", true, RiskWrite},
+		// Huawei/H3C: ambiguous abbreviation keeps the write grade.
+		{"sh", false, RiskWrite},
+		{"sh version", false, RiskWrite},
+		{"shutdown", false, RiskWrite},
+		{"mo flash:/x", false, RiskWrite},
+		// Danger is never relaxed by the family.
+		{"reboot", true, RiskDangerous},
+		{"reset saved-configuration", true, RiskDangerous},
+		{"reboot", false, RiskDangerous},
+	}
+	for _, c := range cases {
+		if got := ClassifyNetdevCommandFamily(c.cmd, c.ciscoStyle); got != c.want {
+			t.Errorf("ClassifyNetdevCommandFamily(%q, cisco=%v) = %v, want %v", c.cmd, c.ciscoStyle, got, c.want)
+		}
+	}
+	// The family-free entry point must remain the conservative one.
+	if got := ClassifyNetdevCommand("sh version"); got != RiskWrite {
+		t.Errorf("ClassifyNetdevCommand must stay conservative, got %v", got)
+	}
+}

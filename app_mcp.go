@@ -67,14 +67,14 @@ func (a *App) ensureMCPServer() *mcp.Server {
 			Capture:         a.CaptureScreen,
 			SendKey:         a.SendKey,
 			Collect:         a.StartForegroundCapture,
-SessionShell:    a.mcpSessionShell,
-			DeviceName:       a.mcpDeviceName,
-			OpsLogDir:        a.mcpOpsDir,
-			BackupsDir:       a.mcpBackupsDir,
-			SkillsList:       a.mcpListSkills,
-			SkillRead:        a.mcpReadSkill,
-			DrawioDir:        a.mcpDrawioDir,
-			DrawioOutputDir:  a.mcpDrawioOutputDir,
+			SessionShell:    a.mcpSessionShell,
+			DeviceName:      a.mcpDeviceName,
+			OpsLogDir:       a.mcpOpsDir,
+			BackupsDir:      a.mcpBackupsDir,
+			SkillsList:      a.mcpListSkills,
+			SkillRead:       a.mcpReadSkill,
+			DrawioDir:       a.mcpDrawioDir,
+			DrawioOutputDir: a.mcpDrawioOutputDir,
 		}
 		a.mcpServer = mcp.NewServer(env)
 	})
@@ -375,7 +375,11 @@ func vendorHostname(prompt string) string {
 		return strings.TrimSuffix(strings.TrimPrefix(p, "<"), ">")
 	case strings.HasPrefix(p, "["):
 		inner := strings.TrimPrefix(strings.TrimSuffix(p, "]"), "[")
+		// Huawei commit-mode prompt "[*HUAWEI]" and edit-mode "[~HUAWEI]" both
+		// carry a marker prefix; without stripping "*" the same device gets a
+		// second identity and its backups drift apart.
 		inner = strings.TrimPrefix(inner, "~")
+		inner = strings.TrimPrefix(inner, "*")
 		if i := strings.Index(inner, "-"); i > 0 {
 			head := inner[:i]
 			if strings.Contains(inner[i+1:], "/") || strings.Contains(inner[i+1:], "Gigabit") {
@@ -1362,6 +1366,25 @@ func (a *App) PollForeground(jobID string, offset, max int) (stdout, stderr []by
 		out = out[:max]
 	}
 	return out, errOut, code, st, jerr
+}
+
+// JobDroppedBytes reports output bytes a job discarded when its stream buffer
+// filled. Configuration backup / read-back paths use it to refuse an
+// incomplete capture instead of silently storing or comparing a truncated
+// configuration (which would make config_diff report a false "identical").
+func (a *App) JobDroppedBytes(jobID string) int64 {
+	job, ok := a.jobRegistry().Lookup(jobID)
+	if !ok {
+		return 0
+	}
+	return job.DroppedBytes()
+}
+
+// FinishedLatestJobID returns the session's latest foreground job id when it
+// has already finished, so uniterm_collect_output can hand back the completed
+// result alongside the fresh observer it had to start.
+func (a *App) FinishedLatestJobID(sessionID string) string {
+	return a.jobRegistry().FinishedLatestJobID(sessionID)
 }
 
 // StartForegroundCapture passively collects terminal output using the same

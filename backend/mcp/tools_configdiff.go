@@ -43,20 +43,20 @@ func (s *Server) registerConfigDiffTool(srv *mcp.Server) {
 // ── Inputs / outputs ──────────────────────────────────────────────────
 
 type configDiffIn struct {
-	SessionID   string `json:"session_id,omitempty" jsonschema:"session id from list_sessions; used for the live read-back and to locate the device's backups"`
-	LeftFile    string `json:"left_file,omitempty" jsonschema:"baseline side: path to a .cfg or any configuration text file"`
-	RightFile   string `json:"right_file,omitempty" jsonschema:"current side: path to a .cfg or any configuration text file"`
-	LeftText    string `json:"left_text,omitempty" jsonschema:"baseline side: inline configuration text"`
-	RightText   string `json:"right_text,omitempty" jsonschema:"current side: inline configuration text"`
-	UseBackup   string `json:"use_backup,omitempty" jsonschema:"which backup of the session's device to use as the baseline: first (oldest, default) or latest"`
-	ReadCommand string `json:"read_command,omitempty" jsonschema:"read-only command for the live read-back (default 'display current-configuration'; Cisco/Ruijie use 'show running-config')"`
-	Section     string `json:"section,omitempty" jsonschema:"restrict the comparison to one block, e.g. 'interface GigabitEthernet0/0/1'"`
-	KeepVolatile *bool `json:"keep_volatile,omitempty" jsonschema:"keep the normally-ignored capture stamps and version banners (default false)"`
+	SessionID    string `json:"session_id,omitempty" jsonschema:"session id from list_sessions; used for the live read-back and to locate the device's backups"`
+	LeftFile     string `json:"left_file,omitempty" jsonschema:"baseline side: path to a .cfg or any configuration text file"`
+	RightFile    string `json:"right_file,omitempty" jsonschema:"current side: path to a .cfg or any configuration text file"`
+	LeftText     string `json:"left_text,omitempty" jsonschema:"baseline side: inline configuration text"`
+	RightText    string `json:"right_text,omitempty" jsonschema:"current side: inline configuration text"`
+	UseBackup    string `json:"use_backup,omitempty" jsonschema:"which backup of the session's device to use as the baseline: first (oldest, default) or latest"`
+	ReadCommand  string `json:"read_command,omitempty" jsonschema:"read-only command for the live read-back (default 'display current-configuration'; Cisco/Ruijie use 'show running-config')"`
+	Section      string `json:"section,omitempty" jsonschema:"restrict the comparison to one block, e.g. 'interface GigabitEthernet0/0/1'"`
+	KeepVolatile *bool  `json:"keep_volatile,omitempty" jsonschema:"keep the normally-ignored capture stamps and version banners (default false)"`
 }
 
 type configDiffOut struct {
-	Left  string                    `json:"left"`
-	Right string                    `json:"right"`
+	Left  string                      `json:"left"`
+	Right string                      `json:"right"`
 	Diff  discipline.ConfigDiffResult `json:"diff"`
 }
 
@@ -237,7 +237,10 @@ func (s *Server) readLiveConfig(ctx context.Context, sessionID, readCommand stri
 		return "", "", fmt.Errorf("session_id is required for a live read-back")
 	}
 	cmd := readCommandOrDefault(readCommand)
-	if discipline.ClassifyNetdevCommand(cmd) != discipline.RiskRead {
+	// Family-aware: on a Cisco/Ruijie CLI "sh run" is a read command, but the
+	// conservative classifier reads "sh" as a shutdown abbreviation and would
+	// reject a legitimate read_command.
+	if discipline.ClassifyNetdevCommandFamily(cmd, isCiscoStylePrompt(s.capturePrompt(sessionID))) != discipline.RiskRead {
 		return "", "", fmt.Errorf("read_command must be read-only, %q is not", cmd)
 	}
 	if !s.netdevSession(sessionID) {
@@ -250,6 +253,9 @@ func (s *Server) readLiveConfig(ctx context.Context, sessionID, readCommand stri
 	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, 90000)
 	if state != StateExited {
 		return "", "", fmt.Errorf("read-back did not complete (state=%s); a partial capture must not be compared", state)
+	}
+	if dropped := s.captureDropped(jobID); dropped > 0 {
+		return "", "", fmt.Errorf("read-back incomplete: %d bytes discarded at the buffer cap; a truncated configuration can look identical to the baseline, so it must not be compared", dropped)
 	}
 	text := string(stdout)
 	if strings.TrimSpace(text) == "" {

@@ -78,12 +78,14 @@ var volatilePrefixes = []string{
 var volatileTimestamp = regexp.MustCompile(`(?i)^!.*(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}:\d{2}:\d{2})`)
 
 // promptEcho matches a captured line that is the device echoing the command
-// we typed, prefixed by its prompt: "<H3C>display current-configuration" or
-// "[FZ-FW]display current-configuration".
-var promptEcho = regexp.MustCompile(`^[<\[][^>\]]*[>\]]\s*(display|show)\b`)
+// we typed, prefixed by its prompt: "<H3C>display current-configuration",
+// "[FZ-FW]display current-configuration" or a Cisco/Ruijie/ZTE prompt
+// "R1#show running-config" / "R1>display version".
+var promptEcho = regexp.MustCompile(`^([<\[][^>\]]*[>\]]|\S*[#>])\s*(display|show)\b`)
 
-// barePrompt matches a prompt on its own: <H3C>, [FZ-FW], [*FZ-FW], [~FZ-FW].
-var barePrompt = regexp.MustCompile(`^(<[^>]*>|\[[~*]?[^\]]*\])$`)
+// barePrompt matches a prompt on its own: <H3C>, [FZ-FW], [*FZ-FW], [~FZ-FW],
+// or a Cisco/Ruijie/ZTE exec prompt "R1#" / "R1>".
+var barePrompt = regexp.MustCompile(`^(<[^>]*>|\[[~*]?[^\]]*\]|\S*[#>])$`)
 
 // DiffOptions tunes a comparison.
 type DiffOptions struct {
@@ -522,6 +524,35 @@ func ConfigDiff(left, right string, opts DiffOptions) (ConfigDiffResult, error) 
 		}
 		bySectionRemoved[sec] = keepRem
 		bySectionAdded[sec] = keepAdd
+	}
+
+	// Hierarchy carries meaning on a vendor CLI: a line whose trimmed text is
+	// unchanged but whose indentation or owning block moved IS a configuration
+	// change. The LCS aligns on trimmed text, so such pairs arrive as '=' keeps
+	// and used to be reported as identical. Compare the kept pairs structurally
+	// and report them as changes, rendering the raw lines so the indentation
+	// difference is visible.
+	for _, op := range ops {
+		if op.kind != '=' {
+			continue
+		}
+		l, r := lLines[op.l], rLines[op.r]
+		if l.indent == r.indent && l.section == r.section {
+			continue
+		}
+		before, after := l.raw, r.raw
+		if before == after {
+			// Same raw line, different owning block: show the move explicitly.
+			before = l.section + " > " + l.text
+			after = r.section + " > " + r.text
+		}
+		changed[r.section] = append(changed[r.section], DiffChange{
+			Section:  r.section,
+			Before:   before,
+			BeforeNo: l.no,
+			After:    after,
+			AfterNo:  r.no,
+		})
 	}
 
 	// Emit one entry per touched block, in baseline order then right-only

@@ -167,6 +167,43 @@ func newJobTestServer(fg ForegroundJobs, exec SSHExecutor, execMode func() strin
 	}, finishedBg: map[string]finishedBackground{}}
 }
 
+// prevJobForeground reports a finished previous job for the session.
+type prevJobForeground struct {
+	*fakeForeground
+	prev string
+}
+
+func (p *prevJobForeground) FinishedLatestJobID(string) string { return p.prev }
+
+// Collect cannot resume a finished job, so it starts a fresh observer. The
+// completed result must still be reachable: without previous_job_id the caller
+// loses it behind an observer that only sees new output.
+func TestUnitermCollectReportsPreviousFinishedJob(t *testing.T) {
+	fg := &prevJobForeground{fakeForeground: &fakeForeground{}, prev: "fg-old"}
+	srv := newJobTestServer(fg, nil, nil)
+	srv.env.Collect = func(sid string, timeout int) (string, error) { return "fg-new", nil }
+
+	_, out, err := srv.toolUnitermCollect(context.Background(), nil, unitermCollectIn{SessionID: "s1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.JobID != "fg-new" {
+		t.Fatalf("job id = %q, want fg-new", out.JobID)
+	}
+	if out.PreviousJobID != "fg-old" {
+		t.Fatalf("previous job id = %q, want fg-old", out.PreviousJobID)
+	}
+
+	fg.prev = ""
+	_, out2, err := srv.toolUnitermCollect(context.Background(), nil, unitermCollectIn{SessionID: "s1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out2.PreviousJobID != "" {
+		t.Fatalf("previous job id must be empty when nothing finished, got %q", out2.PreviousJobID)
+	}
+}
+
 func TestUnitermExecBackgroundSyncCached(t *testing.T) {
 	exec := &jobFakeExec{stdout: []byte("output line\n"), exitCode: 0}
 	srv := newJobTestServer(nil, exec, nil)

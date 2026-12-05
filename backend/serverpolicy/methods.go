@@ -286,6 +286,8 @@ var Methods = map[string]Group{
 	// of the box in server builds (#1690).
 	"CaptureScreen":                  GroupRemote,
 	"InterruptForeground":            GroupRemote,
+	"FinishedLatestJobID":            GroupRemote,
+	"JobDroppedBytes":                GroupRemote,
 	"PollForeground":                 GroupRemote,
 	"SendKey":                        GroupRemote,
 	"StartForeground":                GroupRemote,

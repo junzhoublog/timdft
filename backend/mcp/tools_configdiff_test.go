@@ -177,6 +177,34 @@ func TestConfigDiffToolNoBackup(t *testing.T) {
 	}
 }
 
+// droppingForeground reports a non-zero dropped-byte count, simulating a
+// capture whose output buffer overflowed.
+type droppingForeground struct {
+	*fakeForeground
+	dropped int64
+}
+
+func (d *droppingForeground) JobDroppedBytes(string) int64 { return d.dropped }
+
+// A truncated read-back can look identical to the baseline, so the live path
+// must refuse it instead of reporting a false "identical".
+func TestReadLiveConfigRefusesTruncatedCapture(t *testing.T) {
+	fg := &droppingForeground{fakeForeground: &fakeForeground{}, dropped: 4096}
+	s := &Server{env: Env{
+		Foreground:   fg,
+		SessionShell: func(string) string { return "" },
+		Policy:       func() Policy { return PolicyBypass },
+	}}
+	_, _, err := s.readLiveConfig(context.Background(), "s1", "display current-configuration")
+	if err == nil || !strings.Contains(err.Error(), "incomplete") {
+		t.Fatalf("truncated read-back must be refused, got %v", err)
+	}
+	fg.dropped = 0
+	if _, _, err := s.readLiveConfig(context.Background(), "s1", "display current-configuration"); err != nil {
+		t.Fatalf("complete read-back must pass: %v", err)
+	}
+}
+
 // TestConfigDiffToolSectionErrorListsBlocks makes an unmatched filter useful.
 func TestConfigDiffToolSectionErrorListsBlocks(t *testing.T) {
 	s := &Server{env: Env{}}

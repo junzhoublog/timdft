@@ -26,9 +26,11 @@ func (s *Server) registerDisciplineTools(srv *mcp.Server) {
 
 	addTool(s, srv, &mcp.Tool{
 		Name: "timdft_backup",
-		Description: "Back up the device's running configuration (display current-configuration) " +
-			"to the backups directory and return the file path. On serial/telnet sessions the " +
-			"first command execution also auto-backs-up when no backup exists yet.",
+		Description: "Back up the device's running configuration to the backups directory and " +
+			"return the file path. The read-back command is chosen from the CLI family " +
+			"detected on the session prompt (display current-configuration on Huawei/H3C, " +
+			"show running-config on Cisco/Ruijie/ZTE). On serial/telnet sessions the first " +
+			"command execution also auto-backs-up when no backup exists yet.",
 	}, s.toolTimdftBackup)
 
 	addTool(s, srv, &mcp.Tool{
@@ -137,9 +139,21 @@ func (s *Server) netdevSession(sessionID string) bool {
 	return s.env.SessionShell != nil && s.env.SessionShell(sessionID) == ""
 }
 
+// backupReadCommand picks the configuration read-back command matching the CLI
+// family detected from the session prompt: Cisco/Ruijie/ZTE use
+// "show running-config"; Huawei/H3C use "display current-configuration".
+// Hardcoding the Huawei verb made backups on Cisco-family devices issue a
+// command the device rejects — an empty or wrong baseline.
+func backupReadCommand(prompt string) string {
+	if isCiscoStylePrompt(prompt) {
+		return "show running-config"
+	}
+	return "display current-configuration"
+}
+
 // autoBackupIfFirst serializes a first-login configuration backup before the
-// user's command runs: serial/telnet sessions with no backup yet collect
-// display current-configuration through the same job engine.
+// user's command runs: serial/telnet sessions with no backup yet collect the
+// family-appropriate read-back command through the same job engine.
 func (s *Server) autoBackupIfFirst(sessionID string) (string, bool, error) {
 	if !s.netdevSession(sessionID) {
 		return "", false, nil
@@ -158,13 +172,17 @@ func (s *Server) autoBackupIfFirst(sessionID string) (string, bool, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	jobID, err := s.env.Foreground.StartForeground(sessionID, "display current-configuration", 60000)
+	readCmd := backupReadCommand(s.capturePrompt(sessionID))
+	jobID, err := s.env.Foreground.StartForeground(sessionID, readCmd, 60000)
 	if err != nil {
 		return "", false, nil
 	}
 	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, 90000)
 	if state != StateExited {
 		return "", false, nil
+	}
+	if dropped := s.captureDropped(jobID); dropped > 0 {
+		return "", false, fmt.Errorf("configuration capture incomplete: %d bytes discarded at the buffer cap; refusing to store a truncated baseline", dropped)
 	}
 	path, err := store.Save(device, string(stdout))
 	if err != nil {
@@ -173,11 +191,26 @@ func (s *Server) autoBackupIfFirst(sessionID string) (string, bool, error) {
 	return path, true, nil
 }
 
+// captureDropped reports bytes a job discarded when its output buffer filled.
+// A non-zero value means the capture is incomplete and the lost tail cannot be
+// recovered by re-polling, so configuration paths must refuse it. The optional
+// interface keeps existing test fakes working unchanged.
+func (s *Server) captureDropped(jobID string) int64 {
+	if r, ok := s.env.Foreground.(interface{ JobDroppedBytes(string) int64 }); ok {
+		return r.JobDroppedBytes(jobID)
+	}
+	return 0
+}
+
 // pollForeground waits for a foreground job to finish, polling the registry.
 func (s *Server) pollForeground(ctx context.Context, jobID string, timeoutMs int) ([]byte, []byte, int, string, error) {
 	deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
 	for {
-		stdout, stderr, code, state, err := s.env.Foreground.PollForeground(jobID, 0, DefaultMaxOutput)
+		// max=0: return the whole captured buffer. A poll-level cap used to cut
+		// a long configuration read-back at 64 KiB with no truncation signal;
+		// memory stays bounded by the job's own buffer cap, whose overflow is
+		// reported separately through captureDropped.
+		stdout, stderr, code, state, err := s.env.Foreground.PollForeground(jobID, 0, 0)
 		if err != nil || state == StateExited || state == StateError ||
 			state == StateSessionClosed {
 			return stdout, stderr, code, state, err
@@ -301,13 +334,17 @@ func (s *Server) toolTimdftBackup(ctx context.Context, req *mcp.CallToolRequest,
 	}
 	store := discipline.NewBackupStore(dir)
 	first := !store.HasBackup(device)
-	jobID, err := s.env.Foreground.StartForeground(in.SessionID, "display current-configuration", 60000)
+	readCmd := backupReadCommand(s.capturePrompt(in.SessionID))
+	jobID, err := s.env.Foreground.StartForeground(in.SessionID, readCmd, 60000)
 	if err != nil {
 		return nil, backupOut{}, err
 	}
 	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, 90000)
 	if state != StateExited {
 		return nil, backupOut{}, fmt.Errorf("collection did not complete (state=%s)", state)
+	}
+	if dropped := s.captureDropped(jobID); dropped > 0 {
+		return nil, backupOut{}, fmt.Errorf("configuration capture incomplete: %d bytes discarded at the buffer cap; refusing to store a truncated baseline", dropped)
 	}
 	path, err := store.Save(device, string(stdout))
 	if err != nil {

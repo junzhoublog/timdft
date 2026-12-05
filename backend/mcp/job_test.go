@@ -386,6 +386,43 @@ func TestOutputCapPreservesPollingOffsets(t *testing.T) {
 	}
 }
 
+// A configuration read-back larger than the old 256 KiB cap must now be
+// captured whole: silently losing the tail made config_diff report a false
+// "identical" and stored a truncated baseline.
+func TestConfigSizedCaptureIsNotTruncated(t *testing.T) {
+	j := &Job{}
+	payload := []byte(strings.Repeat("line\n", 80000)) // 400000 bytes: >256KiB, <1MiB
+	if len(payload) <= DefaultMaxOutput*4 {
+		t.Fatalf("test payload no longer exceeds the old cap: %d", len(payload))
+	}
+	j.appendLocked(&j.stdout, payload)
+	if len(j.stdout) != len(payload) {
+		t.Fatalf("config-sized capture truncated: got %d want %d", len(j.stdout), len(payload))
+	}
+	if j.DroppedBytes() != 0 {
+		t.Fatalf("unexpected dropped bytes: %d", j.DroppedBytes())
+	}
+}
+
+// Overflow must be counted, not silent: the config paths refuse a capture
+// whose lost tail cannot be recovered by re-polling.
+func TestOutputCapCountsDroppedBytes(t *testing.T) {
+	j := &Job{}
+	j.appendLocked(&j.stdout, []byte("prefix"))
+	if j.DroppedBytes() != 0 {
+		t.Fatalf("dropped bytes before overflow: %d", j.DroppedBytes())
+	}
+	j.appendLocked(&j.stdout, []byte(strings.Repeat("x", defaultOutputCap*2)))
+	afterOverflow := j.DroppedBytes()
+	if afterOverflow <= 0 {
+		t.Fatal("buffer overflow was not counted")
+	}
+	j.appendLocked(&j.stdout, []byte("ignored"))
+	if got, want := j.DroppedBytes(), afterOverflow+int64(len("ignored")); got != want {
+		t.Fatalf("post-cap append not counted: got %d want %d", got, want)
+	}
+}
+
 func (f *fakePty) Write(data []byte) error {
 	f.wrote = append(f.wrote, string(data))
 	return nil

@@ -190,6 +190,56 @@ return
 
 // TestConfigDiffCiscoIOS checks the IOS/RGOS shape: 'Building configuration...',
 // a byte-count header, bare '!' separators and space-indented children.
+// Hierarchy is semantic on a vendor CLI: a line re-indented under the same
+// block must not be reported as identical. The LCS aligns on trimmed text, so
+// such pairs arrive as '=' keeps and need a structural comparison.
+func TestConfigDiffDetectsIndentChange(t *testing.T) {
+	base := "#\ninterface GigabitEthernet0/0/1\n port link-type access\n#\n"
+	reindented := "#\ninterface GigabitEthernet0/0/1\n  port link-type access\n#\n"
+	res, err := ConfigDiff(base, reindented, DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Identical {
+		t.Fatal("a pure indentation change must not be reported as identical")
+	}
+	if res.Stats.LinesChanged == 0 {
+		t.Fatalf("indentation change not reported as a change: %+v", res.Stats)
+	}
+	same, err := ConfigDiff(base, base, DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !same.Identical {
+		t.Fatalf("identical text reported as changed: %s", same.Summary)
+	}
+}
+
+// Cisco-family prompts must be recognized too: "R1#show running-config" is
+// the device echoing our command, and "R1#" alone is a bare prompt — both are
+// noise, not configuration.
+func TestPromptEchoCiscoStyle(t *testing.T) {
+	echo := []string{"R1#show running-config", "R1>display version", "<H3C>display current-configuration", "[FZ-FW]display current-configuration"}
+	for _, line := range echo {
+		if !promptEcho.MatchString(line) {
+			t.Errorf("promptEcho(%q) = false, want true", line)
+		}
+	}
+	bare := []string{"R1#", "R1>", "<H3C>", "[FZ-FW]", "[*FZ-FW]", "[~FZ-FW]"}
+	for _, line := range bare {
+		if !barePrompt.MatchString(line) {
+			t.Errorf("barePrompt(%q) = false, want true", line)
+		}
+	}
+	// Configuration lines must never match either pattern.
+	if promptEcho.MatchString("port link-type access") {
+		t.Error("promptEcho matched a configuration line")
+	}
+	if barePrompt.MatchString("description failed to bind") {
+		t.Error("barePrompt matched a configuration line")
+	}
+}
+
 func TestConfigDiffCiscoIOS(t *testing.T) {
 	left := `Building configuration...
 

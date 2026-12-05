@@ -46,6 +46,45 @@ func TestNetdevPromptLines(t *testing.T) {
 	}
 }
 
+// The CLI family decides whether an ambiguous abbreviation ("sh") is read or
+// write, so an unidentified prompt must NOT be guessed as Cisco.
+func TestIsCiscoStylePrompt(t *testing.T) {
+	cisco := []string{"R1#", "R1(config)#", "R1(config-if)#", "R1>", "  R1#  "}
+	for _, p := range cisco {
+		if !isCiscoStylePrompt(p) {
+			t.Errorf("Cisco-style prompt %q not recognized", p)
+		}
+	}
+	notCisco := []string{"<H3C>", "[H3C]", "[H3C-GigabitEthernet0/0/1]", "", "   ", "---- More ----", "Password:"}
+	for _, p := range notCisco {
+		if isCiscoStylePrompt(p) {
+			t.Errorf("prompt %q must not be treated as Cisco-style", p)
+		}
+	}
+}
+
+// The backup read-back command must match the CLI family: Cisco/Ruijie/ZTE
+// devices reject "display current-configuration" — a hardcoded Huawei verb
+// produced an empty or wrong baseline there.
+func TestBackupReadCommandByFamily(t *testing.T) {
+	if got := backupReadCommand("R1#"); got != "show running-config" {
+		t.Errorf("Cisco prompt: got %q, want show running-config", got)
+	}
+	if got := backupReadCommand("R1(config)#"); got != "show running-config" {
+		t.Errorf("Cisco config prompt: got %q, want show running-config", got)
+	}
+	if got := backupReadCommand("<H3C>"); got != "display current-configuration" {
+		t.Errorf("H3C prompt: got %q, want display current-configuration", got)
+	}
+	if got := backupReadCommand("[H3C]"); got != "display current-configuration" {
+		t.Errorf("H3C system view: got %q, want display current-configuration", got)
+	}
+	// Unidentified prompt stays on the Huawei verb (conservative).
+	if got := backupReadCommand("---- More ----"); got != "display current-configuration" {
+		t.Errorf("unknown prompt: got %q, want display current-configuration", got)
+	}
+}
+
 func TestNetdevPageDetection(t *testing.T) {
 	if !netdevWantsPage([]byte("  ---- More ----")) {
 		t.Error("Huawei/H3C More footer not detected")

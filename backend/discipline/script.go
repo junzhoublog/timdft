@@ -159,3 +159,41 @@ func LooksLikeVendorError(output string) bool {
 	}
 	return false
 }
+
+// VendorRejectionMarkers are phrasings meaning the device REFUSED to parse or
+// accept the command line, so NOTHING was executed. Only a rejection justifies
+// re-sending a command from another view: an accepted-then-failed command may
+// already have changed state, and re-sending it would repeat that change.
+// Matched line-anchored (after stripping the vendor's "%" / "Error:" prefix)
+// so a read-only command whose OUTPUT merely quotes an error — a log buffer
+// containing "failed to" — is not mistaken for a rejection of the command.
+var VendorRejectionMarkers = []string{
+	"unrecognized command",
+	"incomplete command",
+	"ambiguous command",
+	"unknown command",
+	"invalid input",
+	"wrong parameter",
+	"too many parameters",
+	"unrecognized",
+	"incorrect",
+	"ambiguous",
+	"too many",
+	"invalid",
+}
+
+// LooksLikeVendorRejection reports whether a line of output is a vendor
+// parse/acceptance rejection, as opposed to an execution-time failure.
+func LooksLikeVendorRejection(output string) bool {
+	for _, line := range strings.Split(output, "\n") {
+		s := strings.ToLower(strings.TrimSpace(line))
+		s = strings.TrimSpace(strings.TrimPrefix(s, "%"))
+		s = strings.TrimSpace(strings.TrimPrefix(s, "error:"))
+		for _, m := range VendorRejectionMarkers {
+			if strings.HasPrefix(s, m) {
+				return true
+			}
+		}
+	}
+	return false
+}

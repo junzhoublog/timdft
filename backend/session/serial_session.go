@@ -32,15 +32,23 @@ type SerialConfig struct {
 
 type SerialSession struct {
 	baseSession
-	port     serial.Port
-	config   SerialConfig
-	quit     chan struct{}
-	quitOnce sync.Once
+	port   serial.Port
+	config SerialConfig
+	quit   chan struct{}
+
+	// gen/closed implement the connection generation: Connect bumps gen,
+	// Disconnect records it in closed. sync.Once could not serve a second
+	// Connect — the old reader would then close the NEW readDone channel and
+	// the new readLoop would see an already-closed quit and exit instantly,
+	// leaving the session silently dead with a leaked handle.
+	connMu sync.Mutex
+	gen    int
+	closed int
+
 	// readDone is closed once readLoop has left port.Read, so Disconnect can
 	// close the handle without a pending overlapped IRP. Nil until Connect
 	// starts the reader.
-	readDone     chan struct{}
-	readDoneOnce sync.Once
+	readDone chan struct{}
 
 	mu             sync.RWMutex
 	enc            encoding.Encoding
@@ -62,6 +70,7 @@ func NewSerialSession(id string) *SerialSession {
 			status:      StatusDisconnected,
 		},
 		quit: make(chan struct{}),
+		gen:  1,
 	}
 }
 
@@ -108,7 +117,13 @@ func (s *SerialSession) Connect(config ConnectionConfig) error {
 		s.setStatus(StatusError)
 		return fmt.Errorf("serial set read timeout on %s: %w", s.config.PortName, err)
 	}
+	s.connMu.Lock()
+	// Fresh generation: new quit/readDone pair so the previous reader (if any)
+	// cannot close this generation's channels or observe a stale quit.
+	s.gen++
+	s.quit = make(chan struct{})
 	s.readDone = make(chan struct{})
+	s.connMu.Unlock()
 	s.setStatus(StatusConnected)
 
 	s.startEmitLoop()
@@ -223,9 +238,19 @@ func (s *SerialSession) encodeInput(data []byte) []byte {
 }
 
 func (s *SerialSession) readLoop() {
+	// This loop owns exactly one generation's channels: capture them at start
+	// so a later Connect cannot swap them underneath a still-running reader.
+	s.connMu.Lock()
+	quit := s.quit
+	readDone := s.readDone
+	s.connMu.Unlock()
 	// Safety net: whichever exit path is taken, tell Disconnect the reader has
-	// left port.Read so it can close the handle without a pending IRP.
-	defer s.readDoneOnce.Do(func() { close(s.readDone) })
+	// left port.Read so it can close the handle without a pending IRP. A local
+	// once keeps the error path (close before Disconnect) and the defer from
+	// double-closing.
+	var doneOnce sync.Once
+	closeDone := func() { doneOnce.Do(func() { close(readDone) }) }
+	defer closeDone()
 	// 16 KiB reused read buffer; emitData/emitBinary's callbacks copy the
 	// bytes, so buf[:n] can be handed off without an extra allocation.
 	buf := make([]byte, 16384)
@@ -233,7 +258,7 @@ func (s *SerialSession) readLoop() {
 		// Read carries a finite timeout (see Connect), so it returns even when
 		// the device is silent and this check is reached promptly.
 		select {
-		case <-s.quit:
+		case <-quit:
 			return
 		default:
 		}
@@ -259,7 +284,7 @@ func (s *SerialSession) readLoop() {
 			}
 			// Signal BEFORE calling Disconnect: Disconnect waits on readDone,
 			// and relying on our own deferred close would deadlock.
-			s.readDoneOnce.Do(func() { close(s.readDone) })
+			closeDone()
 			s.Disconnect()
 			return
 		}
@@ -297,27 +322,47 @@ func (s *SerialSession) Write(data []byte) error {
 }
 
 func (s *SerialSession) Disconnect() error {
-	s.quitOnce.Do(func() {
-		s.SetZmodemMode(false)
-		close(s.quit)
-		if s.port != nil {
-			// Let the reader leave port.Read before the handle goes away.
-			if s.readDone != nil {
-				select {
-				case <-s.readDone:
-				case <-time.After(serialDrainTimeout):
-				}
+	s.connMu.Lock()
+	// A generation disconnects exactly once; a second Disconnect (or one racing
+	// a newer Connect) must not close the newer generation's channels or port.
+	if s.gen == s.closed {
+		s.connMu.Unlock()
+		return nil
+	}
+	gen := s.gen
+	s.closed = gen
+	quit := s.quit
+	readDone := s.readDone
+	port := s.port
+	s.connMu.Unlock()
+
+	s.SetZmodemMode(false)
+	if quit != nil {
+		close(quit)
+	}
+	if port != nil {
+		// Let the reader leave port.Read before the handle goes away.
+		if readDone != nil {
+			select {
+			case <-readDone:
+			case <-time.After(serialDrainTimeout):
 			}
-			// Abort anything the driver still holds, then close. PurgeComm with
-			// the ABORT flags is the documented way to terminate pending comm
-			// I/O; doing it before CloseHandle keeps the driver from completing
-			// an IRP against an OVERLAPPED the reader is about to release.
-			_ = s.port.ResetInputBuffer()
-			_ = s.port.ResetOutputBuffer()
-			s.port.Close()
 		}
-		s.setStatus(StatusDisconnected)
-	})
+		// Abort anything the driver still holds, then close. PurgeComm with
+		// the ABORT flags is the documented way to terminate pending comm
+		// I/O; doing it before CloseHandle keeps the driver from completing
+		// an IRP against an OVERLAPPED the reader is about to release.
+		_ = port.ResetInputBuffer()
+		_ = port.ResetOutputBuffer()
+		port.Close()
+	}
+	s.connMu.Lock()
+	// Only clear the handle if no newer Connect has replaced it.
+	if s.gen == gen {
+		s.port = nil
+	}
+	s.connMu.Unlock()
+	s.setStatus(StatusDisconnected)
 	return nil
 }
 

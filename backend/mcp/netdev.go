@@ -66,11 +66,26 @@ func isNetdevPromptLine(line string) bool {
 	return false
 }
 
-// classifyNetdevCommand grades a vendor-CLI command via the shared
+// isCiscoStylePrompt reports whether the prompt belongs to the Cisco/Ruijie/
+// ZTE family (Name# / Name(config)#) rather than Huawei/H3C (<Name>/[Name]).
+// Positive evidence is required: an empty or unidentified prompt is NOT
+// treated as Cisco, so an ambiguous abbreviation keeps the conservative
+// write grade instead of running unconfirmed.
+func isCiscoStylePrompt(prompt string) bool {
+	p := strings.TrimSpace(prompt)
+	if strings.HasPrefix(p, "<") || strings.HasPrefix(p, "[") {
+		return false
+	}
+	return strings.ContainsAny(p, "#>")
+}
+
+// classifyNetdevCommandFamily grades a vendor-CLI command via the shared
 // discipline classifier (mcp tool calls and the script engine use the same
-// vocabulary).
-func classifyNetdevCommand(cmd string) RiskClass {
-	switch discipline.ClassifyNetdevCommand(cmd) {
+// vocabulary), with the CLI family known from the prompt so an ambiguous
+// abbreviation ("sh" = show on Cisco, but possibly shutdown on H3C) is graded
+// correctly.
+func classifyNetdevCommandFamily(cmd string, ciscoStyle bool) RiskClass {
+	switch discipline.ClassifyNetdevCommandFamily(cmd, ciscoStyle) {
 	case discipline.RiskDangerous:
 		return RiskDangerous
 	case discipline.RiskWrite:

@@ -258,11 +258,13 @@ func TestExecNetdevUserViewCommandTypedVerbatim(t *testing.T) {
 	}
 }
 
-// A WRITE-LEVEL configuration command rejected at the user view is NEVER
-// auto-retried (2026-12-02 policy fix): a false-positive vendor-error match
-// could otherwise re-send a state-changing command twice. Read-only commands
-// keep the climb behavior (see the read-command test below).
-func TestExecNetdevConfigCommandNotRetriedOnRejection(t *testing.T) {
+// A WRITE-LEVEL configuration command REJECTED at the user view never ran, so
+// climbing one view and re-sending it once is safe (2026-12-04 refinement of
+// the 2026-12-02 no-double-execution policy). The original blanket ban existed
+// because the error match was a whole-output substring test: a command whose
+// output merely quoted "failed to" looked rejected and was re-sent. Retry is
+// now gated on a line-anchored parse rejection, which means nothing executed.
+func TestExecNetdevConfigCommandClimbsOnGenuineRejection(t *testing.T) {
 	dev := newFakeDevice("<H3C>")
 	dev.on("vlan 10",
 		"% Unrecognized command found at '^' position.\n<H3C>",
@@ -271,12 +273,46 @@ func TestExecNetdevConfigCommandNotRetriedOnRejection(t *testing.T) {
 	s := newNetdevTestServer(dev)
 
 	_, err := s.execNetdevCommand(context.Background(), nil, "s1", "vlan 10")
-	if err == nil {
-		t.Fatal("write-level rejection must surface an error, not retry")
+	if err != nil {
+		t.Fatalf("err = %v, want nil (a rejected write command never ran)", err)
 	}
-	want := []string{"vlan 10"} // exactly once — no system-view, no resend
+	want := []string{"vlan 10", "system-view", "vlan 10"}
 	if wires := dev.wires(); !reflect.DeepEqual(wires, want) {
-		t.Fatalf("wire = %q, want exactly one attempt %q", wires, want)
+		t.Fatalf("wire = %q, want %q", wires, want)
+	}
+}
+
+// An ACCEPTED-then-failed write command must never be re-sent: it may already
+// have changed state. This is the case the no-double-execution policy protects.
+func TestExecNetdevWriteCommandNotRetriedAfterExecutionFailure(t *testing.T) {
+	dev := newFakeDevice("[H3C]")
+	dev.on("vlan 10", "% Error: failed to create VLAN.\n[H3C]")
+	dev.on("return", "[H3C]return\n<H3C>")
+	s := newNetdevTestServer(dev)
+
+	_, err := s.execNetdevCommand(context.Background(), nil, "s1", "vlan 10")
+	if err == nil {
+		t.Fatal("an accepted-then-failed write command must surface an error")
+	}
+	if wires := dev.wires(); !reflect.DeepEqual(wires, []string{"vlan 10"}) {
+		t.Fatalf("wire = %q, want exactly one attempt", wires)
+	}
+}
+
+// A destructive command is never auto-retried, even on a genuine rejection.
+func TestExecNetdevDestructiveCommandNotRetriedOnRejection(t *testing.T) {
+	dev := newFakeDevice("<H3C>")
+	cmd := "reset saved-configuration"
+	dev.on(cmd, "% Unrecognized command found at '^' position.\n<H3C>")
+	dev.on("system-view", "System View: return to User View with Ctrl+Z.\n[H3C]")
+	s := newNetdevTestServer(dev)
+
+	_, err := s.execNetdevCommand(context.Background(), nil, "s1", cmd)
+	if err == nil {
+		t.Fatal("a destructive command must not be auto-retried")
+	}
+	if wires := dev.wires(); !reflect.DeepEqual(wires, []string{cmd}) {
+		t.Fatalf("wire = %q, want exactly one attempt", wires)
 	}
 }
 
@@ -305,6 +341,27 @@ func TestExecNetdevReadCommandClimbsOnRejection(t *testing.T) {
 
 // A command already valid in the current view is sent as-is — no preamble,
 // no view churn.
+// A successful READ-ONLY command whose output merely quotes "failed to" must
+// not be reported as a failure (P2 residual of the P1 error-marker split):
+// only a line-anchored vendor rejection counts as evidence the command failed.
+func TestExecNetdevReadCommandWithQuotedErrorTextSucceeds(t *testing.T) {
+	dev := newFakeDevice("<H3C>")
+	dev.on("display logbuffer",
+		"Slot 1: the peer reported failed to open session\nSlot 2: normal output\n<H3C>")
+	s := newNetdevTestServer(dev)
+
+	out, err := s.execNetdevCommand(context.Background(), nil, "s1", "display logbuffer")
+	if err != nil {
+		t.Fatalf("err = %v, want nil (quoted error text is not a command failure)", err)
+	}
+	if wires := dev.wires(); !reflect.DeepEqual(wires, []string{"display logbuffer"}) {
+		t.Fatalf("wire = %q, want exactly one attempt (no climb on false positive)", wires)
+	}
+	if !strings.Contains(out, "normal output") {
+		t.Fatalf("output lost: %q", out)
+	}
+}
+
 func TestExecNetdevRightViewSentAsIs(t *testing.T) {
 	dev := newFakeDevice("[H3C]")
 	dev.on("vlan 10", "[H3C]vlan 10\n[H3C]")
@@ -319,10 +376,10 @@ func TestExecNetdevRightViewSentAsIs(t *testing.T) {
 	}
 }
 
-// Unlisted user-view commands are often WRITE-level (startup — writes the
-// startup config): per the no-double-execution policy, rejection in the
-// system view surfaces an error instead of returning down and re-sending.
-func TestExecNetdevUserViewOnlyWriteCommandNotRetried(t *testing.T) {
+// A user-view-only WRITE command rejected in the system view never ran, so
+// returning down and re-sending it once is safe. The retry stays gated on a
+// line-anchored parse rejection (see the execution-failure test above).
+func TestExecNetdevUserViewOnlyWriteCommandClimbsDownOnRejection(t *testing.T) {
 	dev := newFakeDevice("[H3C]")
 	cmd := "startup saved-configuration flash:/main.cfg"
 	dev.on(cmd,
@@ -332,12 +389,12 @@ func TestExecNetdevUserViewOnlyWriteCommandNotRetried(t *testing.T) {
 	s := newNetdevTestServer(dev)
 
 	_, err := s.execNetdevCommand(context.Background(), nil, "s1", cmd)
-	if err == nil {
-		t.Fatal("write-level rejection must surface an error, not retry")
+	if err != nil {
+		t.Fatalf("err = %v, want nil (a rejected write command never ran)", err)
 	}
-	want := []string{cmd} // exactly one attempt
+	want := []string{cmd, "return", cmd}
 	if wires := dev.wires(); !reflect.DeepEqual(wires, want) {
-		t.Fatalf("wire = %q, want exactly one attempt %q", wires, want)
+		t.Fatalf("wire = %q, want %q", wires, want)
 	}
 }
 
@@ -421,11 +478,11 @@ type convDevice struct {
 	keys    []string
 	script  map[string][]convStep
 
-	cmd      string // active job's command
-	active   bool
-	full     string // accumulated output of the active job
-	step     int    // next fireable step index
-	keyCursor int   // next key token to consume (dialogs consume answers in order)
+	cmd       string // active job's command
+	active    bool
+	full      string // accumulated output of the active job
+	step      int    // next fireable step index
+	keyCursor int    // next key token to consume (dialogs consume answers in order)
 }
 
 func newConvDevice(prompt string) *convDevice {
@@ -710,8 +767,8 @@ func TestUserViewPreamble(t *testing.T) {
 	s.env.DeviceName = func(sessionID string) string { return "H3C" }
 
 	for prompt, want := range map[string]string{
-		"<H3C>":  "",
-		"[H3C]":  "return",
+		"<H3C>":                      "",
+		"[H3C]":                      "return",
 		"[H3C-GigabitEthernet0/0/1]": "return",
 	} {
 		s.env.Capture = func(sessionID string, tailLines int) (string, error) {

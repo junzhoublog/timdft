@@ -16,12 +16,21 @@ try {
   # Stop mode that becomes a terminating NativeCommandError even with *> $null.
   # Use Continue + explicit $LASTEXITCODE checks for every native call.
   $ErrorActionPreference = 'Continue'
+  $buildStart = Get-Date
   # 1. 构建前端 + Go
   & 'C:\Users\zj\go\bin\wails3.exe' task common:update:build-assets *> $null
   if ($LASTEXITCODE -ne 0) { throw "wails3 build-assets failed" }
   & 'C:\Users\zj\go\bin\wails3.exe' build VERSION=$Version *> $null
   if ($LASTEXITCODE -ne 0) { throw "wails3 build failed" }
   $exe = Join-Path $root 'bin\TIMDFT.exe'
+  # 产物新鲜度守卫：wails3 失败但 $LASTEXITCODE 被吞掉时，旧 exe 仍会在这里通过
+  # Test-Path，随后被 UPX/NSIS 原样打进安装包 —— 发出去的版本号对着旧代码。
+  # 构建必须真的刷新过这个文件，否则宁可中断也不打包陈旧产物。
+  if (-not (Test-Path $exe)) { throw "build produced no TIMDFT.exe" }
+  if ((Get-Item $exe).LastWriteTime -lt $buildStart) {
+    $stale = (Get-Item $exe).LastWriteTime.ToString('s')
+    throw "TIMDFT.exe is stale (mtime $stale predates build start $($buildStart.ToString('s'))); refusing to package an old binary under version $Version"
+  }
   Write-Host ("built: {0:N1}MB" -f ((Get-Item $exe).Length/1MB))
 
   # 2. UPX 压缩（上游 CI 同款：--best --lzma；失败则保留原 exe 继续）

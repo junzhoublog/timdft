@@ -61,6 +61,41 @@ func TestStartupScriptLineIsNotSave(t *testing.T) {
 	}
 }
 
+// Rejection means the device refused to parse the line, so nothing executed.
+// It must be line-anchored: a read-only command whose OUTPUT merely quotes an
+// error (a log buffer, a description string) is not a rejection of that command.
+func TestLooksLikeVendorRejection(t *testing.T) {
+	yes := []string{
+		"% Unrecognized command found at '^' position.",
+		"Error: Unrecognized command found at '^' position.",
+		"% Invalid input detected at '^' marker.",
+		"% Ambiguous command found at '^' position.",
+		"% Incomplete command found at '^' position.",
+		"Error: Too many parameters found at '^' position.",
+		"line1\n% Unknown command: \"dispaly\"\n<H3C>",
+	}
+	for _, s := range yes {
+		if !LooksLikeVendorRejection(s) {
+			t.Errorf("LooksLikeVendorRejection(%q) = false, want true", s)
+		}
+	}
+	no := []string{
+		// Accepted then failed: re-sending could repeat a state change.
+		"% Error: failed to create VLAN.",
+		"Error: Failed to bind interface.",
+		// Output that merely quotes an error mid-line.
+		"description This port failed to bind",
+		"display logbuffer\nSlot 1: the peer reported failed to open session",
+		"<H3C>",
+		"VRP (R) Software, Version 5.170",
+	}
+	for _, s := range no {
+		if LooksLikeVendorRejection(s) {
+			t.Errorf("LooksLikeVendorRejection(%q) = true, want false", s)
+		}
+	}
+}
+
 func TestLooksLikeVendorError(t *testing.T) {
 	yes := []string{
 		"Error: Unrecognized command",

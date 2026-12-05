@@ -621,6 +621,7 @@ func TestPtyAdapterForwardsExecFilterEncoding(t *testing.T) {
 		t.Fatalf("session without hint reported %q", got)
 	}
 }
+
 type foregroundInterruptSession struct {
 	*session.SSHSession
 	writes   []string
@@ -756,5 +757,27 @@ func TestSerialCaptureKeepsLongConfigLinesIntact(t *testing.T) {
 	wide.Feed([]byte(line + "\r\n"))
 	if got := wide.Text(); got != line {
 		t.Fatalf("serial capture = %q, want the single intact line %q", got, line)
+	}
+}
+
+// Huawei commit-mode prompt "[*HUAWEI]" must normalize to the same device
+// identity as user-view "<HUAWEI>": without stripping "*", the same device
+// gets a second identity and its backups drift apart.
+func TestVendorHostnameStripsCommitMarker(t *testing.T) {
+	cases := map[string]string{
+		"<H3C>":                      "H3C",
+		"[H3C]":                      "H3C",
+		"[H3C-GigabitEthernet0/0/1]": "H3C",
+		"[~H3C]":                     "H3C",
+		"[*HUAWEI]":                  "HUAWEI",
+		"[HUAWEI-bgp]":               "HUAWEI-bgp", // non-interface view keeps full name (pre-existing)
+		"R1#":                        "R1",
+		"<FZ-FW>":                    "FZ-FW",
+		"[*FZ-FW]":                   "FZ-FW",
+	}
+	for prompt, want := range cases {
+		if got := vendorHostname(prompt); got != want {
+			t.Errorf("vendorHostname(%q) = %q, want %q", prompt, got, want)
+		}
 	}
 }

@@ -148,6 +148,75 @@ func TestSerialReadErrorDisconnectDoesNotDeadlock(t *testing.T) {
 	}
 }
 
+// TestSerialReconnectAfterDisconnect is the regression for the sync.Once bug:
+// a second Connect after Disconnect used to inherit a closed quit channel
+// (the old reader's Once had fired), so the new readLoop exited instantly and
+// the session sat silently dead with a leaked handle. Each generation must get
+// fresh channels and disconnect exactly once.
+func TestSerialReconnectAfterDisconnect(t *testing.T) {
+	p1 := &fakeSerialPort{release: make(chan struct{}), entered: make(chan struct{})}
+	s := NewSerialSession("reconnect")
+	s.port = p1
+	s.readDone = make(chan struct{})
+	go s.readLoop()
+
+	select {
+	case <-p1.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first readLoop never entered port.Read")
+	}
+	if err := s.Disconnect(); err != nil {
+		t.Fatalf("first Disconnect: %v", err)
+	}
+	if !p1.has("close") {
+		t.Fatal("first port handle was not closed")
+	}
+	if s.Status() != StatusDisconnected {
+		t.Fatalf("status = %q, want disconnected", s.Status())
+	}
+	if got := p1.snapshot(); len(got) != 3 { // purge-rx, purge-tx, close
+		t.Fatalf("first release sequence = %v, want exactly one close", got)
+	}
+
+	// Emulate Connect's state for the second generation: fresh quit/readDone,
+	// bumped generation. A stale closed quit would kill this reader instantly.
+	s.mu.Lock()
+	s.gen++
+	s.quit = make(chan struct{})
+	s.readDone = make(chan struct{})
+	s.mu.Unlock()
+	s.setStatus(StatusConnected)
+
+	p2 := &fakeSerialPort{release: make(chan struct{}), entered: make(chan struct{})}
+	s.port = p2
+	go s.readLoop()
+
+	select {
+	case <-p2.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("second readLoop died instantly (stale quit from the first generation)")
+	}
+	close(p2.release) // let the second reader leave Read
+
+	if err := s.Disconnect(); err != nil {
+		t.Fatalf("second Disconnect: %v", err)
+	}
+	if !p2.has("close") {
+		t.Fatal("second port handle was not closed")
+	}
+	if s.Status() != StatusDisconnected {
+		t.Fatalf("status = %q, want disconnected", s.Status())
+	}
+
+	// A third Disconnect must be a no-op, not a double close of the newer port.
+	if err := s.Disconnect(); err != nil {
+		t.Fatalf("third Disconnect: %v", err)
+	}
+	if got := p2.snapshot(); len(got) != 3 {
+		t.Fatalf("second release sequence = %v, want exactly one close", got)
+	}
+}
+
 // TestSerialDisconnectWithoutReaderIsPrompt covers a port assigned before the
 // reader started: there is nothing to drain, so shutdown must not pay the
 // bounded wait.

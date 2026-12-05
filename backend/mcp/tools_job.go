@@ -137,6 +137,10 @@ type unitermExecOut struct {
 	// SavedBackup is set when this execution triggered TIMDFT's first-login
 	// auto-backup (serial/telnet sessions with no backup yet).
 	SavedBackup string `json:"saved_backup,omitempty"`
+	// PreviousJobID is set by uniterm_collect_output when the session's last
+	// foreground job had already finished: a fresh observer was started for new
+	// output, and this id still polls the completed result.
+	PreviousJobID string `json:"previous_job_id,omitempty"`
 }
 
 type unitermResultIn struct {
@@ -290,7 +294,7 @@ func (s *Server) toolUnitermExecFg(ctx context.Context, req *mcp.CallToolRequest
 	// Linux, local terminals) keep the shell classifier.
 	netdev := s.env.SessionShell != nil && s.env.SessionShell(in.SessionID) == ""
 	if netdev {
-		risk = classifyNetdevCommand(in.Command)
+		risk = classifyNetdevCommandFamily(in.Command, isCiscoStylePrompt(s.capturePrompt(in.SessionID)))
 		// Network-device sessions gate inside execNetdevCommand (view.go)
 		// so danger commands are approved exactly once.
 	} else if err := s.gateExec(ctx, req, in.SessionID, in.Command, risk); err != nil {
@@ -572,7 +576,16 @@ func (s *Server) toolUnitermCollect(ctx context.Context, req *mcp.CallToolReques
 		return nil, unitermExecOut{}, err
 	}
 	s.rememberOutputOptions(id, in.HeadLines, in.TailLines, 100)
-	return nil, unitermExecOut{JobID: id, Mode: ModeForeground, State: "running", Async: true}, nil
+	out := unitermExecOut{JobID: id, Mode: ModeForeground, State: "running", Async: true}
+	// A finished job cannot be resumed (its taps are gone), so Collect started a
+	// new observer. Point the caller at the completed result as well, otherwise
+	// it is lost behind an observer that only ever sees new output.
+	if p, ok := s.env.Foreground.(interface{ FinishedLatestJobID(string) string }); ok {
+		if prev := p.FinishedLatestJobID(in.SessionID); prev != "" && prev != id {
+			out.PreviousJobID = prev
+		}
+	}
+	return nil, out, nil
 }
 
 // ── sync-completed background result cache ──────────────────────────────

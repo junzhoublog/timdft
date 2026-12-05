@@ -219,9 +219,14 @@ func (s *Server) tryAfter(ctx context.Context, sessionID, preamble, cmd string) 
 //     "return" or "system-view" sent at an unidentified prompt is taken
 //     as input (a password attempt), not as navigation.
 func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest, sessionID, cmd string) (string, error) {
+	// One prompt capture serves the risk gate, the view parse and the retry
+	// navigation. The CLI family decides whether an ambiguous abbreviation
+	// ("sh") is a read command, so it must be known before the gate.
+	prompt := s.capturePrompt(sessionID)
+	ciscoStyle := isCiscoStylePrompt(prompt)
 	// Danger gate first: reboot / reset saved-configuration need explicit
 	// approval no matter which view they are sent from.
-	if risk := classifyNetdevCommand(cmd); risk != RiskRead {
+	if risk := classifyNetdevCommandFamily(cmd, ciscoStyle); risk != RiskRead {
 		if err := s.gateExec(ctx, req, sessionID, cmd, risk); err != nil {
 			return "", err
 		}
@@ -240,51 +245,57 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 		return s.runForeground(ctx, sessionID, cmd, 30000)
 	}
 
-	prompt := s.capturePrompt(sessionID)
 	state, _ := parseView(prompt, s.deviceName(sessionID))
 	enterConfig, exitToUser := navCommands(prompt)
 
-	// Everything else: probe as typed; retry from one view over only when
-	// the device rejects the probe. Write/danger commands are NEVER retried
-	// automatically: a false-positive vendor-error match on their output
-	// would re-send a state-changing command twice (e.g. an undo).
-	risk := classifyNetdevCommand(cmd)
+	// Everything else: probe as typed; retry from one view over only when the
+	// device REJECTED the probe (refused to parse it, so nothing ran). An
+	// accepted-then-failed command is never re-sent: it may already have
+	// changed state. Destructive commands are never auto-retried either.
+	// A mere substring match is not evidence the command failed: a successful
+	// read-only command can legitimately quote "failed to" in its output, and
+	// reporting that as a failure is a false negative. Only a line-anchored
+	// vendor rejection counts.
+	risk := classifyNetdevCommandFamily(cmd, ciscoStyle)
 	stdout, err := s.runForeground(ctx, sessionID, cmd, 30000)
 	if err != nil {
 		return stdout, err
 	}
-	if !discipline.LooksLikeVendorError(stdout) {
-		return stdout, nil
+	if discipline.LooksLikeVendorRejection(stdout) {
+		if risk == RiskDangerous {
+			return stdout, fmt.Errorf("destructive command %q rejected; not auto-retried — navigate the view explicitly and resend", cmd)
+		}
+		switch state {
+		case viewUser:
+			if out, err := s.tryAfter(ctx, sessionID, enterConfig, cmd); err == nil &&
+				!discipline.LooksLikeVendorRejection(out) {
+				return out, nil
+			}
+			return stdout, fmt.Errorf("command %q rejected at the user view and again after retrying from the system view", cmd)
+		case viewSystem:
+			if out, err := s.tryAfter(ctx, sessionID, exitToUser, cmd); err == nil &&
+				!discipline.LooksLikeVendorRejection(out) {
+				return out, nil
+			}
+			return stdout, fmt.Errorf("command %q rejected in the system view and again after retrying from the user view", cmd)
+		case viewDeep:
+			if out, err := s.tryAfter(ctx, sessionID, exitToUser, cmd); err == nil &&
+				!discipline.LooksLikeVendorRejection(out) {
+				return out, nil
+			}
+			if out, err := s.tryAfter(ctx, sessionID, enterConfig, cmd); err == nil &&
+				!discipline.LooksLikeVendorRejection(out) {
+				return out, nil
+			}
+			return stdout, fmt.Errorf("command %q not valid from any view", cmd)
+		default: // viewUnknown: report the probe honestly, never navigate blind
+			return stdout, fmt.Errorf("command %q rejected while the view is undeterminable; not retried blind", cmd)
+		}
 	}
-	if risk != RiskRead {
-		return stdout, fmt.Errorf("command %q rejected (write-level, not auto-retried to avoid double execution); prepend the view navigation (e.g. system-view) to the script and resend", cmd)
+	if discipline.LooksLikeVendorError(stdout) && risk != RiskRead {
+		return stdout, fmt.Errorf("command %q failed after execution (not a parse rejection); not auto-retried because re-sending could repeat a state change", cmd)
 	}
-	switch state {
-	case viewUser:
-		if out, err := s.tryAfter(ctx, sessionID, enterConfig, cmd); err == nil &&
-			!discipline.LooksLikeVendorError(out) {
-			return out, nil
-		}
-		return stdout, fmt.Errorf("command %q rejected at the user view and again after retrying from the system view", cmd)
-	case viewSystem:
-		if out, err := s.tryAfter(ctx, sessionID, exitToUser, cmd); err == nil &&
-			!discipline.LooksLikeVendorError(out) {
-			return out, nil
-		}
-		return stdout, fmt.Errorf("command %q rejected in the system view and again after retrying from the user view", cmd)
-	case viewDeep:
-		if out, err := s.tryAfter(ctx, sessionID, exitToUser, cmd); err == nil &&
-			!discipline.LooksLikeVendorError(out) {
-			return out, nil
-		}
-		if out, err := s.tryAfter(ctx, sessionID, enterConfig, cmd); err == nil &&
-			!discipline.LooksLikeVendorError(out) {
-			return out, nil
-		}
-		return stdout, fmt.Errorf("command %q not valid from any view", cmd)
-	default: // viewUnknown: report the probe honestly, never navigate blind
-		return stdout, fmt.Errorf("command %q rejected while the view is undeterminable; not retried blind", cmd)
-	}
+	return stdout, nil
 }
 
 // yNPromptDetected reports whether a chunk of output carries a device Y/N
