@@ -1,23 +1,22 @@
 # 票：发布授权范围
 
 - 类型：grilling（HITL）
-- 状态：open
+- 状态：closed（2026-12-04，v1.5.9 已发布）
 
 ## Question
 
-本轮修复（19 文件 +562/−56，含 3 个 ADR 决策与 GLOSSARY.md）只在工作树。提交、推送、GitHub Release 的授权范围如何划定？
+提交、推送、GitHub Release 的授权范围如何划定？
 
-需要决策的子问题：
+## 决议
 
-1. 提交粒度：一个提交打包全部修复，还是按 P0/P1 语义拆分？
-2. 是否同步 CHANGELOG（当前缺 v1.5.0–v1.5.3 段落、v1.5.5 段落重复——见 changelog-repair 票）与 TIMDFT改造蓝图？
-3. 发版版本号：v1.5.9 还是其他？Release notes 里如何如实标注「真机验证范围」（三项仅单测覆盖）？
-4. 是否在发版前把 CHANGELOG 补齐（依赖 changelog-repair 票完成）？
+**v1.5.9 已按确认方案发布**（用户确认，2026-12-04）：
 
-## 阻塞
-
-- 前置：[CHANGELOG 补齐](changelog-repair.md)（若决定发版时文档同步）
-
-## 记录
-
-（解票时在此记录答案）
+- 提交 `4839869`（fix: review batch P0-P3，22 修改文件 + GLOSSARY/ADR/wayfinder 文档 +
+  CHANGELOG 修复），推送 `d4c8ab0..4839869 main`
+- GitHub Release v1.5.9（tag 指向 main，非 draft/prerelease），三资产：
+  - TIMDFT.exe 19126784 B `9d19ce32…`（与本地逐字节一致）
+  - TIMDFT-amd64-installer.exe 19572183 B `7e06f359…`（一致）
+  - checksums.txt 172 B `1e528963…`（一致，GNU sha256sum 格式、无 BOM）
+- 自动更新端点 `releases/latest` 返回 v1.5.9
+- 本地 HEAD == origin/main == 4839869，工作树干净
+- 发布过程插曲：github.com:443 两次瞬时断连后重推成功；gh 需 git 在 PATH

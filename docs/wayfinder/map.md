@@ -20,6 +20,8 @@ P0/P1 已修复并真机回归通过（identical=true 137/137）；本图找到�
 - [handoff 技能不启用](tickets/handoff-skip.md)：用户选择跳过该技能尝试。
 - [wayfinder 落本地文档](tickets/wayfinder-local.md)：不建 GitHub issue（仓库 PUBLIC，建票属外部发布）。
 - [P2 只修 9→2→7→1，其余划掉](tickets/p2-order.md)：第 8 项经核实无需修（telnet 走协商尺寸）；9/2/7/1 四项已修复并全量回归通过。
+- [发布授权范围：v1.5.9 已发布](tickets/release-authorization.md)：提交 4839869 已推送，Release 三资产 digest 逐字节一致，自动更新端点返回 v1.5.9。
+- [CHANGELOG 补齐与去重](tickets/changelog-repair.md)：v1.5.0–v1.5.3 补齐、v1.5.5 重复删除，随发布提交完成。
 
 ## Not yet specified
 
