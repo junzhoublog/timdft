@@ -97,6 +97,13 @@ type Job struct {
 	// read-back must refuse to act on it instead of treating a truncated
 	// capture as the whole configuration.
 	dropped int64
+	// answerYN arms the data tap to answer device Y/N and file-name prompts
+	// (y / Enter) as they appear — for netdev sessions whose commands
+	// trigger interactive confirmation (undo vlan …, save's multi-prompt
+	// flow). Observe/capture jobs never arm it.
+	answerYN     bool
+	lastAnswered string // last complete prompt line answered; its echo is skipped
+	ynBuf        []byte // pending unterminated line for prompt detection
 }
 
 // Snapshot returns a consistent copy of the current output/state.
@@ -233,16 +240,24 @@ func (r *Registry) Start(pty Pty, sessionID, command, newline string, hardLimit 
 // line snapshotted from the session's capture emulator) paints the baseline
 // the PTY stream never resends.
 func (r *Registry) StartWithScreen(pty Pty, sessionID, command, newline string, hardLimit time.Duration, maxOutput int, cols, rows int, seed ...ScreenSeed) (*Job, error) {
-	return r.start(pty, sessionID, command, newline, hardLimit, maxOutput, cols, rows, false, seed...)
+	return r.start(pty, sessionID, command, newline, hardLimit, maxOutput, cols, rows, false, false, seed...)
+}
+
+// StartArmedWithScreen is StartWithScreen with device-prompt answering armed
+// BEFORE the watcher starts: arming after StartForeground returns would race
+// the first data chunk — the device can print its Y/N question before the
+// arm lands and the question would go unanswered.
+func (r *Registry) StartArmedWithScreen(pty Pty, sessionID, command, newline string, hardLimit time.Duration, maxOutput int, cols, rows int, seed ...ScreenSeed) (*Job, error) {
+	return r.start(pty, sessionID, command, newline, hardLimit, maxOutput, cols, rows, false, true, seed...)
 }
 
 // ObserveWithScreen collects future terminal output without typing a command.
 // Read-only observers share the execution lifecycle but do not lock the session.
 func (r *Registry) ObserveWithScreen(pty Pty, sessionID string, hardLimit time.Duration, cols, rows int) (*Job, error) {
-	return r.start(pty, sessionID, "", "", hardLimit, DefaultMaxOutput, cols, rows, true)
+	return r.start(pty, sessionID, "", "", hardLimit, DefaultMaxOutput, cols, rows, true, false)
 }
 
-func (r *Registry) start(pty Pty, sessionID, command, newline string, hardLimit time.Duration, maxOutput int, cols, rows int, observe bool, seed ...ScreenSeed) (*Job, error) {
+func (r *Registry) start(pty Pty, sessionID, command, newline string, hardLimit time.Duration, maxOutput int, cols, rows int, observe, armed bool, seed ...ScreenSeed) (*Job, error) {
 	if hardLimit <= 0 {
 		hardLimit = DefaultHardLimit
 	}
@@ -276,6 +291,7 @@ func (r *Registry) start(pty Pty, sessionID, command, newline string, hardLimit 
 		waitUntil: r.now().Add(hardLimit),
 		createdAt: r.now(),
 		observe:   observe,
+		answerYN:  armed,
 	}
 	wireCommand := command
 	if !observe {
@@ -398,11 +414,23 @@ func (r *Registry) watch(pty Pty, job *Job, hardLimit time.Duration, maxOutput i
 		if complete && job.screen != nil {
 			job.flushScreenLocked()
 		}
+		// Device prompt answering (armed netdev exec jobs): a Y/N question
+		// gets "y", a file-name entry gets Enter. Detection runs on the RAW
+		// tail — prompts sitting on the cursor row are never emitted mid-job,
+		// so emitted-stdout detection would miss them entirely. Rate-limited:
+		// the same tail is never answered twice; a new prompt re-arms.
+		answer := ""
+		if job.answerYN {
+			answer = answerPendingPromptLocked(job, data)
+		}
 		job.mu.Unlock()
 		if sendPage {
 			// Answer a pagination footer with a space after the lock is
 			// released — the paged output follows and refreshes idle timing.
 			_ = pty.Write([]byte(" "))
+		}
+		if answer != "" {
+			_ = pty.Write([]byte(answer))
 		}
 		if complete {
 			r.finish(job, StateExited, code, nil)

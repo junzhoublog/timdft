@@ -292,6 +292,7 @@ var Methods = map[string]Group{
 	"SendKey":                        GroupRemote,
 	"StartForeground":                GroupRemote,
 	"StartForegroundCapture":         GroupRemote,
+	"StartForegroundWithPrompts":     GroupRemote,
 	"AcceptHostKeyChange":            GroupRemote,
 	"AcceptHostKeyOnce":              GroupRemote,
 	"AddColumn":                      GroupRemote,

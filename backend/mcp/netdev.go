@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
 	"sync"
@@ -257,4 +258,75 @@ func (t *netdevTracker) answerPageLocked(now time.Time) bool {
 	// Consume the footer so the same bytes cannot trigger a second space.
 	t.pageTail = t.pageTail[:0]
 	return true
+}
+
+// answerPendingPromptLocked is the device-prompt answering state machine for
+// an armed job. Input is split into COMPLETE lines on \r or \n (H3C serial
+// echoes CR); each complete line classifies once and is answered at most
+// once. The line answering the question ends with ":" — so a question
+// printed across two rows (H3C's file-name question: "…file name…" then
+// "(To leave the existing filename unchanged, press the enter key):")
+// is only answered when its actionable row is complete, never mid-print.
+// The answer's own echo ("[Y/N]:y") starts with the answered line and is
+// skipped, so the echo never re-triggers the same question.
+func answerPendingPromptLocked(job *Job, data []byte) string {
+	job.ynBuf = append(job.ynBuf, data...)
+	for {
+		i := bytes.IndexAny(job.ynBuf, "\r\n")
+		if i < 0 {
+			break
+		}
+		line := string(job.ynBuf[:i])
+		job.ynBuf = job.ynBuf[i+1:]
+		if answer := answerPendingLine(job, line); answer != "" {
+			return answer
+		}
+	}
+	if len(job.ynBuf) > 1024 {
+		job.ynBuf = job.ynBuf[len(job.ynBuf)-512:]
+	}
+	return ""
+}
+
+// answerPendingLine classifies one complete line and answers it once.
+var ynDebugHook func(string, ...any)
+
+// SetYNDebugHook installs a debug sink for device-prompt answering (诊断用).
+func SetYNDebugHook(f func(string, ...any)) { ynDebugHook = f }
+
+func answerPendingLine(job *Job, line string) string {
+	t := strings.TrimSpace(line)
+	if ynDebugHook != nil {
+		ynDebugHook("line=%q", t)
+	}
+	if t == "" {
+		return ""
+	}
+	if job.lastAnswered != "" && strings.HasPrefix(t, job.lastAnswered) {
+		return "" // the device echoing our answer onto the prompt line
+	}
+	switch classifyCompleteLine(t) {
+	case promptYN:
+		job.lastAnswered = t
+		return "y\n"
+	case promptFilename:
+		job.lastAnswered = t
+		return "\n"
+	}
+	return ""
+}
+
+// classifyCompleteLine classifies a COMPLETE device line: a Y/N question
+// ("…? [Y/N]:") or a file-name entry (mentions a file name and ends with
+// ":"). Requiring the ":" suffix keeps multi-row questions to their
+// actionable row and never answers mid-print.
+func classifyCompleteLine(t string) pendingPromptKind {
+	if yNPromptDetected(t) {
+		return promptYN
+	}
+	if strings.HasSuffix(t, ":") &&
+		(strings.Contains(t, "file name") || strings.Contains(t, "filename")) {
+		return promptFilename
+	}
+	return promptNone
 }

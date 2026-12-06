@@ -257,10 +257,13 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 	// reporting that as a failure is a false negative. Only a line-anchored
 	// vendor rejection counts.
 	risk := classifyNetdevCommandFamily(cmd, ciscoStyle)
-	stdout, err := s.runForeground(ctx, sessionID, cmd, 30000)
+	stdout, err := s.runForegroundWithPrompts(ctx, sessionID, cmd, 30000)
 	if err != nil {
 		return stdout, err
 	}
+	// Echoed rule: record this command's output as observed text so a later
+	// command copied out of it is confirmed (anti-injection replay).
+	s.noteObservedOutput(string(stdout), cmd)
 	if discipline.LooksLikeVendorRejection(stdout) {
 		if risk == RiskDangerous {
 			return stdout, fmt.Errorf("destructive command %q rejected; not auto-retried — navigate the view explicitly and resend", cmd)
@@ -356,19 +359,23 @@ func finalUnterminatedLine(buf string) string {
 }
 
 // classifyPendingPrompt reports what the device's open final line is asking
-// for, if anything. Y/N wins over file-name: an overwrite question that
-// happens to mention a file name still wants y, while H3C's file-name prompt
-// ("*(.cfg)[flash:/startup.cfg] … (To leave the existing filename unchanged,
-// press the enter key):") carries no Y/N marker.
-func classifyPendingPrompt(tail string) pendingPromptKind {
-	t := strings.TrimSpace(tail)
-	if t == "" {
+// for, if anything. The window may carry the last TWO lines: H3C prints its
+// file-name question over two rows ("Please input the file name…" then
+// "(To leave the existing filename unchanged, press the enter key):") with
+// the actionable one last, so a single-line tail never mentions "file name".
+// Y/N is judged on the final line only, so a completed question followed by
+// a prompt line is never re-answered. Y/N wins over file-name: an overwrite
+// question that happens to mention a file name still wants y.
+func classifyPendingPrompt(window string) pendingPromptKind {
+	lines := strings.Split(window, "\n")
+	tail := strings.TrimSpace(lines[len(lines)-1])
+	if tail == "" {
 		return promptNone
 	}
-	low := strings.ToLower(t)
-	if yNPromptDetected(low) {
+	if yNPromptDetected(strings.ToLower(tail)) {
 		return promptYN
 	}
+	low := strings.ToLower(window)
 	if strings.Contains(low, "file name") || strings.Contains(low, "filename") {
 		return promptFilename
 	}
@@ -413,43 +420,68 @@ func (s *Server) saveFlowVerdict(cmd, buf, state string) error {
 	return nil
 }
 
-// saveWithPromptAnswer drives a full interactive save/reboot dialog until
-// the device is done: it pre-aligns to the user view, sends cmd, and answers
-// EVERY prompt as it appears — y for Y/N questions, Enter (keeping the
-// vendor's default file name) for file-name entries (H3C's three-prompt
-// flow; Huawei/Cisco's single prompt). Detection runs on the accumulated
-// buffer's unterminated final line, so a prompt split across chunks on a
-// slow serial link is still seen; each answer is remembered by buffer
-// position and only re-armed after a newline beyond it, so the device's echo
-// never makes the same prompt be answered twice. All output ever received
-// is returned (the echo is the receipt). The verdict comes from
-// saveFlowVerdict: success is only claimed with the device back at its
+// promptAnswerer is implemented by the app: start a job whose data tap answers
+// device Y/N and file-name prompts as they appear (see job.go). Optional so
+// test fakes without it fall back to plain execution.
+type promptAnswerer interface {
+	StartForegroundWithPrompts(sessionID, command string, hardLimitMs int) (string, error)
+}
+
+// startAnsweringJob starts cmd on a job armed with prompt answering when the
+// environment supports it (armed=true), else a plain foreground job.
+func (s *Server) startAnsweringJob(sessionID, cmd string, hardLimitMs int) (string, bool, error) {
+	if p, ok := s.env.Foreground.(promptAnswerer); ok {
+		jobID, err := p.StartForegroundWithPrompts(sessionID, cmd, hardLimitMs)
+		return jobID, true, err
+	}
+	if s.env.Foreground == nil {
+		return "", false, fmt.Errorf("foreground job engine unavailable")
+	}
+	jobID, err := s.env.Foreground.StartForeground(sessionID, cmd, hardLimitMs)
+	return jobID, false, err
+}
+
+// runForegroundWithPrompts is runForeground for netdev commands: the job's
+// data tap answers device prompts (undo vlan …'s Y/N, save's file name),
+// so interactive commands complete instead of timing out into a false success.
+func (s *Server) runForegroundWithPrompts(ctx context.Context, sessionID, cmd string, timeoutMs int) (string, error) {
+	hardMs := timeoutMs + 5000
+	jobID, _, err := s.startAnsweringJob(sessionID, cmd, hardMs)
+	if err != nil {
+		return "", err
+	}
+	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, hardMs)
+	if state != StateExited {
+		return string(stdout), fmt.Errorf("command did not complete (state=%s)", state)
+	}
+	return string(stdout), nil
+}
+
+// saveWithPromptAnswer drives a full interactive save/reboot dialog until the
+// device is done: it pre-aligns to the user view, sends cmd, and the job's
+// data tap answers EVERY prompt as it appears — y for Y/N questions, Enter
+// (keeping the vendor's default file name) for file-name entries (H3C's
+// three-prompt flow; Huawei/Cisco's single prompt). Detection runs on the RAW
+// tail, so prompts on the cursor row (never emitted mid-job) are still seen,
+// and the device's re-printed questions are answered too. The verdict comes
+// from saveFlowVerdict: success is only claimed with the device back at its
 // prompt AND (for save) a recognized success marker in the output.
-// Returns the full collected output, whether any prompt was auto-confirmed,
-// and the honest verdict error (nil = completed).
 func (s *Server) saveWithPromptAnswer(ctx context.Context, sessionID, cmd string) (string, bool, error) {
 	preamble := s.sendPreamble(ctx, sessionID, s.userViewPreamble(sessionID))
-	if s.env.Foreground == nil {
-		return preamble, false, fmt.Errorf("foreground job engine unavailable")
-	}
-	// Multi-prompt dialogs on slow consoles need a longer window than a
-	// single command.
-	jobID, err := s.env.Foreground.StartForeground(sessionID, cmd, saveFlowJobHardMs)
+	jobID, armed, err := s.startAnsweringJob(sessionID, cmd, saveFlowJobHardMs)
 	if err != nil {
 		return preamble, false, err
 	}
 	var buf []byte
-	answered := false // at least one prompt auto-confirmed
-	answeredAt := -1  // buffer length at the last answer; -1 = free to answer
+	answered := armed // the tap answerer counts as having confirmed
 	lastProgress := time.Now()
 	deadline := time.Now().Add(saveFlowHardLimit)
-	// A pending prompt is only answered once its line has stopped growing
-	// for the settle window: a line still being PRINTED (H3C's two-line
-	// file-name question, "…[flash:/startup.cfg]" then "press the enter
-	// key):") must not be mistaken for a prompt awaiting input — answering
-	// mid-print sent an extra Enter early in the dialog.
+	// Fallback answering for environments without the tap answerer (test
+	// fakes): SendKey-based, settle-gated, same-line-never-twice. Production
+	// uses the armed job.
 	candidate := ""
 	candidateSince := time.Now()
+	answeredAt := -1 // buffer position of the last answer; -1 = free
 	for {
 		chunk, _, _, state, perr := s.env.Foreground.PollForeground(jobID, len(buf), DefaultMaxOutput)
 		if len(chunk) > 0 {
@@ -460,33 +492,31 @@ func (s *Server) saveWithPromptAnswer(ctx context.Context, sessionID, cmd string
 			state == StateTimeout || state == StateSessionClosed {
 			return preamble + string(buf), answered, s.saveFlowVerdict(cmd, string(buf), state)
 		}
-		// The device's answer echo / following output beyond the last answer
-		// (a newline) re-arms answering: the next prompt may be a different
-		// one, but the same line is never answered twice.
-		if answeredAt >= 0 && bytes.IndexByte(buf[answeredAt:], '\n') >= 0 {
-			answeredAt = -1
-		}
-		if tail := finalUnterminatedLine(string(buf)); classifyPendingPrompt(tail) != promptNone {
-			if tail != candidate {
-				candidate, candidateSince = tail, time.Now()
-			} else if answeredAt < 0 && s.env.SendKey != nil && time.Since(candidateSince) >= saveFlowSettle {
-				switch classifyPendingPrompt(tail) {
-				case promptYN:
-					if err := s.env.SendKey(sessionID, "y", "", true); err == nil {
-						answered, answeredAt = true, len(buf)
-					}
-				case promptFilename:
-					// Enter keeps the vendor's default file name. SendKey with
-					// empty text is rejected at the app layer — Enter is a
-					// control key.
-					if err := s.env.SendKey(sessionID, "", "enter", false); err == nil {
-						answered, answeredAt = true, len(buf)
-					}
-				}
-				candidate = "" // answered; wait for the next distinct prompt line
+		if !armed && s.env.SendKey != nil {
+			// A newline beyond the last answer re-arms: the next prompt may
+			// be a different one, but the same line is never answered twice.
+			if answeredAt >= 0 && bytes.IndexByte(buf[answeredAt:], '\n') >= 0 {
+				answeredAt = -1
 			}
-		} else {
-			candidate = ""
+			if tail := finalUnterminatedLine(string(buf)); classifyPendingPrompt(tail) != promptNone {
+				if tail != candidate {
+					candidate, candidateSince = tail, time.Now()
+				} else if answeredAt < 0 && time.Since(candidateSince) >= saveFlowSettle {
+					switch classifyPendingPrompt(tail) {
+					case promptYN:
+						if err := s.env.SendKey(sessionID, "y", "", true); err == nil {
+							answered, answeredAt = true, len(buf)
+						}
+					case promptFilename:
+						if err := s.env.SendKey(sessionID, "", "enter", false); err == nil {
+							answered, answeredAt = true, len(buf)
+						}
+					}
+					candidate = ""
+				}
+			} else {
+				candidate = ""
+			}
 		}
 		if time.Now().After(deadline) {
 			return preamble + string(buf), answered, s.saveFlowVerdict(cmd, string(buf), "deadline")

@@ -77,6 +77,12 @@ func (a *App) ensureMCPServer() *mcp.Server {
 			DrawioOutputDir: a.mcpDrawioOutputDir,
 		}
 		a.mcpServer = mcp.NewServer(env)
+		mcp.SetYNDebugHook(func(format string, args ...any) {
+			if f, err := os.OpenFile(filepath.Join(a.dataDir, "yn-debug.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+				fmt.Fprintf(f, format+"\n", args...)
+				f.Close()
+			}
+		})
 	})
 	return a.mcpServer
 }
@@ -1313,6 +1319,28 @@ func (a *App) StartForeground(sessionID, command string, hardLimitMs int) (strin
 	if !ok {
 		return "", errors.New("session not found: " + sessionID)
 	}
+	return a.startForegroundJob(s, sessionID, command, hardLimitMs, false)
+}
+
+// StartForegroundWithPrompts starts a foreground job whose data tap answers
+// device Y/N and file-name prompts (y / Enter) as they appear — for netdev
+// sessions whose commands trigger interactive confirmation (undo vlan …,
+// save's multi-prompt flow). The arm lands before the watcher starts, so the
+// first prompt chunk is never missed. Implements mcp's optional promptAnswerer.
+func (a *App) StartForegroundWithPrompts(sessionID, command string, hardLimitMs int) (string, error) {
+	if a.sessionManager == nil {
+		return "", errors.New("session manager not initialized")
+	}
+	s, ok := a.sessionManager.Get(sessionID)
+	if !ok {
+		return "", errors.New("session not found: " + sessionID)
+	}
+	return a.startForegroundJob(s, sessionID, command, hardLimitMs, true)
+}
+
+// startForegroundJob builds the session's pty adapter (with the capture
+// seed) and starts the job, optionally with device-prompt answering armed.
+func (a *App) startForegroundJob(s session.Session, sessionID, command string, hardLimitMs int, armed bool) (string, error) {
 	pty := ptyAdapter{s: s}
 	if taps, ok := s.(tapSource); ok {
 		pty.taps = taps
@@ -1336,12 +1364,14 @@ func (a *App) StartForeground(sessionID, command string, hardLimitMs int) (strin
 		}
 		cap.mu.Unlock()
 	}
-	job, err := a.jobRegistry().StartWithScreen(
-		pty, sessionID, command, newlineFor(s),
-		time.Duration(hardLimitMs)*time.Millisecond,
-		mcp.DefaultMaxOutput,
-		cols, rows, seed,
-	)
+	dur := time.Duration(hardLimitMs) * time.Millisecond
+	var job *mcp.Job
+	var err error
+	if armed {
+		job, err = a.jobRegistry().StartArmedWithScreen(pty, sessionID, command, newlineFor(s), dur, mcp.DefaultMaxOutput, cols, rows, seed)
+	} else {
+		job, err = a.jobRegistry().StartWithScreen(pty, sessionID, command, newlineFor(s), dur, mcp.DefaultMaxOutput, cols, rows, seed)
+	}
 	if err != nil {
 		return "", err
 	}

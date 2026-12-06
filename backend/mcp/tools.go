@@ -336,10 +336,76 @@ func (s *Server) gateExec(ctx context.Context, req *mcp.CallToolRequest, session
 		// false for every risk class).
 		needsDialog = false
 	}
+	// Echoed rule (anti-injection): a command copied out of recently observed
+	// tool output is a replay of injected content — confirm it regardless of
+	// graded risk. Only ever adds confirmation (bypass stays bypass, matching
+	// the panel's shouldConfirm).
+	if s.commandEchoesObservedOutput(command) {
+		needsDialog = true
+	}
 	if !needsDialog {
 		return nil
 	}
 	return s.requestApproval(ctx, req, sessionID, command)
+}
+
+// normalizeObservedLine strips whitespace runs for comparison, so prompt
+// prefixes and reflowed spacing do not prevent a match.
+func normalizeObservedLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r == ' ' || r == '\t' || r == '\r' || r == '\n' {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// noteObservedOutput records tool output as observed text. excludeCommand is
+// the command that produced it: lines echoing it are dropped so re-running
+// one's own diagnostic is not mistaken for a copied/injected command.
+func (s *Server) noteObservedOutput(text, excludeCommand string) {
+	if text == "" {
+		return
+	}
+	s.observedMu.Lock()
+	defer s.observedMu.Unlock()
+	excl := normalizeObservedLine(excludeCommand)
+	const limit = 64 * 1024
+	for _, raw := range strings.Split(text, "\n") {
+		line := normalizeObservedLine(raw)
+		if line == "" {
+			continue
+		}
+		if excl != "" && strings.Contains(line, excl) {
+			continue
+		}
+		s.observedLines = append(s.observedLines, line)
+		s.observedSize += len(line) + 1
+	}
+	for s.observedSize > limit && len(s.observedLines) > 0 {
+		s.observedSize -= len(s.observedLines[0]) + 1
+		s.observedLines = s.observedLines[1:]
+	}
+}
+
+// commandEchoesObservedOutput reports whether command appears (normalized) in
+// recently observed tool output. Callers must treat this only as "requires the
+// normal confirmation dialog", never as automatic rejection. A short/trivial
+// command is too likely to appear incidentally; require pipeline/redirection
+// shape before matching.
+func (s *Server) commandEchoesObservedOutput(command string) bool {
+	s.observedMu.Lock()
+	defer s.observedMu.Unlock()
+	norm := normalizeObservedLine(command)
+	if len(norm) < 8 || !strings.ContainsAny(norm, " ;&|()<>$'`\"") {
+		return false
+	}
+	for _, line := range s.observedLines {
+		if strings.Contains(line, norm) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) gateConnect(ctx context.Context, req *mcp.CallToolRequest, connectionID string) error {
@@ -375,13 +441,13 @@ func (s *Server) clientLabel(ctx context.Context, req *mcp.CallToolRequest) stri
 	if name, _ := ctx.Value(tokenNameContextKey{}).(string); name != "" {
 		return name
 	}
+	if req == nil {
+		return "unknown"
+	}
 	if sess := req.Session; sess != nil {
 		if init := sess.InitializeParams(); init != nil && init.ClientInfo != nil {
 			return init.ClientInfo.Name
 		}
-	}
-	if req == nil {
-		return "unknown"
 	}
 	return "unknown"
 }

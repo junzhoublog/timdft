@@ -423,6 +423,68 @@ func TestOutputCapCountsDroppedBytes(t *testing.T) {
 	}
 }
 
+// An armed job's data tap answers device prompts as they appear — y for a
+// Y/N question, Enter for a file-name entry — so interactive commands
+// (undo vlan …, save's multi-prompt flow) complete instead of timing out
+// into a false success. Detection runs on the raw tail, so prompts on the
+// cursor row (never emitted mid-job) are still seen.
+func TestJobAnswersDevicePrompts(t *testing.T) {
+	reg := NewRegistry()
+	pty := &fakePty{alive: true}
+	job, err := reg.Start(pty, "s1", "undo vlan 10", "\n", 5*time.Second, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.answerYN = true
+
+	pty.emit("<H3C>undo vlan 10\nThis VLAN is shared. Are you sure you want to delete it? [Y/N]:\n")
+	if !strings.Contains(strings.Join(pty.wrote, ""), "y") {
+		t.Fatalf("Y/N prompt not answered, writes=%v", pty.wrote)
+	}
+
+	// The device's echo lands on the prompt line ("[Y/N]:y") — it starts
+	// with the answered line, so the state machine skips it: no double answer.
+	pty.emit("y\n[H3C]\n")
+	if n := strings.Count(strings.Join(pty.wrote, ""), "y"); n != 1 {
+		t.Fatalf("prompt answered more than once, writes=%v", pty.wrote)
+	}
+
+	// A file-name entry: row 1 (no trailing colon) is not actionable; row 2
+	// ends with ":" and mentions the file name → answered with Enter.
+	pty.wrote = nil
+	pty.emit("\nPlease input the file name(*.cfg)[flash:/startup.cfg]\n(To leave the existing filename unchanged, press the enter key):\n")
+	if !strings.Contains(strings.Join(pty.wrote, ""), "\n") {
+		t.Fatalf("file-name prompt not answered with Enter, writes=%v", pty.wrote)
+	}
+}
+
+// save multi-prompt flow: Y/N answered, echo, then the file-name prompt —
+// the second answer must fire too (regression for the save gate flow).
+func TestJobAnswersSaveMultiPromptFlow(t *testing.T) {
+	reg := NewRegistry()
+	pty := &fakePty{alive: true}
+	job, err := reg.Start(pty, "s1", "save", "\n", 5*time.Second, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.answerYN = true
+
+	pty.emit("save\nThe current configuration will be written to the device. Are you sure? [Y/N]:\n")
+	if n := strings.Count(strings.Join(pty.wrote, ""), "y"); n != 1 {
+		t.Fatalf("first Y/N not answered once, writes=%v", pty.wrote)
+	}
+	// Device echoes the answer, then asks for the file name (two rows; only
+	// the actionable row ends with ":").
+	pty.emit("y\nPlease input the file name(*.cfg)[flash:/startup.cfg]\n(To leave the existing filename unchanged, press the enter key):\n")
+	joined := strings.Join(pty.wrote, "")
+	if n := strings.Count(joined, "\n"); n < 2 {
+		t.Fatalf("file-name prompt not answered (want y + Enter), writes=%v", pty.wrote)
+	}
+	if n := strings.Count(joined, "y"); n != 1 {
+		t.Fatalf("y answered more than once, writes=%v", pty.wrote)
+	}
+}
+
 func (f *fakePty) Write(data []byte) error {
 	f.wrote = append(f.wrote, string(data))
 	return nil
@@ -1086,7 +1148,6 @@ func TestRegistryConcurrencySetting(t *testing.T) {
 	}
 	jobs = append(jobs, job)
 }
-
 
 func TestInterruptSessionReleasesUnknownShell(t *testing.T) {
 	for _, timedOut := range []bool{false, true} {

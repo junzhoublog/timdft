@@ -2,10 +2,12 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -188,6 +190,185 @@ func (d *droppingForeground) JobDroppedBytes(string) int64 { return d.dropped }
 
 // A truncated read-back can look identical to the baseline, so the live path
 // must refuse it instead of reporting a false "identical".
+// fakeNetdevPty is a synthetic H3C-style console for end-to-end capture
+// verification: it echoes the command, streams a configuration in pages
+// behind "---- More ----" footers, and consumes the space TIMDFT sends on
+// each footer. Wired to the REAL job registry it exercises the whole chain —
+// real buffer accumulation, overflow counting, refusal — without hardware.
+type fakeNetdevPty struct {
+	mu      sync.Mutex
+	wrote   []string
+	dataCbs []func([]byte)
+	inbox   chan []byte
+	alive   bool
+	stream  []byte
+}
+
+func (p *fakeNetdevPty) Write(data []byte) error {
+	p.mu.Lock()
+	p.wrote = append(p.wrote, string(data))
+	p.mu.Unlock()
+	select {
+	case p.inbox <- data:
+	default:
+	}
+	return nil
+}
+
+func (p *fakeNetdevPty) OnData(cb func([]byte)) func() {
+	p.mu.Lock()
+	p.dataCbs = append(p.dataCbs, cb)
+	p.mu.Unlock()
+	return func() {}
+}
+
+func (p *fakeNetdevPty) OnStatusChange(cb func(string)) func() { return func() {} }
+func (p *fakeNetdevPty) Alive() bool                           { return p.alive }
+func (p *fakeNetdevPty) NetdevConsole() bool                   { return true }
+
+func (p *fakeNetdevPty) emit(s string) {
+	p.mu.Lock()
+	cbs := make([]func([]byte), len(p.dataCbs))
+	copy(cbs, p.dataCbs)
+	p.mu.Unlock()
+	for _, cb := range cbs {
+		cb([]byte(s))
+	}
+}
+
+// deviceLoop emulates the console: prompt, command echo, then the paginated
+// configuration stream, then a final prompt (netdev completion). Pages are cut
+// at line boundaries so the cursor returns to column 0 — mid-line cuts let
+// the cursor drift right and wrap the final prompt off the cursor row.
+func (p *fakeNetdevPty) deviceLoop(cmd string) {
+	p.emit("\n<FAKE-H3C>")
+	p.emit("<FAKE-H3C>" + cmd + "\n")
+	const page = 24 * 1024
+	for off := 0; off < len(p.stream); {
+		end := off + page
+		if end >= len(p.stream) {
+			end = len(p.stream)
+		} else {
+			for end < len(p.stream) && p.stream[end] != '\n' {
+				end++
+			}
+			if end < len(p.stream) {
+				end++ // include the newline: cursor back to column 0
+			}
+		}
+		p.emit(string(p.stream[off:end]))
+		off = end
+		if off < len(p.stream) {
+			// Footer kept in the stream (the backup path strips it); the
+			// engine's space answer is not awaited — the test's subject is the
+			// buffer overflow, not the page-turn handshake.
+			p.emit("\n---- More ----")
+		}
+	}
+	p.emit("\r\n<FAKE-H3C>")
+}
+
+// netdevForeground adapts the real registry to the ForegroundJobs interface.
+type netdevForeground struct {
+	reg *Registry
+	pty *fakeNetdevPty
+}
+
+func (f *netdevForeground) StartForeground(sessionID, cmd string, hardLimitMs int) (string, error) {
+	job, err := f.reg.StartWithScreen(f.pty, sessionID, cmd, "\n",
+		time.Duration(hardLimitMs)*time.Millisecond, 0, 200, 60)
+	if err != nil {
+		return "", err
+	}
+	go f.pty.deviceLoop(cmd)
+	return job.ID, nil
+}
+
+func (f *netdevForeground) PollForeground(jobID string, offset, max int) ([]byte, []byte, int, string, error) {
+	job, ok := f.reg.Lookup(jobID)
+	if !ok {
+		return nil, nil, -1, "unknown", fmt.Errorf("job not found")
+	}
+	stdout, _, _, state, err := job.Snapshot()
+	if offset > 0 && offset < len(stdout) {
+		stdout = stdout[offset:]
+	}
+	return stdout, nil, 0, state, err
+}
+
+func (f *netdevForeground) JobDroppedBytes(jobID string) int64 {
+	job, ok := f.reg.Lookup(jobID)
+	if !ok {
+		return 0
+	}
+	return job.DroppedBytes()
+}
+
+func (f *netdevForeground) InterruptForeground(jobID, signal string) error {
+	return f.reg.Interrupt(jobID)
+}
+
+func newNetdevCaptureServer(t *testing.T, stream []byte) *Server {
+	t.Helper()
+	dir := t.TempDir()
+	reg := NewRegistry()
+	pty := &fakeNetdevPty{alive: true, stream: stream, inbox: make(chan []byte, 16)}
+	fg := &netdevForeground{reg: reg, pty: pty}
+	return &Server{env: Env{
+		Foreground: fg,
+		BackupsDir: func() string { return dir },
+		DeviceName: func(string) string { return "FAKE-H3C" },
+		Policy:     func() Policy { return PolicyBypass },
+	}}
+}
+
+// End-to-end constructive verification of ADR-0001: a synthetic console
+// streaming MORE than the 1 MiB buffer cap must make timdft_backup refuse —
+// no file stored — instead of silently keeping a truncated baseline. This is
+// the path real hardware cannot trigger on a 4 KB configuration.
+func TestBackupRefusesOversizedCaptureEndToEnd(t *testing.T) {
+	big := []byte(strings.Repeat("port link-type access\n", 60000)) // 1.26 MB > 1 MiB
+	s := newNetdevCaptureServer(t, big)
+
+	_, out, err := s.toolTimdftBackup(context.Background(), nil, backupIn{SessionID: "s1"})
+	if err == nil {
+		t.Fatal("oversized capture must be refused")
+	}
+	if !strings.Contains(err.Error(), "incomplete") || !strings.Contains(err.Error(), "discarded") {
+		t.Fatalf("error must report the incomplete capture, got: %v", err)
+	}
+	if out.Path != "" {
+		t.Fatalf("must not store a truncated baseline, got path %q", out.Path)
+	}
+	entries, rerr := os.ReadDir(s.backupsDir())
+	if rerr != nil || len(entries) != 0 {
+		t.Fatalf("no file may be stored on refusal, dir=%v err=%v", entries, rerr)
+	}
+}
+
+// Positive control: a sub-cap stream (294 KB) backs up whole — proving the
+// refusal above is about the overflow, not about large captures in general.
+func TestBackupAcceptsSubCapCaptureEndToEnd(t *testing.T) {
+	small := []byte(strings.Repeat("port link-type access\n", 14000)) // 294 KB < 1 MiB
+	s := newNetdevCaptureServer(t, small)
+	dir := s.backupsDir()
+
+	_, out, err := s.toolTimdftBackup(context.Background(), nil, backupIn{SessionID: "s1"})
+	if err != nil {
+		t.Fatalf("sub-cap capture must succeed: %v", err)
+	}
+	if out.Path == "" {
+		t.Fatal("backup path empty")
+	}
+	if info, ierr := os.Stat(out.Path); ierr != nil || info.Size() == 0 {
+		t.Fatalf("backup file missing or empty: %v", ierr)
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 {
+		t.Fatalf("exactly one backup file expected, got %d", len(entries))
+	}
+}
+
 func TestReadLiveConfigRefusesTruncatedCapture(t *testing.T) {
 	fg := &droppingForeground{fakeForeground: &fakeForeground{}, dropped: 4096}
 	s := &Server{env: Env{

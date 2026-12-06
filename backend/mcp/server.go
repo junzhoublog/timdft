@@ -291,6 +291,14 @@ type Server struct {
 	// normalization middleware can repair client-side type drift (argnorm.go).
 	argMu      sync.RWMutex
 	argSchemas map[string]*jsonschema.Schema
+
+	// observedOutput is the anti-injection buffer (echoed rule): recent tool
+	// output lines. A command that appears in them was copied out of untrusted
+	// output — a prompt-injection replay — and must be confirmed regardless of
+	// its graded risk. Only ever ADDS confirmation; bypass stays bypass.
+	observedMu    sync.Mutex
+	observedLines []string
+	observedSize  int
 }
 
 // TokenInfo is the stored form of one client token.

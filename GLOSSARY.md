@@ -51,3 +51,9 @@
 网络设备命令执行前按提示符判定当前视图（用户/系统/深层），必要时先发导航命令
 （`system-view`/`return`/`configure terminal`/`end`）再发原命令。导航词汇随 CLI
 家族选择。
+
+## echoed 命令（Echoed command）
+
+出现在近期观察到的工具输出里的命令——模型从不可信输出中复制出来的重放
+（prompt injection）。MCP 路径强制确认，不管判级多低；只加确认不降档。
+见 ADR-0004。
