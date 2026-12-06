@@ -77,12 +77,6 @@ func (a *App) ensureMCPServer() *mcp.Server {
 			DrawioOutputDir: a.mcpDrawioOutputDir,
 		}
 		a.mcpServer = mcp.NewServer(env)
-		mcp.SetYNDebugHook(func(format string, args ...any) {
-			if f, err := os.OpenFile(filepath.Join(a.dataDir, "yn-debug.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-				fmt.Fprintf(f, format+"\n", args...)
-				f.Close()
-			}
-		})
 	})
 	return a.mcpServer
 }

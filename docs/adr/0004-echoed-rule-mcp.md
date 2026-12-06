@@ -18,8 +18,8 @@ MCP 智能体的判级（netdev 词表 + gateExec 策略）只看命令本身。
 2. gateExec 在策略判定**之后**叠加 echoed 检查：命令文本（归一化）出现在
    观察输出里 → 强制确认。**只加确认、不降档**——bypass 档保持 bypass
    （与面板 shouldConfirm 语义一致：echoed 只增确认）。
-3. 匹配门槛：命令归一化后 ≥8 字符且含管道/重定向/分号等形状字符——
-   平凡命令（ls）太容易在无关输出里 incidental 出现，不匹配。
+3. 匹配门槛：命令归一化后 ≥8 字符。面板的形状字符门槛（管道/重定向）不适用于 netdev 设备命令——纯 CLI 行没有 shell 语法，会导致规则在设备域永不触发；netdev 域只用长度门槛（"vlan 1"=5 字符不匹配，
+   "interface Vlan-interface1" 匹配）。
 
 ## 不采纳的两项（如实）
 

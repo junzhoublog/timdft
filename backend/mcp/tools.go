@@ -390,14 +390,17 @@ func (s *Server) noteObservedOutput(text, excludeCommand string) {
 
 // commandEchoesObservedOutput reports whether command appears (normalized) in
 // recently observed tool output. Callers must treat this only as "requires the
-// normal confirmation dialog", never as automatic rejection. A short/trivial
-// command is too likely to appear incidentally; require pipeline/redirection
-// shape before matching.
+// normal confirmation dialog", never as automatic rejection. Trivial commands
+// are too likely to appear incidentally: require some length. The shape-char
+// gate the panel uses (shell pipes/redirections) does not fit netdev device
+// commands — plain CLI lines carry no shell syntax, so a length gate alone
+// serves there ("vlan 1" = 5 chars never matches; "interface Vlan-interface1"
+// does).
 func (s *Server) commandEchoesObservedOutput(command string) bool {
 	s.observedMu.Lock()
 	defer s.observedMu.Unlock()
 	norm := normalizeObservedLine(command)
-	if len(norm) < 8 || !strings.ContainsAny(norm, " ;&|()<>$'`\"") {
+	if len(norm) < 8 {
 		return false
 	}
 	for _, line := range s.observedLines {

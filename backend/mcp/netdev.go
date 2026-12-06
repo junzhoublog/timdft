@@ -289,16 +289,8 @@ func answerPendingPromptLocked(job *Job, data []byte) string {
 }
 
 // answerPendingLine classifies one complete line and answers it once.
-var ynDebugHook func(string, ...any)
-
-// SetYNDebugHook installs a debug sink for device-prompt answering (诊断用).
-func SetYNDebugHook(f func(string, ...any)) { ynDebugHook = f }
-
 func answerPendingLine(job *Job, line string) string {
 	t := strings.TrimSpace(line)
-	if ynDebugHook != nil {
-		ynDebugHook("line=%q", t)
-	}
 	if t == "" {
 		return ""
 	}

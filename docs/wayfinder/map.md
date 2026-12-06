@@ -31,7 +31,7 @@ P0/P1 已修复并真机回归通过（identical=true 137/137）；本图找到�
 - 窄面板期旧备份折行：是否加「基线疑似折行」提示（新增功能，用户未定）。
 - known_hosts 测试隔离缺陷（测试写用户真实 known_hosts）——只记录不修。
 - [票] 普通命令的交互 Y/N 无人应答（假成功）——部分关闭（tickets/yn-answer-gap.md：exec 路径按行状态机真机闭环；save 文件名步受串口写时序影响留档待续）。随 v1.5.10 发布。
-- [纪律统一] echoed 规则落地（ADR-0004）：MCP 路径采纳面板 UT-06——命令出现在观察输出→强制确认（只加不降）；default-closed 与模型自声明 risk 不采纳（netdev 概念不适用，如实留档）。随 v1.5.10 发布。
+- [纪律统一] echoed 规则落地（ADR-0004）：MCP 路径采纳面板 UT-06——命令出现在观察输出→强制确认（只加不降）；default-closed 与模型自声明 risk 不采纳（netdev 概念不适用，如实留档）。**真机验证通过**（2026-12-06：配置 dump 202 行进缓冲 → interface Vlan-interface1 命中 → 强制弹确认框）；修复 netdev 域形状门槛（shell 词表不适用设备命令，改为纯长度门槛）。随 v1.5.11 发布。
 - 生产设备 >1MiB 配置的真机复验（构造性验证已完成，见 Decisions so far；真机复验待拿到大配置设备）。
 
 ## Out of scope
