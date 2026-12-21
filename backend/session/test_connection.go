@@ -88,6 +88,8 @@ func ProbeConnection(config ConnectionConfig) (string, error) {
 		// port and credentials, then the remote desktop command and local X
 		// server checks complete the path the session will take.
 		return probeX11Desktop(config)
+	case "browser":
+		return probeBrowser(config)
 	default:
 		return "", fmt.Errorf("connection type %q does not support connection testing", config.Type)
 	}

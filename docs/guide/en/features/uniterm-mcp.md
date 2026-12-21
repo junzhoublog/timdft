@@ -182,6 +182,16 @@ The agent drives the whole flow itself: discover connections → open a session 
 | `download_file` | Files | Download a remote file (streamed) |
 | `list_remote_dir` | Files | List a remote directory (capped at 500 entries) |
 | `read_remote_file` | Files | Read remote file content (≤256KB, paged) |
+| `browser_open` | Browser | Open an http(s) URL in a browser session's window (device web UI), keeping its login state; waits for the page to load |
+| `browser_snapshot` | Browser | Read the current page's title, url, visible text and interactive elements (with refs). Password input values are never returned |
+| `browser_click` | Browser | Click an element by ref with real mouse events; Reboot / Factory reset / Format are dangerous-level, Save / Submit / Delete and similar are write-level |
+| `browser_fill` | Browser | Fill an input or select by ref (never submits) |
+| `browser_press` | Browser | Press Enter / Tab / Esc and other keys (Enter may submit a form and is graded write-level) |
+| `browser_screenshot` | Browser | Capture the page: saves a local PNG and also returns the image content |
+
+**Browser connections (device Web configuration)**: New Connection → Terminal → Browser opens a real Edge/Chrome window with an address bar (leave the start URL empty and type the device address yourself). A saved device username/password is autofilled into the login page, and the login persists in the connection's own profile. An external agent that finds the `type=browser` session via `list_sessions` (entry carries `cdpPort`) drives the same window over CDP with the `browser_*` tools, or opens a saved browser connection with `connect`. Write/dangerous actions go through approval and audit; page text read by `browser_snapshot` joins the anti-injection observed-output buffer.
+
+**The built-in AI can use them too**: the same tools are exposed to the built-in AI panel over an in-process MCP session (`mcp__timdft__browser_*` and `mcp__timdft__list_sessions`) — no MCP listener or token needed. Open a browser and just ask the built-in AI to configure the device; read-only browsing never prompts, while write/dangerous actions still follow the approval policy.
 
 **Typical flow**: find the target with `list_connections` / `list_sessions` → `connect` if no session exists → `exec_command` → poll long commands with `get_command_output` → move files with `upload_file` / `download_file`.
 
@@ -238,3 +248,5 @@ Transfers are write operations and always raise an approval dialog — switch ba
 
 **Lost the token?**
 It cannot be recovered (by design). Regenerate one and update client configs; the old token dies immediately.
+
+> AI生成

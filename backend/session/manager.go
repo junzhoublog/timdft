@@ -101,6 +101,9 @@ func (sm *SessionManager) Create(sessionType string, config ConnectionConfig) (S
 	case "x11-desktop":
 		s = NewX11DesktopSession(config.ID)
 
+	case "browser":
+		s = NewBrowserSession(config.ID)
+
 	default:
 		return nil, fmt.Errorf("unsupported session type: %s", sessionType)
 	}

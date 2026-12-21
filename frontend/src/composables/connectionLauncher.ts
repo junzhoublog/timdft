@@ -195,6 +195,14 @@ const SPECS: Record<string, ConnectSpec> = {
     title: c => c.name || (c.s3Bucket ? `s3://${c.s3Bucket}` : c.host),
   },
   rdp: { initSession: true },
+  // Browser: rendered as an in-WebView iframe tab (smooth, like a terminal).
+  // The tab content owns the session; an external controllable window is only
+  // opened on demand (for AI / CDP), not automatically.
+  browser: {
+    componentSession: true,
+    needsCredentials: false,
+    title: c => c.name || c.host || 'Browser',
+  },
   vnc: { sessionFirst: true, initSession: true, title: c => c.name || c.host },
   spice: { sessionFirst: true, initSession: true, title: c => c.name || c.host },
   // The X11DesktopTabContent owns CreateSession + X11DesktopConnect; it runs

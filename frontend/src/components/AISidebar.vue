@@ -153,6 +153,11 @@
           </template>
           <button class="panel-tag-add-btn" :title="t('ai.addTerminal')" @click.stop="addTagMenuRef?.toggle($event.currentTarget)">+</button>
             <Menu ref="addTagMenuRef" v-model:visible="addTagMenuVisible">
+              <MenuItem @click="openBrowserForAI">
+                <span>{{ t('ai.openBrowser') }}</span>
+                <span class="panel-shell-hint">{{ t('conn.browser') }}</span>
+              </MenuItem>
+              <MenuDivider v-if="availableTerminalPanels.length > 0" />
               <MenuItem
                 v-for="p in availableTerminalPanels"
                 :key="p.id"
@@ -386,6 +391,7 @@ import MenuDivider from './MenuDivider.vue'
 import { writeClipboard } from '../composables/useClipboardWrite'
 import { formatClock, formatDuration } from '../utils/timeFormat'
 import { useLocalStateStore } from '../stores/localStateStore'
+import { launchConnection } from '../composables/connectionLauncher'
 
 const aiStore = useAIStore()
 const settingsStore = useSettingsStore()
@@ -1271,6 +1277,13 @@ const availableTerminalPanels = computed(() => {
   const result: Array<{ id: string; title: string; type: string; shellPath?: string; config?: any }> = []
   const seen = new Set<string>()
   for (const tab of tabStore.tabs) {
+    if (tab.type === 'browser' && (tab as any).panelId) {
+      const p = panelStore.getPanel((tab as any).panelId)
+      if (p && p.type === 'browser' && !seen.has(p.id)) {
+        seen.add(p.id)
+        result.push({ id: p.id, title: p.title, type: p.type, config: p.config })
+      }
+    }
     if (tab.type === 'terminal' && (tab as any).panelId) {
       const p = panelStore.getPanel((tab as any).panelId)
       if (p && (p.type === 'ssh' || p.type === 'local' || p.type === 'wsl') && !seen.has(p.id)) {
@@ -1311,6 +1324,7 @@ function getPanelShellHint(panelId: string): string {
     return shellPath.split(/[\\/]/).pop() || 'Shell'
   }
   if (p.type === 'ssh') return 'SSH'
+  if (p.type === 'browser') return t('conn.browser')
   return ''
 }
 
@@ -1324,6 +1338,21 @@ function onAddPanelTag(panelId: string) {
   } else {
     tabStore.addAILockedPanel(panelId)
   }
+}
+
+// Open a browser tab (embedded in the main area) and attach it to the AI, so
+// the [+] menu offers a browser even when none is open yet.
+async function openBrowserForAI() {
+  closeMenus()
+  const cfg = {
+    id: '', type: 'browser', name: t('conn.browser'), host: '', port: 0,
+    user: '', password: '', authType: 'password',
+  } as any
+  try {
+    await launchConnection(cfg, { persist: false })
+    const tab = tabStore.activeTab as any
+    if (tab && tab.panelId) tabStore.addAILockedPanel(tab.panelId)
+  } catch { /* launcher surfaces its own error */ }
 }
 
 // # reference state

@@ -47,36 +47,42 @@ func (a *App) mcpTokensPath() string {
 	return filepath.Join(a.dataDir, mcpTokensFileName)
 }
 
+// mcpEnv is everything the MCP server needs from the app (shared by the
+// external HTTP endpoint and the built-in AI's in-process browser tool server).
+func (a *App) mcpEnv() mcp.Env {
+	return mcp.Env{
+		Sessions:        a.mcpSessionExec,
+		Commands:        a.mcpCommandOwner,
+		ListSessions:    a.mcpListSessions,
+		ListConnections: a.mcpListConnections,
+		Connect:         a.mcpConnect,
+		OpenTerminal:    a.mcpOpenTerminal,
+		Approve:         a.mcpApprove,
+		Audit:           a.mcpAudit,
+		Policy:          a.mcpPolicy,
+		BrowserPort:     a.mcpBrowserPort,
+		ResolveToken:    a.mcpResolveToken,
+		FileSession:     a.mcpFileSession,
+		Foreground:      a,
+		ExecMode:        a.mcpExecMode,
+		Capture:         a.CaptureScreen,
+		SendKey:         a.SendKey,
+		Collect:         a.StartForegroundCapture,
+		SessionShell:    a.mcpSessionShell,
+		DeviceName:      a.mcpDeviceName,
+		OpsLogDir:       a.mcpOpsDir,
+		BackupsDir:      a.mcpBackupsDir,
+		SkillsList:      a.mcpListSkills,
+		SkillRead:       a.mcpReadSkill,
+		DrawioDir:       a.mcpDrawioDir,
+		DrawioOutputDir: a.mcpDrawioOutputDir,
+	}
+}
+
 // mcpServer is lazily created once stores are ready.
 func (a *App) ensureMCPServer() *mcp.Server {
 	a.mcpOnce.Do(func() {
-		env := mcp.Env{
-			Sessions:        a.mcpSessionExec,
-			Commands:        a.mcpCommandOwner,
-			ListSessions:    a.mcpListSessions,
-			ListConnections: a.mcpListConnections,
-			Connect:         a.mcpConnect,
-			OpenTerminal:    a.mcpOpenTerminal,
-			Approve:         a.mcpApprove,
-			Audit:           a.mcpAudit,
-			Policy:          a.mcpPolicy,
-			ResolveToken:    a.mcpResolveToken,
-			FileSession:     a.mcpFileSession,
-			Foreground:      a,
-			ExecMode:        a.mcpExecMode,
-			Capture:         a.CaptureScreen,
-			SendKey:         a.SendKey,
-			Collect:         a.StartForegroundCapture,
-			SessionShell:    a.mcpSessionShell,
-			DeviceName:      a.mcpDeviceName,
-			OpsLogDir:       a.mcpOpsDir,
-			BackupsDir:      a.mcpBackupsDir,
-			SkillsList:      a.mcpListSkills,
-			SkillRead:       a.mcpReadSkill,
-			DrawioDir:       a.mcpDrawioDir,
-			DrawioOutputDir: a.mcpDrawioOutputDir,
-		}
-		a.mcpServer = mcp.NewServer(env)
+		a.mcpServer = mcp.NewServer(a.mcpEnv())
 	})
 	return a.mcpServer
 }
@@ -115,7 +121,11 @@ func (a *App) StartMCP() error {
 	if cfg.Port > 0 {
 		port = cfg.Port
 	}
-	return srv.Start(port, cfg.AllowRemote)
+	if err := srv.Start(port, cfg.AllowRemote); err != nil {
+		return err
+	}
+	a.tryBridgePlaywright()
+	return nil
 }
 
 // EnsureMCPRunning starts the MCP endpoint immediately using the persisted
@@ -147,7 +157,11 @@ func (a *App) EnsureMCPRunning() error {
 	session.SetMCPMaxConcurrentCommands(limit)
 	a.jobRegistry().SetMaxConcurrent(limit)
 	srv.SetTokens(a.mcpLoadTokens())
-	return srv.Start(port, allowRemote)
+	if err := srv.Start(port, allowRemote); err != nil {
+		return err
+	}
+	a.tryBridgePlaywright()
+	return nil
 }
 
 // MCPStatus_ reports endpoint state to the settings UI.
@@ -287,6 +301,35 @@ func (a *App) mcpResolveToken(hash string) string {
 }
 
 // ── Env glue ─────────────────────────────────────────────────────
+
+// mcpBrowserPort resolves a live browser session's CDP loopback port for the
+// browser tools; non-browser or not-yet-ready sessions get a readable error.
+func (a *App) mcpBrowserPort(sessionID string) (int, error) {
+	if a.sessionManager == nil {
+		return 0, fmt.Errorf("session manager not initialized")
+	}
+	s, ok := a.sessionManager.Get(sessionID)
+	if !ok {
+		return 0, fmt.Errorf("session %s not found (use list_sessions)", sessionID)
+	}
+	b, ok := s.(*session.BrowserSession)
+	if !ok {
+		return 0, fmt.Errorf("session %s is not a browser session", sessionID)
+	}
+	if b.Status() != session.StatusConnected {
+		return 0, fmt.Errorf("browser session is not connected (open the browser window first)")
+	}
+	if port := b.CDPPort(); port > 0 {
+		// Keep the fixed CDP proxy aimed at this browser and make the full
+		// Playwright toolset available on the same window.
+		if p := a.ensureCDPProxy(); p != nil {
+			p.SetTarget(port)
+		}
+		a.ensurePlaywrightClient()
+		return port, nil
+	}
+	return 0, fmt.Errorf("browser debugging endpoint is not ready yet")
+}
 
 func (a *App) mcpSessionExec(sessionID string) (mcp.SSHExecutor, bool) {
 	if a.sessionManager == nil {
@@ -509,6 +552,13 @@ func (a *App) mcpListSessions() []mcp.SessionSummary {
 		}
 		if cwd := session.GetSessionCwd(s.ID); cwd != "" {
 			sum.Cwd = cwd
+		}
+		if s.Type == "browser" {
+			if sess, ok := a.sessionManager.Get(s.ID); ok {
+				if br, ok := sess.(interface{ CDPPort() int }); ok {
+					sum.CDPPort = br.CDPPort()
+				}
+			}
 		}
 		out = append(out, sum)
 	}
@@ -834,6 +884,12 @@ func (a *App) mcpListConnections() []mcp.ConnectionSummary {
 }
 
 func mcpTerminalAllowed(mode, kind string) bool {
+	// A browser connection is a real browser window (CDP), not a PTY: usable
+	// in both execution modes, so list_sessions/list_connections show it and
+	// connect can open it for the browser_* tools.
+	if kind == "browser" {
+		return true
+	}
 	if mode == mcp.ModeForeground {
 		return mcp.IsTerminalType(kind)
 	}
@@ -883,9 +939,11 @@ func (a *App) mcpOpenTerminal(connectionID, terminalType, shellPath string) (str
 		return "", err
 	}
 	// Background SSH connections start at the default PTY size. Opening a
-	// terminal view later resizes the same session to fit the window.
+	// terminal view later resizes the same session to fit the window. Browser
+	// sessions connect inside CreateSession (non-terminal branch), so they
+	// must not be started twice.
 	background := mode == mcp.ModeBackground
-	if background {
+	if background && terminalType != "browser" {
 		if err := a.SessionStart(info.ID, config); err != nil {
 			_ = a.CloseSession(info.ID)
 			return "", err

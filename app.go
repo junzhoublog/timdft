@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+	"github.com/junzhoublog/timdft/backend/cdpbridge"
 	"github.com/junzhoublog/timdft/backend/container"
 	"github.com/junzhoublog/timdft/backend/credentials"
 	"github.com/junzhoublog/timdft/backend/firewall"
@@ -151,6 +152,18 @@ type App struct {
 	// bridge. Lazily created once stores are ready (ensureMCPServer).
 	mcpServer *mcp.Server
 	mcpOnce   stdsync.Once
+	// Built-in AI ↔ browser: in-process MCP session exposing list_sessions +
+	// browser_* tools to the AI panel (no HTTP listener / token required).
+	internalBrowserOnce stdsync.Once
+	// webviewCDPPort is the loopback DevTools port of the TIMDFT WebView2 itself
+	// (set in main via --remote-debugging-port). The embedded browser tab's
+	// iframe is driven over this port by the browser_* tools.
+	webviewCDPPort int
+	// cdpProxy is a fixed-port local proxy to the active browser's CDP port so
+	// @playwright/mcp can use a stable --cdp-endpoint.
+	cdpProxy     *cdpbridge.Proxy
+	cdpProxyOnce stdsync.Once
+	playwrightOnce stdsync.Once
 	// mcpApprovals maps pending approval request ids to their answer channels.
 	mcpApprovals   map[string]chan mcpApprovalVerdict
 	mcpApprovalsMu stdsync.Mutex

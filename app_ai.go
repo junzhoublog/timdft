@@ -2751,6 +2751,8 @@ func (a *App) StartMCPClient() {
 		return
 	}
 	mgr := a.ensureMCPClient()
+	a.ensureBuiltinBrowserTools()
+	a.ensurePlaywrightClient()
 	// Connect in the background: Reload walks every enabled server with a 30s
 	// budget, and one unreachable address must not delay startup (the web
 	// gateway pays this cost on every cold worker start). The manager is
@@ -2891,6 +2893,7 @@ func (a *App) ListMCPTools() ([]mcpclient.DiscoveredTool, error) {
 	if a.dataDir == "" {
 		return []mcpclient.DiscoveredTool{}, nil
 	}
+	a.ensureBuiltinBrowserTools()
 	return a.ensureMCPClient().ListTools(), nil
 }
 

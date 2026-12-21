@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
@@ -56,6 +57,85 @@ func TestMCPForegroundDiscoversAllTextTerminals(t *testing.T) {
 				t.Fatal("file session exposed as terminal")
 			}
 		}
+	}
+}
+
+func TestMCPBrowserSessionsDiscoverableInBothExecModes(t *testing.T) {
+	dir := t.TempDir()
+	cs, err := store.NewConnectionStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{sessionManager: session.NewSessionManager(), connectionStore: cs, localStateStore: store.NewLocalStateStore(dir)}
+	bcfg := session.ConnectionConfig{ID: "browser-1", Type: "browser", Name: "设备 Web"}
+	if _, err := a.sessionManager.Create("browser", bcfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := cs.Save(session.ConnectionStoreData{Connections: []session.ConnectionConfig{bcfg}}); err != nil {
+		t.Fatal(err)
+	}
+	// Browser sessions are real browser windows driven over CDP, not PTYs:
+	// agents must see them (and saved browser profiles) in both exec modes.
+	for _, mode := range []string{"background", "foreground"} {
+		if err := a.localStateStore.Save(store.LocalState{MCP: &store.MCPSettings{ExecMode: mode}}); err != nil {
+			t.Fatal(err)
+		}
+		sessions := a.mcpListSessions()
+		if len(sessions) != 1 || sessions[0].Type != "browser" {
+			t.Fatalf("%s: sessions = %+v", mode, sessions)
+		}
+		conns := a.mcpListConnections()
+		if len(conns) != 1 || conns[0].Type != "browser" || conns[0].ID != "browser-1" {
+			t.Fatalf("%s: connections = %+v", mode, conns)
+		}
+	}
+}
+
+// The built-in AI chat gets the browser tools through an in-process MCP
+// session (no HTTP listener / token needed) — this is the "open a browser,
+// then just talk to the AI" path.
+func TestBuiltinBrowserToolsRegisteredForAI(t *testing.T) {
+	dir := t.TempDir()
+	a := &App{dataDir: dir, sessionManager: session.NewSessionManager(), localStateStore: store.NewLocalStateStore(dir)}
+	if err := a.registerBuiltinBrowserTools(); err != nil {
+		t.Fatalf("register builtin tools: %v", err)
+	}
+	tools, err := a.ListMCPTools()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, tool := range tools {
+		found[tool.QualifiedName] = true
+	}
+	for _, name := range []string{
+		"mcp__timdft__list_sessions",
+		"mcp__timdft__browser_open",
+		"mcp__timdft__browser_snapshot",
+		"mcp__timdft__browser_click",
+		"mcp__timdft__browser_fill",
+		"mcp__timdft__browser_press",
+		"mcp__timdft__browser_screenshot",
+	} {
+		if !found[name] {
+			t.Errorf("builtin AI tool %s missing (got %v)", name, found)
+		}
+	}
+	// The in-process conn survives a config reload of external MCP clients.
+	mgr := a.ensureMCPClient()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	mgr.Reload(ctx)
+	if got := mgr.ListTools(); len(got) == 0 {
+		t.Fatal("internal browser tools lost after external client Reload")
+	}
+	// list_sessions flows through the same client call path the AI uses.
+	out, err := a.CallMCPTool("mcp__timdft__list_sessions", map[string]any{})
+	if err != nil {
+		t.Fatalf("call list_sessions: %v", err)
+	}
+	if !strings.Contains(out, "sessions") {
+		t.Fatalf("list_sessions output = %q", out)
 	}
 }
 

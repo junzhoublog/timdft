@@ -198,6 +198,15 @@ Connect to serial devices such as router consoles, embedded development boards, 
 | Newline Mode | CR (default) or CR+LF |
 | Start Recording Log on Connect | Automatically start recording the session log when the connection is established |
 
+## Browser (Device Web Console)
+
+Create and open one under New Connection → Terminal → Browser to launch a **real browser window with an address bar**:
+
+- **Type the address yourself**: leave the start URL empty and enter the device web address in the browser; set a URL to land there directly on launch.
+- **Optional credentials**: a saved device username/password is autofilled into the login page (never shown in snapshots or logs).
+- **Login persists**: each connection uses its own profile, so the login survives reconnects; self-signed HTTPS certificates common on devices are accepted.
+- **AI configuration**: just tell the built-in AI chat to configure the device — it drives the same browser window with `browser_open / browser_snapshot / browser_click / browser_fill / browser_press / browser_screenshot`. External MCP agents can use the same tools conversationally. Write/dangerous actions follow the approval policy.
+
 ## Smart Completion
 
 While typing a command in the terminal, completion suggestions pop up automatically below the input box. Use `↑` / `↓` to select, `Enter` to accept, and `Esc` to dismiss. Sources include:
@@ -216,3 +225,5 @@ Smart Completion and AI Transcription can be turned on or off globally in Settin
 - [Getting Started](/en/getting-started) — First connection tutorial
 - [Sidebar](/en/features/sidebar) — Quick local shell launch
 :::
+
+> AI生成

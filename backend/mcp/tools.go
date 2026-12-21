@@ -15,11 +15,13 @@ import (
 // (gateExec) and every call is audited.
 func (s *Server) registerTools(srv *mcp.Server) {
 	s.resetArgSchemas()
-	connectionsDesc := "List saved SSH connection profiles with safe metadata only. Use connectionId with connect."
-	sessionsDesc := "List SSH sessions. Pass sessionId to exec_command."
+	connectionsDesc := "List saved connection profiles with safe metadata only. Use connectionId with connect. " +
+		"Browser connections (type=browser) can also be opened with connect, then driven with the browser_* tools."
+	sessionsDesc := "List live sessions. SSH sessions take exec_command; browser sessions (type=browser) take session_id with " +
+		"the browser_* tools and also carry cdpPort."
 	if s.execMode() == ModeForeground {
-		connectionsDesc = "List saved text-terminal profiles (SSH, local, WSL, telnet, mosh, serial, TCP). No credentials are returned. Use connection_id with connect. Unsaved local/WSL terminals can also be opened with connect."
-		sessionsDesc = "List all text-terminal sessions, including local, WSL, SSH, telnet, mosh, serial and TCP. Use id as session_id with the foreground tools."
+		connectionsDesc = "List saved text-terminal profiles (SSH, local, WSL, telnet, mosh, serial, TCP) and browser connections (device Web UI). No credentials are returned. Use connection_id with connect. Unsaved local/WSL terminals can also be opened with connect."
+		sessionsDesc = "List all text-terminal sessions (local, WSL, SSH, telnet, mosh, serial, TCP) and browser sessions (device Web UI). Terminal sessions take session_id with the foreground tools; browser sessions take session_id with the browser_* tools."
 	}
 	// ── Discovery group ─────────────────────────────────────────────
 	addTool(s, srv, &mcp.Tool{
@@ -36,12 +38,12 @@ func (s *Server) registerTools(srv *mcp.Server) {
 	if s.execMode() == ModeForeground {
 		addTool(s, srv, &mcp.Tool{
 			Name:        "connect",
-			Description: "Open a visible terminal from connection_id in list_connections (SSH, local, WSL, telnet, mosh, serial or TCP). Without a saved profile, set type=local or wsl and optionally shell_path. Returns session_id; wait for connected status in list_sessions before executing.",
+			Description: "Open a visible terminal from connection_id in list_connections (SSH, local, WSL, telnet, mosh, serial, TCP or browser). A browser connection opens its device Web UI window. Without a saved profile, set type=local or wsl and optionally shell_path. Returns session_id; wait for connected status in list_sessions before executing.",
 		}, s.toolConnectTerminal)
 	} else {
 		addTool(s, srv, &mcp.Tool{
 			Name:        "connect",
-			Description: "Open a background SSH session from a saved connectionId in list_connections. The user can view the terminal in the MCP sessions menu. Wait for connected status in list_sessions before executing.",
+			Description: "Open a background SSH session from a saved connectionId in list_connections. The user can view the terminal in the MCP sessions menu. A browser connection (type=browser) opens its browser window instead, ready for the browser_* tools. Wait for connected status in list_sessions before executing.",
 		}, s.toolConnect)
 	}
 
@@ -84,6 +86,9 @@ func (s *Server) registerTools(srv *mcp.Server) {
 
 	// ── TIMDFT draw.io group (topology create / png / pdf) ──
 	s.registerDrawioTools(srv)
+
+	// ── Browser group (device Web UI over CDP) ──
+	s.registerBrowserTools(srv)
 }
 
 // ── Inputs / outputs ────────────────────────────────────────────
@@ -108,7 +113,7 @@ type connectOut struct {
 // IsTerminalType excludes graphical, database and file-transfer sessions.
 func IsTerminalType(kind string) bool {
 	switch kind {
-	case "ssh", "local", "wsl", "telnet", "mosh", "serial", "tcp":
+	case "ssh", "local", "wsl", "telnet", "mosh", "serial", "tcp", "browser":
 		return true
 	}
 	return false

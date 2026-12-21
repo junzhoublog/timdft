@@ -101,6 +101,10 @@ type Env struct {
 	Audit func(entry AuditEntry)
 	// Policy returns the active approval policy.
 	Policy func() Policy
+	// BrowserPort returns the CDP loopback port of a live browser session —
+	// the browser MCP tools drive that window over DevTools. nil (or an error
+	// for non-browser sessions) disables the toolset.
+	BrowserPort func(sessionID string) (int, error)
 	// ResolveToken resolves a token hash to its client name, re-reading
 	// persisted tokens when the file changed (so tokens written elsewhere
 	// take effect without a restart). "" = unknown token. When nil, the
@@ -180,6 +184,9 @@ type SessionSummary struct {
 	Status string `json:"status"`
 	// Cwd is the last OSC-7 reported working directory, if known.
 	Cwd string `json:"cwd,omitempty"`
+	// CDPPort is the loopback DevTools port of a browser session (type
+	// browser) — e.g. for @playwright/mcp --cdp-endpoint http://127.0.0.1:<port>.
+	CDPPort int `json:"cdpPort,omitempty"`
 }
 
 // ConnectionSummary is one saved connection for list_connections. Deliberately
@@ -272,6 +279,7 @@ type Server struct {
 	mu      sync.Mutex
 	tokens  map[string]TokenInfo // keyed by sha256(token)
 	handler *mcp.StreamableHTTPHandler
+	sdk     *mcp.Server // live SDK server, for dynamic tool bridging
 	ln      net.Listener
 	httpSrv *http.Server
 	port    int
@@ -374,6 +382,7 @@ func (s *Server) Start(port int, allowRemote bool) error {
 
 	s.mu.Lock()
 	s.handler = handler
+	s.sdk = srv
 	s.ln = ln
 	s.httpSrv = httpSrv
 	s.port = ln.Addr().(*net.TCPAddr).Port

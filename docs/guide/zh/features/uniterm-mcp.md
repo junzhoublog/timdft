@@ -182,6 +182,16 @@ Agent 会自动调用相应工具完成「发现连接 → 建立会话 → 执�
 | `download_file` | 文件 | 下载远程文件到本地(流式) |
 | `list_remote_dir` | 文件 | 列出远程目录(500 条上限) |
 | `read_remote_file` | 文件 | 读取远程文件内容(≤256KB,支持分页) |
+| `browser_open` | 浏览器 | 在浏览器会话窗口打开 http(s) 地址(设备 Web 页面),保留窗口登录态,等待页面加载 |
+| `browser_snapshot` | 浏览器 | 读取当前页面标题、地址、可见文本与可交互元素(带 ref);密码框值永不返回 |
+| `browser_click` | 浏览器 | 按 ref 用原生鼠标事件点击;「重启 / 恢复出厂 / 格式化」为危险级,「保存 / 提交 / 删除」等为写入级 |
+| `browser_fill` | 浏览器 | 按 ref 填写输入框或下拉框(不触发提交) |
+| `browser_press` | 浏览器 | 按 Enter / Tab / Esc 等按键(Enter 可能提交表单,按写级审批) |
+| `browser_screenshot` | 浏览器 | 截取当前页面:保存为本地 PNG 并同时回传图片内容 |
+
+**浏览器连接(设备 Web 配置)**:在「新建连接 → 终端 → 浏览器」打开一个带地址栏的 Edge/Chrome 窗口(起始 URL 可留空,自己在地址栏输入设备地址)。连接里保存的用户名/密码会自动填充设备登录页,登录态随连接保留。外部 Agent 通过 `list_sessions` 找到 `type=browser` 的会话(带 `cdpPort`)后,用 `browser_*` 工具经 CDP 驱动同一窗口;也可用 `connect` 打开已保存的浏览器连接。写级/危险级操作走审批与审计;`browser_snapshot` 读到的页面文本进入防注入观察缓冲。
+
+**内置 AI 也能用**:同一组工具通过进程内 MCP 会话提供给内置 AI 面板(`mcp__timdft__browser_*` 和 `mcp__timdft__list_sessions`),无需开启 MCP 服务或配置令牌——打开浏览器后,直接在内置 AI 对话里让它配置设备即可;只读浏览不逐条弹窗,写级/危险级操作仍走审批。
 
 **典型工作流**:`list_connections` / `list_sessions` 找到目标 → 没有会话就 `connect` → `exec_command` 执行 → 长命令用 `get_command_output` 轮询 → 需要搬文件用 `upload_file` / `download_file`。
 
@@ -238,3 +248,5 @@ Agent 需要先 `connect` 建立会话;或你在 uniTerm 里手动打开该主�
 
 **令牌丢了怎么办?**
 无法找回(设计如此)。重新生成一枚,客户端配置同步更新。旧令牌立即失效。
+
+> AI生成

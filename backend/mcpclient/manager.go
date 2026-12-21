@@ -49,6 +49,9 @@ type Conn struct {
 	// err records the last connect/list failure for status display; a conn
 	// with a non-nil err is skipped by ListTools/CallTool.
 	err error
+	// internal marks an in-process session (the built-in browser tool server):
+	// it is never re-dialed and survives Reload.
+	internal bool
 
 	// reconnectMu serializes reconnect attempts for this conn so concurrent
 	// tool calls after a dropped connection trigger exactly one redial.
@@ -200,12 +203,38 @@ func (m *Manager) Reload(ctx context.Context) {
 
 	m.mu.Lock()
 	for name, c := range m.conns {
-		if !wanted[name] {
+		if !wanted[name] && !c.internal {
 			m.closeLocked(c)
 			delete(m.conns, name)
 		}
 	}
 	m.mu.Unlock()
+}
+
+// RegisterSession installs an in-process MCP session (e.g. the built-in
+// browser tool server) under name. It survives Reload, is listed like any
+// other server, and is never dialed over the network.
+func (m *Manager) RegisterSession(name string, session Session) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tools, err := listTools(ctx, session, name)
+	if err != nil {
+		_ = session.Close()
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if old, ok := m.conns[name]; ok {
+		m.closeLocked(old)
+	}
+	m.conns[name] = &Conn{
+		cfg:      store.MCPClientConfig{Name: name, Enabled: true},
+		session:  session,
+		tools:    tools,
+		closeCh:  make(chan struct{}),
+		internal: true,
+	}
+	return nil
 }
 
 func (m *Manager) ensureConn(ctx context.Context, cfg store.MCPClientConfig) {

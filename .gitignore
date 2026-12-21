@@ -98,3 +98,7 @@ build/android/local.properties
 uniterm-data/
 
 # Docker deploy dir runtime data (data root when running compose from deploy/docker)
+
+# agent scratch
+.temp/
+

@@ -2,6 +2,103 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.21（2026-12-21）
+
+外接 MCP 智能体也获得全部 Playwright 能力：
+- 新增 `backend/mcp/bridge.go`：把内部 Playwright Client 的工具以 `playwright_*` 前缀桥接注册到
+  TIMDFT MCP Server，外接智能体连接后即获得全量 Playwright 工具（与内置 `browser_*` 并存）。
+- 桥接调用仍走 `gateExec` 审批（只读检查=read，交互/导航/求值=write），转发到内部 Playwright Client。
+- Playwright Client 连接异步就绪后自动桥接；MCP Server 重启后重新桥接（StartMCP/EnsureMCPRunning）。
+
+## v1.5.20（2026-12-21）
+
+内置 AI 获得全部 Playwright 能力（作用于同一已登录浏览器窗口）：
+- 新增 `backend/cdpbridge`：固定回环端口（9222+）的本地 CDP TCP 代理，转发到当前浏览器会话的
+  随机 CDP 端口，给外部 CDP 客户端一个稳定的 `--cdp-endpoint`。
+- 打开/使用浏览器时自动注册 `playwright` MCP Client（stdio `npx -y @playwright/mcp@latest
+  --cdp-endpoint http://127.0.0.1:<固定端口>`），内置 AI 随即拥有 `mcp__playwright__*` 完整
+  Playwright 工具集（自动等待/定位器/hover/拖拽/上传/下载/dialog/iframe/网络/断言等），与内置
+  `browser_*` 子集并存、不冲突。
+- 已验证 `@playwright/mcp` 可经 npx.cmd 正常启动；代理与注册逻辑 build/vet 通过。
+
+## v1.5.19（2026-12-21）
+
+内嵌浏览器与 AI/MCP 控制链路完善：
+- 尝试给 TIMDFT WebView2 增加 `--remote-debugging-port`，并提供 `RegisterEmbeddedBrowser`：仅当
+  WebView2 真正暴露可达的 DevTools 端点时，才把内嵌 iframe 注册为 CDP 可控制会话（`browser_*` 优先
+  取设备 iframe target）。本机构建 WebView2 未暴露该端口时自动回退，不注册无效会话。
+- **AI/MCP 控制设备的可靠路径仍是「独立窗口」**：打开真实可控制浏览器后，内置 AI 与外接 MCP 的
+  `browser_open/snapshot/click/fill/press/screenshot` 直接配置设备（已验证）。内嵌 iframe 供人工
+  丝滑浏览；被 iframe 拦截或需 AI 控制时用「独立窗口」。
+
+## v1.5.18（2026-12-21）
+
+浏览器改为与本地终端同路径的丝滑内嵌（WebView DOM / iframe）：
+- **内嵌方式重构**：放弃跨进程原生窗口重挂/owner 覆盖，浏览器标签页改为在 TIMDFT WebView2 内用
+  iframe 渲染设备 Web 界面——与本地终端（xterm.js）相同的同进程 DOM 渲染路径，滚动/缩放/切换均丝滑，
+  无跨进程窗口、无死锁。顶部保留 TIMDFT 地址栏（输入设备地址回车打开）+ 打开/刷新/独立窗口。
+- **自签证书**：给 TIMDFT WebView2 增加 `--ignore-certificate-errors`（Wails AdditionalBrowserArgs），
+  内嵌 iframe 可直接加载设备自签 HTTPS 页面。
+- **回退/可控**：个别页面若禁止被 iframe 嵌入（X-Frame-Options/CSP）或需 AI/CDP 自动控制，点「独立窗口」
+  打开真实可控制浏览器（browser_* 工具作用于该窗口）。浏览器连接不再自动弹外部窗口。
+
+## v1.5.17（2026-12-21）
+
+修复内嵌浏览器导致整个 TIMDFT 无响应（死锁）：
+- **根因**：v1.5.15/16 用跨进程 `SetParent` 把 Edge 挂为 TIMDFT 子窗口，产生跨线程
+  `SendMessage` 死锁（我方线程等 Edge、Edge 等其新父窗口=我方线程），主窗口消息泵被拖死，
+  表现为程序无响应（Responding=False、CPU 不涨）。
+- **修复**：改为「owner 覆盖」方案——不再 `SetParent`，仅把主窗口设为浏览器窗口的 owner
+  （`GWLP_HWNDPARENT`，只影响 z-order/随主窗口最小化，不产生父子消息路由），并按标签页矩形
+  定位（client→screen 换算）。彻底消除死锁，同时保持内嵌外观；浏览器保留自带地址栏。
+- 窗口移动/缩放用 1s 低频检测仅在几何变化时重定位；几何不变不做任何窗口操作，保持流畅。
+
+## v1.5.16（2026-12-21）
+
+内嵌浏览器流畅度优化：
+- 去掉 350ms 高频矩形轮询与每次轮询的窗口置顶/重绘，改为仅在真实布局变化（ResizeObserver /
+  窗口 resize / 标签激活 / 挂载后两帧 settle）时同步内嵌矩形，消除内嵌视图相对本地终端的卡顿/闪烁。
+- 几何未变化时不再重复 SetWindowPos/MoveWindow；Chrome 尺寸调整改用 repaint=false 由其自行
+  按 WM_SIZE 失效重绘，resize 更顺滑。地址栏刷新降为 2s。
+
+## v1.5.15（2026-12-21）
+
+浏览器内嵌到中部标签页 + AI 添加菜单支持浏览器：
+- **内嵌浏览器标签页（Windows）**：浏览器连接不再弹独立窗口，而是像本地终端一样内嵌在 TIMDFT 中部标签页。
+  通过 Win32 把 Edge/Chrome 窗口重挂到标签页内容区的宿主子窗口并裁掉浏览器自带标题栏/地址栏；标签页顶部
+  提供 TIMDFT 自己的地址栏（输入设备地址回车打开）+「打开 / 刷新 / 独立窗口」按钮。切换标签页自动隐藏、
+  切回恢复；窗口缩放/停靠布局变化同步跟随；可一键「独立窗口」弹出或「嵌入到标签页」收回。
+- **AI 面板 [+] 添加菜单**：新增「打开浏览器」入口（直接新建并关联一个内嵌浏览器标签页），且已打开的
+  浏览器标签页会出现在可关联列表里，内置 AI 可直接操作。
+- 新增绑定 `BrowserEmbedRect / BrowserUnembed / BrowserReload / BrowserNavigate / BrowserCurrentURL`。
+- 非 Windows 平台仍回退为独立窗口并给出提示。
+
+## v1.5.14（2026-12-21）
+
+内置 AI 面板操作浏览器修复：
+- **browser_* 工具的 `session_id` 改为可省略**：只打开一个浏览器会话时自动解析该会话；传错
+  session_id 时若只有一个浏览器会话也回退到它；0 个或多个会话时返回可读提示。修复内置 AI 对话时
+  因模型不知道/传错 session_id 导致工具校验失败、无法操作浏览器的问题。
+- **内置 AI 系统提示补充浏览器操作说明**：提示模型使用 `mcp__timdft__browser_*` 工具驱动
+  「新建连接 → 终端 → 浏览器」打开的窗口，并给出 snapshot → open → fill/click → snapshot 流程，
+  避免模型回答“不能操作浏览器”。
+- 外接 MCP 路径同步受益（session_id 同样可省略）；测试补充单/多会话解析用例。
+
+## v1.5.13（2026-12-21）
+
+浏览器 + AI 配置设备 Web 界面（新方案；撤回的 1.5.12 浏览器实现已整体回退到 1.5.11 后重建）：
+- **新建连接 → 终端 → 浏览器**：打开带地址栏的 Edge/Chrome 窗口，起始 URL 可留空，由用户自己在地址栏
+  输入设备地址；可选填启动 URL 与设备登录用户名/密码（打开登录页后自动填充，快照/日志不含密码）。
+  每连接独立 profile，登录态重连保持，容忍设备自签 HTTPS 证书。
+- **内置 AI 对话即可配置设备**：内置 AI 面板通过进程内 MCP 会话获得 `list_sessions` 与
+  `mcp__timdft__browser_open / browser_snapshot / browser_click / browser_fill / browser_press /
+  browser_screenshot`，直接在同一浏览器窗口中导航、读页面、点击、填表、截图；写级/危险级操作走审批，
+  只读浏览不打扰（默认策略下也不逐条弹窗）。
+- **外接 MCP 智能体同样可对话配置**：TIMDFT MCP 暴露同一组 `browser_*` 工具与 `cdpPort`，`connect`
+  可打开已保存的浏览器连接，`list_sessions` 列出浏览器会话；截图同时回传 PNG 路径与图片内容。
+- **测试**：真实 Chrome 端到端（空白地址栏打开 → AI 导航 → 自动填充登录 → 原生鼠标点击/填表 → 保存审批
+  → echoed 防注入 → 截图 → 重连登录保持）+ 内置工具注册/调用测试 + App 层会话发现测试。
+
 ## v1.5.11（2026-12-06）
 
 - **echoed 规则 netdev 域修复**：v1.5.10 的 echoed 规则照搬了面板 shell 词表的
@@ -549,3 +646,5 @@ prepend the view navigation (e.g. system-view) to the script and resend`。
 ---
 
 以下为上游 uniTerm 变更日志（v2.0.1 及更早，历史存档不再随本仓库维护，详见 https://github.com/ys-ll/uniterm/blob/main/CHANGELOG.md ）。
+
+> AI生成

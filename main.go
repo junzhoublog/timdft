@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -64,6 +65,17 @@ func webview2DataPath() string {
 		return filepath.Join(os.TempDir(), "uniTerm-"+name)
 	}
 	return filepath.Join(local, "TIMDFT", name)
+}
+
+// additionalWebViewArgs builds the WebView2 browser arguments: accept
+// self-signed device certs, and (when a port is available) expose CDP so the
+// embedded browser iframe is drivable by the AI / MCP browser_* tools.
+func additionalWebViewArgs(cdpPort int) []string {
+	args := []string{"--ignore-certificate-errors"}
+	if cdpPort > 0 {
+		args = append(args, "--remote-debugging-port="+strconv.Itoa(cdpPort))
+	}
+	return args
 }
 
 // sweepLegacyWebview2Dirs removes per-PID WebView2 Temp dirs
@@ -339,6 +351,16 @@ func main() {
 		}
 	}
 
+	// Expose the TIMDFT WebView2 over CDP on a loopback port so the embedded
+	// browser tab's iframe can be driven by the built-in AI / MCP browser_*
+	// tools (same DevTools protocol as an external browser).
+	wvCDPPort := 0
+	if l, err := net.Listen("tcp", "127.0.0.1:0"); err == nil {
+		wvCDPPort = l.Addr().(*net.TCPAddr).Port
+		_ = l.Close()
+	}
+	app.webviewCDPPort = wvCDPPort
+
 	w3app := application.New(application.Options{
 		Name:       "TIMDFT",
 		Server:     BuildServerOptions(), // empty unless built with -tags server
@@ -383,6 +405,9 @@ func main() {
 			// switch in AdditionalBrowserArgs would silently re-enable
 			// Wails' disabled SmartScreen protection.
 			DisabledFeatures: []string{"AutofillAiWalletPrivatePasses"},
+			// Accept self-signed device certificates inside the TIMDFT WebView2
+			// so the embedded browser tab (iframe) can load device Web UIs.
+			AdditionalBrowserArgs: additionalWebViewArgs(wvCDPPort),
 		},
 		// Fixed program name so the window's X11 WM_CLASS stays "uniterm" —
 		// the StartupWMClass in the .desktop file matches it under X11/XWayland.

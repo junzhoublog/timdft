@@ -454,7 +454,16 @@ function buildSystemPrompt(): string {
     shellPath.toLowerCase().includes('cmd')
   )
   const isWindowsOpenSSH = isWindowsOpenSSHPanel(activePanel)
-  return store.systemPrompt + getShellGuidance(shellPath, isWindowsShell, isWindowsOpenSSH) + buildSkillIndex()
+  return store.systemPrompt + getShellGuidance(shellPath, isWindowsShell, isWindowsOpenSSH) + buildSkillIndex() + buildBrowserGuidance()
+}
+
+/**
+ * Tell the model about the built-in browser window and the browser tools that
+ * drive it. Without this the model tends to answer "I cannot operate a browser"
+ * or calls the tools with an invented session_id.
+ */
+function buildBrowserGuidance(): string {
+  return '\n\n浏览器操作：用户可能已经通过「新建连接 → 终端 → 浏览器」打开了一个浏览器窗口（用于配置设备的 Web 管理界面）。需要操作该浏览器时，调用内置浏览器工具（MCP 工具名以 mcp__timdft__browser 开头）：mcp__timdft__browser_snapshot（读取当前页面标题/地址/文本和带 ref 的可交互元素）、mcp__timdft__browser_open（在窗口中打开 http(s) 地址）、mcp__timdft__browser_click / mcp__timdft__browser_fill / mcp__timdft__browser_press（按 ref 点击/填表/按键）、mcp__timdft__browser_screenshot（截图）。可用 mcp__timdft__list_sessions 查看 type=browser 的会话；只打开一个浏览器会话时 session_id 可以省略。典型流程：先 browser_snapshot 看清页面 → 必要时 browser_open 打开地址 → browser_fill / browser_click 操作 → 再 browser_snapshot 核对结果。写级/危险级操作仍按审批策略确认。BROWSER AUTOMATION: use the mcp__timdft__browser_* tools to drive the browser window opened from a Browser connection; session_id is optional when a single browser session is open.'
 }
 
 /**
