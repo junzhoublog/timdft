@@ -2,6 +2,29 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.12（2026-12-21，汇总 1.5.12–1.5.21）
+
+设备 Web 配置：浏览器连接 + 内嵌标签页 + 内置 AI / 外接 MCP 全量 Playwright。
+
+- **浏览器连接**（新建连接 → 终端 → 浏览器）：打开带地址栏的 Edge/Chrome，起始 URL 可留空、由用户自输
+  设备地址；可选启动 URL 与设备登录用户名/密码（登录页自动填充，快照/日志不含密码）；每连接独立
+  profile，登录态重连保持；容忍设备自签 HTTPS 证书。
+- **内嵌标签页**：浏览器以 iframe 在 TIMDFT WebView2 内渲染（与本地终端同 DOM 路径，丝滑、无跨进程死锁）；
+  顶部 TIMDFT 地址栏 + 打开/刷新/独立窗口；AI 面板 [+] 菜单新增「打开浏览器」。被 framing 拦截或需 AI
+  控制时点「独立窗口」。
+- **内置 AI 配置设备**：进程内 MCP 会话提供 `mcp__timdft__browser_*`（open/snapshot/click/fill/press/
+  screenshot）；`session_id` 可省略自动解析唯一会话；系统提示补充浏览器操作说明；写/危险级走审批。
+- **外接 MCP 配置设备**：TIMDFT MCP 暴露同一组 `browser_*` 与 `cdpPort`，`connect` 可打开浏览器连接。
+- **全量 Playwright**：`backend/cdpbridge` 固定回环端口 CDP 代理 + 自动注册 `@playwright/mcp` Client
+  （内置 `mcp__playwright__*`）；`backend/mcp/bridge.go` 再把其桥接为 `playwright_*` 暴露给外接 MCP；
+  桥接调用走 gateExec 审批。内置与外接均获 25 个 Playwright 工具。
+- **修复**：跨进程 SetParent 死锁（改 owner/iframe）；内嵌卡顿（仅布局变化同步）；密码经元素 name 泄漏；
+  快照清旧 ref 防隐藏元素冲突；原生鼠标点击；点击后等待页面稳定。
+- **验证**：真实 Chrome 端到端（自输地址→AI 导航→自动填充→点击/填表→保存审批→echoed→截图→重连登录保持）；
+  内置/外接工具注册与调用；外接 tools/list 62 个含 25 个 playwright_*。
+
+> 过程版本 1.5.13–1.5.21 的逐版记录见下方（已合并发布为 1.5.12）。
+
 ## v1.5.21（2026-12-21）
 
 外接 MCP 智能体也获得全部 Playwright 能力：
