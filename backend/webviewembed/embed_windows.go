@@ -1,0 +1,144 @@
+//go:build windows
+
+// Package webviewembed hosts a real WebView2 child control inside the TIMDFT
+// main window. The controller is created and driven on the Wails MAIN UI thread
+// (STA) via application.InvokeSync/InvokeAsync — the same threading model Wails
+// uses for its own WebView2 — so there is no cross-thread COM deadlock. It is
+// the same Chromium engine as standalone Edge/Chrome, rendered in-process as a
+// child HWND: smooth AND full-featured (--ignore-certificate-errors +
+// --remote-debugging-port for CDP / @playwright/mcp).
+package webviewembed
+
+import (
+	"fmt"
+	"os"
+	"sync"
+	"syscall"
+	"unsafe"
+
+	"github.com/junzhoublog/timdft/backend/wv2/pkg/edge"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"golang.org/x/sys/windows"
+)
+
+var (
+	user32           = windows.NewLazySystemDLL("user32.dll")
+	kernel32         = windows.NewLazySystemDLL("kernel32.dll")
+	pCreateWindowExW = user32.NewProc("CreateWindowExW")
+	pDestroyWindow   = user32.NewProc("DestroyWindow")
+	pMoveWindow      = user32.NewProc("MoveWindow")
+	pShowWindow      = user32.NewProc("ShowWindow")
+	pSetWindowPos    = user32.NewProc("SetWindowPos")
+	pGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
+)
+
+const (
+	wsChild        = 0x40000000
+	wsVisible      = 0x10000000
+	wsClipChildren = 0x02000000
+	wsClipSiblings = 0x04000000
+	swHide         = 0
+	swShow         = 5
+	hwndTop        = 0
+	swpNoActivate  = 0x0010
+	swpShowWindow  = 0x0040
+	swpNoMove      = 0x0002
+	swpNoSize      = 0x0001
+)
+
+// View is one embedded WebView2 child control (main-thread hosted).
+type View struct {
+	hwnd     uintptr
+	chromium *edge.Chromium
+	port     int
+	once     sync.Once
+}
+
+// Create hosts a WebView2 child control under parent at rect (physical px) on
+// the main UI thread. dataPath is a per-connection profile; cdpPort exposes
+// DevTools for CDP / Playwright.
+func Create(parent uintptr, x, y, w, h int, dataPath string, cdpPort int) (*View, error) {
+	if parent == 0 {
+		return nil, fmt.Errorf("parent window unavailable")
+	}
+	// WebView2 reads additional args from this env var at environment creation.
+	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+		fmt.Sprintf("--ignore-certificate-errors --remote-allow-origins=* --remote-debugging-port=%d", cdpPort))
+
+	var v *View
+	var cerr error
+	application.InvokeSync(func() {
+		hwnd := createChild(parent, x, y, w, h)
+		if hwnd == 0 {
+			cerr = fmt.Errorf("create child window failed")
+			return
+		}
+		c := edge.NewChromium()
+		c.DataPath = dataPath
+		c.AdditionalBrowserArgs = []string{
+			"--ignore-certificate-errors",
+			"--remote-allow-origins=*",
+			fmt.Sprintf("--remote-debugging-port=%d", cdpPort),
+		}
+		if !c.Embed(hwnd) {
+			cerr = fmt.Errorf("webview2 embed failed")
+			pDestroyWindow.Call(hwnd)
+			return
+		}
+		v = &View{hwnd: hwnd, chromium: c, port: cdpPort}
+	})
+	if cerr != nil {
+		return nil, cerr
+	}
+	if v == nil {
+		return nil, fmt.Errorf("webview2 create returned nil")
+	}
+	return v, nil
+}
+
+// Navigate loads a URL (main thread).
+func (v *View) Navigate(url string) {
+	application.InvokeAsync(func() { v.chromium.Navigate(url) })
+}
+
+// SetRect repositions/resizes the child control (physical px, parent-client rel).
+func (v *View) SetRect(x, y, w, h int) {
+	application.InvokeAsync(func() {
+		pMoveWindow.Call(v.hwnd, uintptr(x), uintptr(y), uintptr(w), uintptr(h), 1)
+		v.chromium.Resize()
+	})
+}
+
+// Show / Hide on tab switch (main thread).
+func (v *View) Show() {
+	application.InvokeAsync(func() {
+		pShowWindow.Call(v.hwnd, swShow)
+		pSetWindowPos.Call(v.hwnd, hwndTop, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
+		v.chromium.Resize()
+	})
+}
+func (v *View) Hide() {
+	application.InvokeAsync(func() { pShowWindow.Call(v.hwnd, swHide) })
+}
+
+// Port returns the DevTools port.
+func (v *View) Port() int { return v.port }
+
+// Destroy tears down the control and its window (main thread).
+func (v *View) Destroy() {
+	v.once.Do(func() {
+		application.InvokeAsync(func() { pDestroyWindow.Call(v.hwnd) })
+	})
+}
+
+func createChild(parent uintptr, x, y, w, h int) uintptr {
+	cls, _ := syscall.UTF16PtrFromString("STATIC")
+	name, _ := syscall.UTF16PtrFromString("")
+	hInst, _, _ := pGetModuleHandleW.Call(0)
+	hwnd, _, _ := pCreateWindowExW.Call(0,
+		uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(name)),
+		wsChild|wsVisible|wsClipChildren|wsClipSiblings,
+		uintptr(x), uintptr(y), uintptr(w), uintptr(h),
+		parent, 0, hInst, 0)
+	return hwnd
+}

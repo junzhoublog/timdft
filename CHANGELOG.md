@@ -2,6 +2,17 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.13（2026-12-21）
+
+内嵌浏览器升级为 **WebView2 子控件**（丝滑 + 全部独立浏览器功能）：
+- **WebView2 子控件内嵌**：vendor Wails `internal/webview2`（`backend/wv2`，原生 Go loader 直接加载
+  已安装 `EmbeddedBrowserWebView.dll`），`backend/webviewembed` 在**主 UI 线程 STA**（`application.InvokeSync/
+  InvokeAsync`）创建/驱动子控件，无跨进程重挂、无 COM 死锁，与本地终端同级丝滑。
+- **全功能**：子控件带 `--ignore-certificate-errors` + `--remote-debugging-port`，设备自签 HTTPS 直接加载，
+  且可被 CDP / `@playwright/mcp` 全量驱动（内置 `mcp__playwright__*` / 外接 `playwright_*` 经 cdpbridge 代理）。
+- 顶部 TIMDFT 地址栏 + 打开/刷新/独立窗口；切换标签自动隐藏/恢复；缩放/停靠同步。
+- **验证**：真实应用内子控件创建无挂起（Responding=True），CDP 导航读标题成功；build/vet 通过。
+
 ## v1.5.12（2026-12-21，汇总 1.5.12–1.5.21）
 
 设备 Web 配置：浏览器连接 + 内嵌标签页 + 内置 AI / 外接 MCP 全量 Playwright。

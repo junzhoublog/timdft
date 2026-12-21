@@ -113,6 +113,7 @@
   "browser.title": "Device Web Console",
   "browser.hint": "Type the device address (e.g. 192.168.1.1) above and press Enter to open the device Web UI inside the tab as smoothly as a local terminal. If a page refuses embedding or you need AI control, use Detach window.",
   "browser.framingNote": "Embedded via same-WebView rendering (same path as local terminals). If a page is blank/blocked or you need AI control, use Detach window.",
+  "browser.webviewNote": "Embedded WebView2 child control (same engine as the standalone browser): smooth, self-signed certs OK, fully drivable by AI/Playwright.",
   "browser.statusConnected": "Connected — browser embedded in the tab",
   "browser.statusConnecting": "Opening browser…",
   "browser.statusDisconnected": "Browser closed",

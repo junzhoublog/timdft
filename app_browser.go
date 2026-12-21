@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os/exec"
+	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,6 +17,7 @@ import (
 	"github.com/junzhoublog/timdft/backend/mcp"
 	"github.com/junzhoublog/timdft/backend/session"
 	"github.com/junzhoublog/timdft/backend/store"
+	"github.com/junzhoublog/timdft/backend/webviewembed"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -254,4 +258,114 @@ func (a *App) tryBridgePlaywright() bool {
 		return a.ensureMCPClient().CallTool(ctx, "mcp__playwright__"+name, args)
 	})
 	return true
+}
+
+// ── Embedded WebView2 child control (smooth + full-featured) ─────────
+
+type embeddedEntry struct {
+	view      *webviewembed.View
+	sessionID string
+}
+
+var embeddedViews = struct {
+	sync.Mutex
+	m map[string]*embeddedEntry
+}{m: map[string]*embeddedEntry{}}
+
+func freeLoopbackPort() int {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0
+	}
+	p := l.Addr().(*net.TCPAddr).Port
+	_ = l.Close()
+	return p
+}
+
+// EmbeddedWebviewAttach creates (or reuses) a WebView2 child control for the
+// panel at the given physical-pixel rect, registers a CDP-attached browser
+// session, and optionally navigates. Returns the session id for AI/MCP tools.
+func (a *App) EmbeddedWebviewAttach(panelID string, x, y, w, h int, url string) (string, error) {
+	if a.window == nil || a.sessionManager == nil {
+		return "", fmt.Errorf("app not ready")
+	}
+	embeddedViews.Lock()
+	defer embeddedViews.Unlock()
+	if e, ok := embeddedViews.m[panelID]; ok {
+		e.view.SetRect(x, y, w, h)
+		e.view.Show()
+		if url != "" {
+			e.view.Navigate(url)
+		}
+		return e.sessionID, nil
+	}
+	port := freeLoopbackPort()
+	if port == 0 {
+		return "", fmt.Errorf("no free CDP port")
+	}
+	profile := filepath.Join(a.dataDir, "browser-profiles", "emb-"+panelID)
+	parent := uintptr(a.window.NativeWindow())
+	v, err := webviewembed.Create(parent, x, y, w, h, profile, port)
+	if err != nil {
+		return "", err
+	}
+	id := "embedded-" + uuid.New().String()
+	a.sessionManager.Add(session.NewEmbeddedBrowserSession(id, port))
+	embeddedViews.m[panelID] = &embeddedEntry{view: v, sessionID: id}
+	if p := a.ensureCDPProxy(); p != nil {
+		p.SetTarget(port)
+	}
+	a.ensurePlaywrightClient()
+	if url != "" {
+		v.Navigate(url)
+	}
+	return id, nil
+}
+
+// EmbeddedWebviewRect repositions/resizes the panel's embedded control.
+func (a *App) EmbeddedWebviewRect(panelID string, x, y, w, h int) {
+	embeddedViews.Lock()
+	e := embeddedViews.m[panelID]
+	embeddedViews.Unlock()
+	if e != nil {
+		e.view.SetRect(x, y, w, h)
+	}
+}
+
+// EmbeddedWebviewNavigate loads a URL in the panel's embedded control.
+func (a *App) EmbeddedWebviewNavigate(panelID, url string) {
+	embeddedViews.Lock()
+	e := embeddedViews.m[panelID]
+	embeddedViews.Unlock()
+	if e != nil {
+		e.view.Navigate(url)
+	}
+}
+
+// EmbeddedWebviewShow shows/hides the control on tab switch.
+func (a *App) EmbeddedWebviewShow(panelID string, show bool) {
+	embeddedViews.Lock()
+	e := embeddedViews.m[panelID]
+	embeddedViews.Unlock()
+	if e != nil {
+		if show {
+			e.view.Show()
+		} else {
+			e.view.Hide()
+		}
+	}
+}
+
+// EmbeddedWebviewDestroy tears down the panel's control and session.
+func (a *App) EmbeddedWebviewDestroy(panelID string) {
+	embeddedViews.Lock()
+	e := embeddedViews.m[panelID]
+	delete(embeddedViews.m, panelID)
+	embeddedViews.Unlock()
+	if e != nil {
+		e.view.Destroy()
+		if a.sessionManager != nil {
+			_ = a.sessionManager.Close(e.sessionID)
+		}
+	}
 }

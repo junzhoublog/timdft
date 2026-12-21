@@ -20,22 +20,25 @@
       </div>
     </div>
 
-    <iframe
-      :key="iframeKey"
-      :src="iframeSrc || 'about:blank'"
-      class="browser-frame"
-      frameborder="0"
-      allow="clipboard-read; clipboard-write; fullscreen"
-    ></iframe>
+    <!-- Reserved area: a native WebView2 child control (main-thread STA) is
+         placed over it by the backend: smooth + full CDP/Playwright. -->
+    <div ref="nativeAreaRef" class="browser-native-area"></div>
 
-    <div class="browser-footnote">{{ t('browser.framingNote') }}</div>
+    <div class="browser-footnote">{{ t('browser.webviewNote') }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
 import { useI18n } from '../i18n'
-import { CreateSession, RegisterEmbeddedBrowser } from '../../bindings/github.com/junzhoublog/timdft/app'
+import {
+  CreateSession,
+  EmbeddedWebviewAttach,
+  EmbeddedWebviewRect,
+  EmbeddedWebviewNavigate,
+  EmbeddedWebviewShow,
+  EmbeddedWebviewDestroy,
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 import { usePanelStore } from '../stores/panelStore'
 import { useSessionStore } from '../stores/sessionStore'
 import type { ConnectionConfig } from '../types/session'
@@ -51,13 +54,9 @@ const panelStore = usePanelStore()
 const sessionStore = useSessionStore()
 
 const addr = ref(props.config?.host || '')
-const loaded = ref(props.config?.host || '')
-const iframeKey = ref(0)
-
-// The embedded browser is an iframe inside the TIMDFT WebView2 — the same
-// DOM-rendered path that makes local terminals smooth (no cross-process
-// window, no re-parenting, no deadlock).
-const iframeSrc = computed(() => normalize(loaded.value))
+const nativeAreaRef = ref<HTMLElement | null>(null)
+let attached = false
+let resizeObserver: ResizeObserver | null = null
 
 function normalize(raw: string): string {
   const s = (raw || '').trim()
@@ -66,17 +65,46 @@ function normalize(raw: string): string {
   return 'http://' + s
 }
 
+function rect() {
+  const el = nativeAreaRef.value
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (r.width < 2 || r.height < 2) return null
+  const dpr = window.devicePixelRatio || 1
+  return { x: Math.round(r.left * dpr), y: Math.round(r.top * dpr), w: Math.round(r.width * dpr), h: Math.round(r.height * dpr) }
+}
+
+async function attach() {
+  const r = rect()
+  if (!r) return
+  try {
+    const id = await EmbeddedWebviewAttach(props.panelId, r.x, r.y, r.w, r.h, normalize(addr.value))
+    attached = true
+    if (id) {
+      panelStore.bindSession(props.panelId, id)
+      sessionStore.initSession(id)
+      panelStore.updateStatus(props.panelId, 'connected')
+    }
+  } catch { /* WebView2 unavailable */ }
+}
+
+function syncRect() {
+  if (!attached) return
+  const r = rect()
+  if (r) EmbeddedWebviewRect(props.panelId, r.x, r.y, r.w, r.h).catch(() => {})
+}
+
 function go() {
-  loaded.value = addr.value
-  iframeKey.value++
+  const url = normalize(addr.value)
+  if (!url) return
+  if (!attached) { attach(); return }
+  EmbeddedWebviewNavigate(props.panelId, url).catch(() => {})
 }
 
 function reload() {
-  iframeKey.value++
+  if (attached && addr.value) EmbeddedWebviewNavigate(props.panelId, normalize(addr.value)).catch(() => {})
 }
 
-// Open a real controllable browser window (CDP) for pages that refuse to be
-// framed, or when a separate external browser is preferred.
 async function openExternal() {
   if (!props.config) return
   const cfg = { ...props.config, host: normalize(addr.value || props.config.host) }
@@ -90,83 +118,52 @@ async function openExternal() {
   }
 }
 
-// Register the embedded iframe as a CDP-attached browser session so the
-// built-in AI / MCP browser_* tools can drive the in-tab device page directly.
-onMounted(async () => {
-  try {
-    const id = await RegisterEmbeddedBrowser()
-    if (id) {
-      panelStore.bindSession(props.panelId, id)
-      sessionStore.initSession(id)
-      panelStore.updateStatus(props.panelId, 'connected')
-    }
-  } catch { /* CDP unavailable: iframe still usable by human */ }
+onMounted(() => {
+  attach()
+  const el = nativeAreaRef.value
+  if (el && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => syncRect())
+    resizeObserver.observe(el)
+  }
+  window.addEventListener('resize', syncRect)
+})
+
+onActivated(() => {
+  if (attached) EmbeddedWebviewShow(props.panelId, true).catch(() => {})
+  else attach()
+  syncRect()
+})
+
+onDeactivated(() => {
+  if (attached) EmbeddedWebviewShow(props.panelId, false).catch(() => {})
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncRect)
+  if (resizeObserver) resizeObserver.disconnect()
+  if (attached) EmbeddedWebviewDestroy(props.panelId).catch(() => {})
 })
 </script>
 
 <style scoped>
-.browser-tab {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
+.browser-tab { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .browser-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--el-border-color, rgba(127, 127, 127, 0.25));
-  font-size: 12px;
-  min-width: 0;
+  display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+  padding: 5px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,0.25));
+  font-size: 12px; min-width: 0;
 }
 .browser-toolbar-icon { flex: 0 0 auto; opacity: 0.75; }
 .browser-addr {
-  flex: 1;
-  min-width: 0;
-  height: 26px;
-  padding: 0 8px;
-  border: 1px solid var(--el-border-color, rgba(127, 127, 127, 0.35));
-  border-radius: 4px;
-  background: var(--el-fill-color-blank, transparent);
-  color: inherit;
-  font-family: 'JetBrains Mono', Consolas, monospace;
-  font-size: 12px;
-  outline: none;
+  flex: 1; min-width: 0; height: 26px; padding: 0 8px;
+  border: 1px solid var(--el-border-color, rgba(127,127,127,0.35)); border-radius: 4px;
+  background: var(--el-fill-color-blank, transparent); color: inherit;
+  font-family: 'JetBrains Mono', Consolas, monospace; font-size: 12px; outline: none;
 }
 .browser-addr:focus { border-color: var(--el-color-primary, #409eff); }
 .browser-toolbar-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.browser-frame {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  border: 0;
-  background: #fff;
-}
-.browser-card-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  padding: 24px;
-}
-.browser-card {
-  max-width: 520px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-.browser-card-icon { opacity: 0.75; }
-.browser-card-title { margin: 0; font-size: 18px; font-weight: 600; }
-.browser-card-hint { margin: 0; font-size: 13px; opacity: 0.7; line-height: 1.6; }
+.browser-native-area { flex: 1; min-height: 0; width: 100%; background: transparent; }
 .browser-footnote {
-  flex: 0 0 auto;
-  padding: 3px 10px;
-  font-size: 11px;
-  opacity: 0.55;
-  border-top: 1px solid var(--el-border-color, rgba(127, 127, 127, 0.15));
+  flex: 0 0 auto; padding: 3px 10px; font-size: 11px; opacity: 0.55;
+  border-top: 1px solid var(--el-border-color, rgba(127,127,127,0.15));
 }
 </style>

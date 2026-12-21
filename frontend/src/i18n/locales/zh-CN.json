@@ -113,6 +113,7 @@
   "browser.title": "设备 Web 配置",
   "browser.hint": "在上方地址栏输入设备地址（如 192.168.1.1）回车，即可在标签页内像本地终端一样丝滑地打开设备 Web 界面并配置。若个别页面禁止内嵌或需 AI 自动控制，点「独立窗口」打开可控制浏览器。",
   "browser.framingNote": "内嵌为 WebView 同源渲染（与本地终端同路径）。若页面空白/被拦截，或需 AI 自动控制，请点「独立窗口」。",
+  "browser.webviewNote": "内嵌 WebView2 子控件（与独立浏览器同内核）：丝滑、支持自签证书、可被 AI/Playwright 全量控制。",
   "browser.statusConnected": "已连接 — 浏览器已嵌入标签页",
   "browser.statusConnecting": "正在打开浏览器…",
   "browser.statusDisconnected": "浏览器已关闭",
