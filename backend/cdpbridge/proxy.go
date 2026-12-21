@@ -5,11 +5,13 @@
 package cdpbridge
 
 import (
+	"errors"
 	"io"
 	"net"
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Proxy listens on a fixed loopback port and forwards every connection to the
@@ -43,7 +45,17 @@ func (p *Proxy) acceptLoop() {
 	for {
 		c, err := p.ln.Accept()
 		if err != nil {
-			return
+			// Only stop when the listener is closed; transient accept errors
+			// must not permanently kill the proxy.
+			select {
+			case <-p.done:
+				return
+			default:
+			}
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			continue
 		}
 		go p.handle(c)
 	}
@@ -55,7 +67,7 @@ func (p *Proxy) handle(c net.Conn) {
 	if t <= 0 {
 		return
 	}
-	up, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(t)))
+	up, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(t)), 2*time.Second)
 	if err != nil {
 		return
 	}

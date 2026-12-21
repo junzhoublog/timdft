@@ -11,7 +11,6 @@ package webviewembed
 
 import (
 	"fmt"
-	"os"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -61,10 +60,6 @@ func Create(parent uintptr, x, y, w, h int, dataPath string, cdpPort int) (*View
 	if parent == 0 {
 		return nil, fmt.Errorf("parent window unavailable")
 	}
-	// WebView2 reads additional args from this env var at environment creation.
-	os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-		fmt.Sprintf("--ignore-certificate-errors --remote-allow-origins=* --remote-debugging-port=%d", cdpPort))
-
 	var v *View
 	var cerr error
 	application.InvokeSync(func() {

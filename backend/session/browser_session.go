@@ -401,7 +401,10 @@ func (s *BrowserSession) injectCredentials(port int, user, pass string, done cha
 			wsURL = browserPageWSURL(port)
 		}
 		if wsURL != "" {
-			_, _ = cdpPageEval(wsURL, credentialFillJS(user, pass))
+			res, _ := cdpPageEval(wsURL, credentialFillJS(user, pass))
+			if res == "filled" {
+				return // login form filled; stop polling
+			}
 		}
 		time.Sleep(500 * time.Millisecond)
 	}

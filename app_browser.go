@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -230,14 +231,18 @@ func (a *App) ensurePlaywrightClient() {
 	// The stdio client connects asynchronously; once its tools are discovered,
 	// bridge them onto the TIMDFT MCP server so external agents also get the
 	// full Playwright toolset. Poll until bridged (covers startup + restart).
-	go func() {
-		for i := 0; i < 90; i++ {
-			if a.tryBridgePlaywright() {
-				return
+	// Only one poll goroutine ever runs (ensurePlaywrightClient is called on
+	// every browser tool call; spawning a 90s goroutine each time would leak).
+	if playwrightPollStarted.CompareAndSwap(false, true) {
+		go func() {
+			for i := 0; i < 90; i++ {
+				if a.tryBridgePlaywright() {
+					return
+				}
+				time.Sleep(time.Second)
 			}
-			time.Sleep(time.Second)
-		}
-	}()
+		}()
+	}
 }
 
 // tryBridgePlaywright re-exposes the internal Playwright client's tools on the
@@ -271,6 +276,9 @@ var embeddedViews = struct {
 	sync.Mutex
 	m map[string]*embeddedEntry
 }{m: map[string]*embeddedEntry{}}
+
+// playwrightPollStarted guards a single bridge-poll goroutine.
+var playwrightPollStarted atomic.Bool
 
 func freeLoopbackPort() int {
 	l, err := net.Listen("tcp", "127.0.0.1:0")

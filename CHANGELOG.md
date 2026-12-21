@@ -2,6 +2,17 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.14（2026-12-21）
+
+性能与健壮性优化：
+- **CDP 连接复用**：`browser_*` 工具每个页面目标维持一条持久 WebSocket（串行调用、id 递增、
+  出错自动重建），snapshot/click/fill/press/screenshot 序列不再每次 dial，降低开销。
+- **injectCredentials 提前停止**：登录表单填充成功即退出轮询，不再空转 30s。
+- **cdpbridge 健壮性**：accept 瞬时错误不再永久杀死代理（仅 listener 关闭退出）；拨号加 2s 超时。
+- **Playwright 桥接**：全局单轮询 goroutine（原先每次 browser 工具调用都 spawn 90s goroutine）。
+- **webviewembed**：移除进程全局 `Setenv` 副作用，参数改经 `AdditionalBrowserArgs`。
+- 修复 `app_ai_test` 多余 append；浏览器/会话测试与 vet 通过。
+
 ## v1.5.13（2026-12-21）
 
 内嵌浏览器升级为 **WebView2 子控件**（丝滑 + 全部独立浏览器功能）：

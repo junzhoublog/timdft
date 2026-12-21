@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -482,22 +483,44 @@ func browserPageWS(port int) (string, error) {
 	return "", fmt.Errorf("no browser page target (is the device web page open in the browser window?)")
 }
 
-// cdpCall performs one DevTools protocol request on a fresh websocket
-// connection and returns the raw result.
+// cdpConn is a reused DevTools websocket for one page target. Calls are
+// serialized per connection (mu); ids increment so stale responses/events are
+// skipped. On any I/O error the connection is dropped and redialed next call.
+type cdpConn struct {
+	mu   sync.Mutex
+	conn *websocket.Conn
+	id   int
+}
+
+var cdpConns sync.Map // wsURL -> *cdpConn
+
+// cdpCall performs one DevTools protocol request, reusing a persistent
+// websocket per page target instead of dialing on every call.
 func cdpCall(wsURL, method string, params map[string]any) (json.RawMessage, error) {
-	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("browser cdp dial: %w", err)
+	v, _ := cdpConns.LoadOrStore(wsURL, &cdpConn{})
+	cc := v.(*cdpConn)
+	cc.mu.Lock()
+	defer cc.mu.Unlock()
+	if cc.conn == nil {
+		conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+		if err != nil {
+			return nil, fmt.Errorf("browser cdp dial: %w", err)
+		}
+		cc.conn = conn
+		cc.id = 0
 	}
-	defer conn.Close()
-	_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if err := conn.WriteJSON(map[string]any{"id": 1, "method": method, "params": params}); err != nil {
+	cc.id++
+	id := cc.id
+	_ = cc.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	if err := cc.conn.WriteJSON(map[string]any{"id": id, "method": method, "params": params}); err != nil {
+		cc.drop()
 		return nil, fmt.Errorf("browser cdp write: %w", err)
 	}
-	_ = conn.SetReadDeadline(time.Now().Add(20 * time.Second))
+	_ = cc.conn.SetReadDeadline(time.Now().Add(20 * time.Second))
 	for {
-		_, data, err := conn.ReadMessage()
+		_, data, err := cc.conn.ReadMessage()
 		if err != nil {
+			cc.drop()
 			return nil, fmt.Errorf("browser cdp read: %w", err)
 		}
 		var msg struct {
@@ -508,13 +531,20 @@ func cdpCall(wsURL, method string, params map[string]any) (json.RawMessage, erro
 				Message string `json:"message"`
 			} `json:"error"`
 		}
-		if json.Unmarshal(data, &msg) != nil || msg.ID != 1 {
-			continue // protocol event
+		if json.Unmarshal(data, &msg) != nil || msg.ID != id {
+			continue // protocol event / stale response
 		}
 		if msg.Error != nil {
 			return nil, fmt.Errorf("browser cdp: %s", msg.Error.Message)
 		}
 		return msg.Result, nil
+	}
+}
+
+func (cc *cdpConn) drop() {
+	if cc.conn != nil {
+		_ = cc.conn.Close()
+		cc.conn = nil
 	}
 }
 
