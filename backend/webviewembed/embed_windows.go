@@ -26,10 +26,17 @@ import (
 // child control cannot be created without it; the settings/browser banner
 // uses this to offer an install link instead of failing silently.
 func RuntimeAvailable() bool {
-	const clientKey = `SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+	// The Evergreen Runtime registers under EdgeUpdate\Clients; per-machine
+	// installs land in the 32-bit view (SOFTWARE\WOW6432Node\...), per-user
+	// installs in HKCU. WOW6432Node sits UNDER SOFTWARE, not above it.
+	const suffix = `Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+	paths := []string{
+		`SOFTWARE\WOW6432Node\` + suffix,
+		`SOFTWARE\` + suffix,
+	}
 	for _, root := range []registry.Key{registry.LOCAL_MACHINE, registry.CURRENT_USER} {
-		for _, prefix := range []string{"", `WOW6432Node\`} {
-			k, err := registry.OpenKey(root, prefix+clientKey, registry.QUERY_VALUE)
+		for _, p := range paths {
+			k, err := registry.OpenKey(root, p, registry.QUERY_VALUE)
 			if err == nil {
 				k.Close()
 				return true
