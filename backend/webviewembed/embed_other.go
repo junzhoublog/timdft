@@ -14,6 +14,9 @@ func Create(parent uintptr, x, y, w, h int, dataPath string, cdpPort int) (*View
 // RuntimeAvailable is false on non-Windows platforms (no WebView2 runtime).
 func RuntimeAvailable() bool { return false }
 
+// SnapshotPNG is unsupported on non-Windows (no embedded child control).
+func (v *View) SnapshotPNG() (string, error) { return "", fmt.Errorf("embedded snapshot is Windows-only") }
+
 func (v *View) Navigate(url string)      {}
 func (v *View) SetRect(x, y, w, h int)   {}
 func (v *View) Show()                    {}

@@ -10,7 +10,11 @@
 package webviewembed
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
+	"image"
+	"image/png"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -55,6 +59,17 @@ var (
 	pShowWindow      = user32.NewProc("ShowWindow")
 	pSetWindowPos    = user32.NewProc("SetWindowPos")
 	pGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
+	pGetWindowRect    = user32.NewProc("GetWindowRect")
+	pGetDC            = user32.NewProc("GetDC")
+	pReleaseDC        = user32.NewProc("ReleaseDC")
+	gdi32             = windows.NewLazySystemDLL("gdi32.dll")
+	pCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
+	pCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
+	pSelectObject           = gdi32.NewProc("SelectObject")
+	pBitBlt                 = gdi32.NewProc("BitBlt")
+	pGetDIBits              = gdi32.NewProc("GetDIBits")
+	pDeleteObject           = gdi32.NewProc("DeleteObject")
+	pDeleteDC               = gdi32.NewProc("DeleteDC")
 )
 
 const (
@@ -152,6 +167,99 @@ func (v *View) Hide() {
 		}
 		pShowWindow.Call(v.hwnd, swHide)
 	})
+}
+
+// winRect mirrors the Win32 RECT (screen coordinates).
+type winRect struct{ left, top, right, bottom int32 }
+
+// bitmapInfoHeader mirrors BITMAPINFOHEADER for GetDIBits (32bpp top-down).
+type bitmapInfoHeader struct {
+	Size          uint32
+	Width, Height int32
+	Planes        uint16
+	BitCount      uint16
+	Compression   uint32
+	SizeImage     uint32
+	XPels, YPels  int32
+	ClrUsed       uint32
+	ClrImportant  uint32
+}
+
+const (
+	srccopy      = 0x00CC0020
+	dibRGBColors = 0
+)
+
+// SnapshotPNG captures the child's current on-screen content as a PNG data
+// URL. Used as a freeze-frame shown in the browser area while main-webview
+// overlays (menus/dialogs) are open, so the page stays visible under them.
+func (v *View) SnapshotPNG() (string, error) {
+	var out string
+	var serr error
+	application.InvokeSync(func() {
+		var r winRect
+		if rc, _, _ := pGetWindowRect.Call(v.hwnd, uintptr(unsafe.Pointer(&r))); rc == 0 {
+			serr = fmt.Errorf("get window rect failed")
+			return
+		}
+		w := int(r.right - r.left)
+		h := int(r.bottom - r.top)
+		if w <= 0 || h <= 0 {
+			serr = fmt.Errorf("empty child rect")
+			return
+		}
+		screenDC, _, _ := pGetDC.Call(0)
+		if screenDC == 0 {
+			serr = fmt.Errorf("get screen dc failed")
+			return
+		}
+		defer pReleaseDC.Call(0, screenDC)
+		memDC, _, _ := pCreateCompatibleDC.Call(screenDC)
+		if memDC == 0 {
+			serr = fmt.Errorf("create compatible dc failed")
+			return
+		}
+		defer pDeleteDC.Call(memDC)
+		bmp, _, _ := pCreateCompatibleBitmap.Call(screenDC, uintptr(w), uintptr(h))
+		if bmp == 0 {
+			serr = fmt.Errorf("create compatible bitmap failed")
+			return
+		}
+		defer pDeleteObject.Call(bmp)
+		old, _, _ := pSelectObject.Call(memDC, bmp)
+		if bb, _, _ := pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), screenDC, uintptr(r.left), uintptr(r.top), srccopy); bb == 0 {
+			serr = fmt.Errorf("bitblt failed")
+			return
+		}
+		pSelectObject.Call(memDC, old)
+		var bi bitmapInfoHeader
+		bi.Size = uint32(unsafe.Sizeof(bi))
+		bi.Width = int32(w)
+		bi.Height = -int32(h) // top-down
+		bi.Planes = 1
+		bi.BitCount = 32
+		bi.Compression = 0 // BI_RGB
+		pixels := make([]byte, w*h*4)
+		if gd, _, _ := pGetDIBits.Call(memDC, bmp, 0, uintptr(h), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&bi)), dibRGBColors); gd == 0 {
+			serr = fmt.Errorf("getdibits failed")
+			return
+		}
+		img := image.NewNRGBA(image.Rect(0, 0, w, h))
+		for i := 0; i < w*h; i++ {
+			// DIB is BGRA; NRGBA wants RGBA.
+			img.Pix[i*4+0] = pixels[i*4+2]
+			img.Pix[i*4+1] = pixels[i*4+1]
+			img.Pix[i*4+2] = pixels[i*4+0]
+			img.Pix[i*4+3] = 255
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			serr = err
+			return
+		}
+		out = "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+	})
+	return out, serr
 }
 
 // Port returns the DevTools port.

@@ -84,6 +84,7 @@ func (m *Manager) defaultDial(ctx context.Context, cfg store.MCPClientConfig) (S
 	switch cfg.Transport {
 	case store.MCPTransportStdio:
 		cmd := exec.CommandContext(ctx, cfg.Command, cfg.Args...)
+		hideConsole(cmd)
 		if len(cfg.Env) > 0 {
 			cmd.Env = append(cmd.Environ(), envPairs(cfg.Env)...)
 		}

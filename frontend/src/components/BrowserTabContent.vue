@@ -23,7 +23,9 @@
 
     <!-- Reserved area: a native WebView2 child control (main-thread STA) is
          placed over it by the backend: smooth + full CDP/Playwright. -->
-    <div ref="nativeAreaRef" class="browser-native-area"></div>
+    <div ref="nativeAreaRef" class="browser-native-area">
+      <img v-if="snapshotUrl" :src="snapshotUrl" class="browser-snapshot" alt="" />
+    </div>
 
     <div class="browser-footnote">{{ t('browser.webviewNote') }}</div>
   </div>
@@ -38,6 +40,7 @@ import {
   EmbeddedWebviewRect,
   EmbeddedWebviewNavigate,
   EmbeddedWebviewShow,
+  EmbeddedWebviewSnapshot,
   EmbeddedWebviewDestroy,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { usePanelStore } from '../stores/panelStore'
@@ -58,6 +61,7 @@ const sessionStore = useSessionStore()
 
 const addr = ref(props.config?.host || '')
 const nativeAreaRef = ref<HTMLElement | null>(null)
+const snapshotUrl = ref('')
 let attached = false
 let active = true
 let resizeObserver: ResizeObserver | null = null
@@ -68,7 +72,17 @@ let resizeObserver: ResizeObserver | null = null
 function applyVisibility() {
   if (attached) EmbeddedWebviewShow(props.panelId, active && !nativeOverlayOpen.value).catch(() => {})
 }
-watch(nativeOverlayOpen, applyVisibility)
+// Freeze-frame: while a main-webview overlay is open, show a snapshot of the
+// page in the browser area (content stays visible under the overlay) and hide
+// the native child; restore the live child when the overlay closes.
+watch(nativeOverlayOpen, async (open) => {
+  if (open && attached && active) {
+    snapshotUrl.value = await EmbeddedWebviewSnapshot(props.panelId).catch(() => '')
+  } else if (!open) {
+    snapshotUrl.value = ''
+  }
+  applyVisibility()
+})
 
 function normalize(raw: string): string {
   const s = (raw || '').trim()
@@ -176,7 +190,8 @@ onBeforeUnmount(() => {
 }
 .browser-addr:focus { border-color: var(--el-color-primary, #409eff); }
 .browser-toolbar-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
-.browser-native-area { flex: 1; min-height: 0; width: 100%; background: transparent; }
+.browser-native-area { flex: 1; min-height: 0; width: 100%; background: transparent; position: relative; }
+.browser-snapshot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
 .browser-footnote {
   flex: 0 0 auto; padding: 3px 10px; font-size: 11px; opacity: 0.55;
   border-top: 1px solid var(--el-border-color, rgba(127,127,127,0.15));

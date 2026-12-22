@@ -364,6 +364,19 @@ func (a *App) EmbeddedWebviewShow(panelID string, show bool) {
 	}
 }
 
+// EmbeddedWebviewSnapshot returns a freeze-frame PNG data URL of the panel's
+// embedded browser, shown in the browser area while main-webview overlays
+// (menus/dialogs) are open so the page stays visible under them.
+func (a *App) EmbeddedWebviewSnapshot(panelID string) (string, error) {
+	embeddedViews.Lock()
+	e := embeddedViews.m[panelID]
+	embeddedViews.Unlock()
+	if e == nil {
+		return "", fmt.Errorf("no embedded view for panel %s", panelID)
+	}
+	return e.view.SnapshotPNG()
+}
+
 // EmbeddedWebviewDestroy tears down the panel's control and session.
 func (a *App) EmbeddedWebviewDestroy(panelID string) {
 	embeddedViews.Lock()
