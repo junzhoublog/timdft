@@ -130,16 +130,28 @@ func (v *View) SetRect(x, y, w, h int) {
 	})
 }
 
-// Show / Hide on tab switch (main thread).
+// Show / Hide on tab switch and while main-webview overlays are open.
+// Toggle the WebView2 controller's IsVisible, not just the HWND: hiding the
+// HWND alone leaves the controller's visibility state untouched and the page
+// does not repaint after it is shown again (observed as a blank browser area
+// after the header menu closed).
 func (v *View) Show() {
 	application.InvokeAsync(func() {
+		if c := v.chromium.GetController(); c != nil {
+			_ = c.PutIsVisible(true)
+		}
 		pShowWindow.Call(v.hwnd, swShow)
 		pSetWindowPos.Call(v.hwnd, hwndTop, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
 		v.chromium.Resize()
 	})
 }
 func (v *View) Hide() {
-	application.InvokeAsync(func() { pShowWindow.Call(v.hwnd, swHide) })
+	application.InvokeAsync(func() {
+		if c := v.chromium.GetController(); c != nil {
+			_ = c.PutIsVisible(false)
+		}
+		pShowWindow.Call(v.hwnd, swHide)
+	})
 }
 
 // Port returns the DevTools port.

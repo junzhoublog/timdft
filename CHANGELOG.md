@@ -10,7 +10,7 @@
 - **mcpEnsureFileSession 竞态修复**：新增 mcpFileCreateMu 全程串行 check-then-create，杜绝并发双建 companion 文件会话泄漏。
 - **死代码删除**：connDelta/computeConnDelta/saveConnSnapshot/lastConnSnapshot*/sessionDataEvent/sessionBinaryEvent/sessionDataPool（确认无调用者）。
 - **修复 1.5.17 WebView2 预检误报**：注册表路径误把 WOW6432Node 拼在 SOFTWARE 之上，导致本机（键在 SOFTWARE\WOW6432Node 下）被误判"缺少运行依赖"而拒绝启动；改为正确枚举 SOFTWARE\WOW6432Node\… 与 SOFTWARE\… 及 HKCU。
-- **修复内嵌浏览器遮挡主界面弹层**：内嵌 WebView2 为原生子窗口（HWND）恒在主 WebView2 之上，主界面菜单/对话框/下拉会被盖住（如右上菜单"跑到浏览器后面"）；新增 nativeOverlay 侦测可见 HTML 弹层，弹层打开时隐藏原生子窗口、关闭后恢复，串口/终端标签不受影响。
+- **修复内嵌浏览器遮挡主界面弹层**：内嵌 WebView2 为原生子窗口（HWND）恒在主 WebView2 之上，主界面菜单/对话框/下拉会被盖住（如右上菜单"跑到浏览器后面"）；新增 nativeOverlay 侦测可见 HTML 弹层，弹层打开时隐藏原生子窗口、关闭后恢复，串口/终端标签不受影响。恢复显隐改用 WebView2 控制器 `PutIsVisible`（仅 ShowWindow 会导致 HWND 可见但页面不重绘、空白）。
 
 ## v1.5.17（2026-12-22）
 
