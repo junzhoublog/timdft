@@ -566,6 +566,11 @@ func browserExecutable() (string, error) {
 	return "", fmt.Errorf("no browser found (install Microsoft Edge or Chrome)")
 }
 
+// BrowserExecutablePath exposes standalone-browser discovery for dependency
+// diagnostics (the missing-dependency banner). Returns the resolved executable
+// path, or an error describing what to install.
+func BrowserExecutablePath() (string, error) { return browserExecutable() }
+
 func browserProfileDir(connID string) string {
 	base, err := os.UserConfigDir()
 	if err != nil || base == "" {

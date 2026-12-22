@@ -2,6 +2,13 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.17（2026-12-22）
+
+缺依赖可见化 + 跨机启动修复：
+- **缺失依赖横幅**：浏览器标签页 + 设置→MCP 新增 DependencyBanner，探测 Node/npx、@playwright/mcp、浏览器内核、WebView2 Runtime 四类；缺失时逐类告警 + 分类安装链接 + 重新检测/收起（scope 过滤）。
+- **WebView2 启动预检**：Windows GUI 启动前检测 Evergreen Runtime，缺失弹 Win32 明确提示并退出（不再静默无响应）；headless server 构建跳过。
+- **installer 自动补 WebView2**：NSIS 打包在线 bootstrapper，检测到缺失时静默安装（需联网），干净电脑安装后即可运行。
+
 ## v1.5.16（2026-12-22）
 
 终端交互默认值对齐常用配置 + 历史行数提升：

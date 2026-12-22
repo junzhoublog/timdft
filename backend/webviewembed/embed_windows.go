@@ -18,7 +18,26 @@ import (
 	"github.com/junzhoublog/timdft/backend/wv2/pkg/edge"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
+
+// RuntimeAvailable reports whether the WebView2 Evergreen Runtime is
+// registered (EdgeUpdate Clients key, machine or user hive). The embedded
+// child control cannot be created without it; the settings/browser banner
+// uses this to offer an install link instead of failing silently.
+func RuntimeAvailable() bool {
+	const clientKey = `SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
+	for _, root := range []registry.Key{registry.LOCAL_MACHINE, registry.CURRENT_USER} {
+		for _, prefix := range []string{"", `WOW6432Node\`} {
+			k, err := registry.OpenKey(root, prefix+clientKey, registry.QUERY_VALUE)
+			if err == nil {
+				k.Close()
+				return true
+			}
+		}
+	}
+	return false
+}
 
 var (
 	user32           = windows.NewLazySystemDLL("user32.dll")

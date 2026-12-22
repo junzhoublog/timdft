@@ -1,5 +1,6 @@
 <template>
   <div class="browser-tab">
+    <DependencyBanner scope="browser" />
     <div class="browser-toolbar">
       <svg class="browser-toolbar-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
@@ -40,6 +41,7 @@ import {
   EmbeddedWebviewDestroy,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { usePanelStore } from '../stores/panelStore'
+import DependencyBanner from './DependencyBanner.vue'
 import { useSessionStore } from '../stores/sessionStore'
 import type { ConnectionConfig } from '../types/session'
 

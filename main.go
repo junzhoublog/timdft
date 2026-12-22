@@ -225,6 +225,14 @@ func main() {
 	}
 	defer log.Close()
 
+	// WebView2 preflight (Windows GUI): without the Evergreen Runtime the
+	// Wails main window can never present and the process appears to hang.
+	// Show a clear Win32 prompt and exit instead of a silent no-response.
+	// Headless server builds don't need a webview and skip the check.
+	if !serverMode && !preflightWebView2() {
+		os.Exit(1)
+	}
+
 	// Fixed folder (not per-PID): the single-instance lock guarantees only one
 	// GUI process owns the WebView2 user-data folder; dev and release builds
 	// each get their own folder so they can still run side by side. See

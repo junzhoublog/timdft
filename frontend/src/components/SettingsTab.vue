@@ -1404,6 +1404,7 @@
       <div v-if="settingsStore.activeCategory === 'mcp'" class="settings-section">
         <h2 class="section-title">{{ t('settings.mcpSection') }}</h2>
         <p class="section-desc">{{ t('settings.mcpSectionDesc') }}</p>
+        <DependencyBanner scope="mcp" />
 
         <div class="settings-group">
           <div class="setting-card">
@@ -1892,6 +1893,7 @@ import type { AIModelConfig, ShortcutAction, KeyBinding, KeyboardSettings } from
 import { DEFAULT_MCP_SETTINGS } from '../types/mcp'
 import type { MCPStatus } from '../types/mcp'
 import MCPSetupDialog from './MCPSetupDialog.vue'
+import DependencyBanner from './DependencyBanner.vue'
 import { useTerminalThemeOptions } from '../composables/useTerminalThemeOptions'
 import { uninstallGlobalListener, installGlobalListener, formatKeyBinding, digitModifierCollides, digitModifierFlagsEqual, TAB_DEFAULT_FLAGS, PANEL_DEFAULT_FLAGS, setRebinding } from '../composables/useKeyboardShortcuts'
 import AddRepoDialog from './AddRepoDialog.vue'

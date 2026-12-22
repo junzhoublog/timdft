@@ -11,6 +11,9 @@ func Create(parent uintptr, x, y, w, h int, dataPath string, cdpPort int) (*View
 	return nil, fmt.Errorf("embedded WebView2 is only supported on Windows")
 }
 
+// RuntimeAvailable is false on non-Windows platforms (no WebView2 runtime).
+func RuntimeAvailable() bool { return false }
+
 func (v *View) Navigate(url string)      {}
 func (v *View) SetRect(x, y, w, h int)   {}
 func (v *View) Show()                    {}
