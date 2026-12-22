@@ -55,14 +55,19 @@ func (ts *TunnelService) Start(sessionID string, sshConfig ConnectionConfig, tar
 // StartChain forwards a session through SSH hops ordered from entry to exit.
 // Every client belongs to this session and is closed by Stop or Shutdown.
 func (ts *TunnelService) StartChain(sessionID string, chain []ConnectionConfig, targetHost string, targetPort int, upstream *SocksProxy) (int, error) {
+	// Reserve under the lock but do NOT hold it across the SSH handshakes /
+	// local listen: dialChain can take tens of seconds per hop and would
+	// otherwise block Stop / Shutdown / other Start calls for that whole time.
 	ts.mu.Lock()
-	defer ts.mu.Unlock()
 	if ts.closed {
+		ts.mu.Unlock()
 		return 0, fmt.Errorf("tunnel service is shut down")
 	}
 	if _, exists := ts.tunnels[sessionID]; exists {
+		ts.mu.Unlock()
 		return 0, fmt.Errorf("tunnel already exists for session %s", sessionID)
 	}
+	ts.mu.Unlock()
 	if len(chain) == 0 {
 		return 0, fmt.Errorf("no SSH jump hosts configured")
 	}
@@ -84,6 +89,23 @@ func (ts *TunnelService) StartChain(sessionID string, chain []ConnectionConfig, 
 
 	localPort := listener.Addr().(*net.TCPAddr).Port
 	target := net.JoinHostPort(targetHost, strconv.Itoa(targetPort))
+
+	// Publish under the lock, re-checking closed / duplicate: Shutdown or a
+	// concurrent StartChain for the same id may have raced while we dialled.
+	// On conflict tear down what we just built so nothing leaks.
+	ts.mu.Lock()
+	if ts.closed {
+		ts.mu.Unlock()
+		listener.Close()
+		closeClients(clients)
+		return 0, fmt.Errorf("tunnel service is shut down")
+	}
+	if _, exists := ts.tunnels[sessionID]; exists {
+		ts.mu.Unlock()
+		listener.Close()
+		closeClients(clients)
+		return 0, fmt.Errorf("tunnel already exists for session %s", sessionID)
+	}
 
 	// 3. Accept loop — forward each connection through SSH
 	go func() {
@@ -121,6 +143,7 @@ func (ts *TunnelService) StartChain(sessionID string, chain []ConnectionConfig, 
 			go tunnelKeepAlive(hop, quit, ka, "session="+sessionID)
 		}
 	}
+	ts.mu.Unlock()
 
 	return localPort, nil
 }

@@ -756,22 +756,29 @@ func (a *App) pollExternalEditor(runCtx context.Context, sessionID string,
 			}
 			dirty = false
 			if h := hashBytes(b); h != lastUploaded {
-				// Update the shared baseline under the registry lock so a
-				// concurrent watcher of the same temp file can never push a
-				// duplicate upload of identical content.
+				// Claim the baseline under the registry lock so a concurrent
+				// watcher of the same temp file skips identical content, but
+				// do the network upload OUTSIDE the lock: holding extEditMu
+				// across PutContent would serialise every ext-edit upload and
+				// block registry operations for the whole transfer.
 				extEditMu.Lock()
 				if w.lastUploaded == h {
 					extEditMu.Unlock()
 					lastUploaded = h
 					continue
 				}
+				w.lastUploaded = h
+				extEditMu.Unlock()
 				perr := fs.PutContent(remotePath, b)
 				if perr == nil {
-					w.lastUploaded = h
-					extEditMu.Unlock()
 					lastUploaded = h
 					a.emitExtEdit(sessionID, remotePath, "uploaded")
 				} else {
+					// Revert the claim so the next poll retries the upload.
+					extEditMu.Lock()
+					if w.lastUploaded == h {
+						w.lastUploaded = lastUploaded
+					}
 					extEditMu.Unlock()
 				}
 			}

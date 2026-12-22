@@ -2,6 +2,14 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.18（2026-12-22）
+
+并发与锁优化 + 死代码清理（审查遗留推荐项）：
+- **tunnel StartChain 锁外拨号**：`ts.mu` 不再跨 SSH 握手/本地 listen（原可阻塞 Stop/Shutdown/其它 Start 数十秒）；发布时重检 closed/duplicate，冲突即 teardown 防泄漏。
+- **外编上传移出锁**：pollExternalEditor 仅在 extEditMu 内做 baseline claim，PutContent 网络上传在锁外；失败回滚 claim 以便重试。
+- **mcpEnsureFileSession 竞态修复**：新增 mcpFileCreateMu 全程串行 check-then-create，杜绝并发双建 companion 文件会话泄漏。
+- **死代码删除**：connDelta/computeConnDelta/saveConnSnapshot/lastConnSnapshot*/sessionDataEvent/sessionBinaryEvent/sessionDataPool（确认无调用者）。
+
 ## v1.5.17（2026-12-22）
 
 缺依赖可见化 + 跨机启动修复：

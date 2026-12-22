@@ -682,6 +682,10 @@ func (a *App) mcpFileSession(sessionID string) (mcp.FileExecutor, error) {
 // session, or creates one. The companion is closed when the SSH session
 // disconnects; a cached-but-dead companion is replaced on the next call.
 func (a *App) mcpEnsureFileSession(ssh *session.SSHSession) (session.Session, error) {
+	// Serialise the whole check-then-create so concurrent callers cannot
+	// both build a companion and leak the loser.
+	a.mcpFileCreateMu.Lock()
+	defer a.mcpFileCreateMu.Unlock()
 	sshSID := ssh.ID()
 	a.mcpFileMu.Lock()
 	fileSID, ok := a.mcpFileSessions[sshSID]

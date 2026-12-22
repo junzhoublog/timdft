@@ -129,11 +129,6 @@ type App struct {
 	// fire visibilitychange (e.g. app hidden via Cmd+H on macOS).
 	foreground   atomic.Bool
 	foregroundMu stdsync.RWMutex
-	// F-212: last seen connections snapshot so emitConnDelta (F-204) can
-	// compute upsert/remove deltas without re-shipping the full store on
-	// every save.
-	lastConnSnapshot   session.ConnectionStoreData
-	lastConnSnapshotMu stdsync.RWMutex
 
 	// F-208: single shared http.Client for chatCompletion* /
 	// FetchModels calls. Built lazily once on first use so tests that
@@ -205,6 +200,10 @@ type App struct {
 	// the completion waiters registered by in-flight MCP transfers.
 	mcpFileSessions    map[string]string
 	mcpFileMu          stdsync.Mutex
+	// mcpFileCreateMu serialises mcpEnsureFileSession end-to-end so two
+	// concurrent callers cannot both create a companion file session and
+	// leak the loser (check-then-create race).
+	mcpFileCreateMu    stdsync.Mutex
 	mcpTransferWaiters map[string]chan mcpTransferOutcome
 	mcpTransferMu      stdsync.Mutex
 	// customLogDir, when non-empty, overrides defaultSessionLogDir()
@@ -913,84 +912,6 @@ func (a *App) SetAppVisibility(visible bool) {
 	if a.ctx != nil {
 		a.emit("app:visibility", visible)
 	}
-}
-
-// connDelta is the wire shape for store:connections:delta — only the
-// changed connection (or all connections on first emit) crosses the
-// bridge instead of the full store blob. See F-204.
-type connDelta struct {
-	Kind string                       `json:"kind"`         // "upsert" | "remove" | "replace"
-	ID   string                       `json:"id,omitempty"` // for upsert/remove
-	Conn *session.ConnectionConfig    `json:"connection,omitempty"`
-	All  *session.ConnectionStoreData `json:"all,omitempty"` // for replace (first emit)
-}
-
-// F-205: typed event shapes + pooled buffer so session:data emits
-// stop allocating a fresh map[string]interface{} per chunk.
-type sessionDataEvent struct {
-	ID   string `json:"id"`
-	Data string `json:"data"`
-}
-
-type sessionBinaryEvent struct {
-	ID   string `json:"id"`
-	Data string `json:"data"`
-}
-
-var sessionDataPool = stdsync.Pool{
-	New: func() any {
-		b := &bytes.Buffer{}
-		b.Grow(8 * 1024) // typical SSH chunk size, avoids re-grow on small inputs
-		return b
-	},
-}
-
-// computeConnDelta returns the set of upsert/remove deltas between
-// the last snapshot and newData. If no snapshot exists yet (first save
-// after startup), returns a single "replace" delta carrying the full
-// new data so the frontend can hydrate without waiting for a sync.
-func (a *App) computeConnDelta(newData session.ConnectionStoreData) []connDelta {
-	a.lastConnSnapshotMu.RLock()
-	prev := a.lastConnSnapshot
-	a.lastConnSnapshotMu.RUnlock()
-
-	if prev.Connections == nil && prev.Groups == nil {
-		// F-204: no prior snapshot — ship a single replace so the
-		// frontend can hydrate without waiting for sync.
-		all := newData
-		return []connDelta{{Kind: "replace", All: &all}}
-	}
-
-	prevIDs := make(map[string]struct{}, len(prev.Connections))
-	for _, c := range prev.Connections {
-		prevIDs[c.ID] = struct{}{}
-	}
-	newIDs := make(map[string]struct{}, len(newData.Connections))
-	for _, c := range newData.Connections {
-		newIDs[c.ID] = struct{}{}
-	}
-
-	var deltas []connDelta
-	for _, c := range newData.Connections {
-		if _, ok := prevIDs[c.ID]; !ok {
-			cc := c
-			deltas = append(deltas, connDelta{Kind: "upsert", ID: c.ID, Conn: &cc})
-		}
-	}
-	for id := range prevIDs {
-		if _, ok := newIDs[id]; !ok {
-			deltas = append(deltas, connDelta{Kind: "remove", ID: id})
-		}
-	}
-	return deltas
-}
-
-// saveConnSnapshot updates the snapshot used for future delta
-// computation. Called after every successful Save.
-func (a *App) saveConnSnapshot(data session.ConnectionStoreData) {
-	a.lastConnSnapshotMu.Lock()
-	a.lastConnSnapshot = data
-	a.lastConnSnapshotMu.Unlock()
 }
 
 // which don't fire the JS visibilitychange event (Cmd+H on macOS before
