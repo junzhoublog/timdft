@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue'
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from '../i18n'
 import {
   CreateSession,
@@ -42,6 +42,7 @@ import {
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { usePanelStore } from '../stores/panelStore'
 import DependencyBanner from './DependencyBanner.vue'
+import { nativeOverlayOpen } from '../utils/nativeOverlay'
 import { useSessionStore } from '../stores/sessionStore'
 import type { ConnectionConfig } from '../types/session'
 
@@ -58,7 +59,16 @@ const sessionStore = useSessionStore()
 const addr = ref(props.config?.host || '')
 const nativeAreaRef = ref<HTMLElement | null>(null)
 let attached = false
+let active = true
 let resizeObserver: ResizeObserver | null = null
+
+// The native WebView2 child paints above the main webview, so any HTML
+// overlay (header menu / dialogs / poppers) would appear behind it. Hide the
+// child while an overlay is open and restore it when the overlay closes.
+function applyVisibility() {
+  if (attached) EmbeddedWebviewShow(props.panelId, active && !nativeOverlayOpen.value).catch(() => {})
+}
+watch(nativeOverlayOpen, applyVisibility)
 
 function normalize(raw: string): string {
   const s = (raw || '').trim()
@@ -87,6 +97,7 @@ async function attach() {
       sessionStore.initSession(id)
       panelStore.updateStatus(props.panelId, 'connected')
     }
+    applyVisibility()
   } catch { /* WebView2 unavailable */ }
 }
 
@@ -131,13 +142,15 @@ onMounted(() => {
 })
 
 onActivated(() => {
-  if (attached) EmbeddedWebviewShow(props.panelId, true).catch(() => {})
+  active = true
+  if (attached) applyVisibility()
   else attach()
   syncRect()
 })
 
 onDeactivated(() => {
-  if (attached) EmbeddedWebviewShow(props.panelId, false).catch(() => {})
+  active = false
+  applyVisibility()
 })
 
 onBeforeUnmount(() => {

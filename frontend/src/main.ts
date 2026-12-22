@@ -10,6 +10,7 @@ import { Window } from '@wailsio/runtime'
 import { useSettingsStore } from './stores/settingsStore'
 import { setLocale } from './i18n'
 import { ensureFontsLoaded } from './utils/fontPreload'
+import { startNativeOverlayWatch } from './utils/nativeOverlay'
 
 Window.SetTitle('TIMDFT')
 
@@ -46,6 +47,7 @@ setLocale('system')
 settingsStore.init()
 
 app.mount('#app')
+startNativeOverlayWatch()
 
 // Global IME guard: swallow keydown/keyup events consumed by an IME
 // composition (e.g. Enter confirming a candidate word) before any
