@@ -48,15 +48,15 @@ export interface ConnectionTypeInfo {
 }
 
 export const CONNECTION_TYPES: ConnectionTypeInfo[] = [
-  // Terminal
+  // Terminal (serial & browser first per user preference, then SSH…)
+  { type: 'serial', label: 'Serial', labelKey: 'serial.title', icon: Cable, category: 'terminal', connectMenuKey: 'sidebar.connectSerial' },
+  { type: 'browser', label: 'Browser', labelKey: 'conn.browser', icon: Globe, category: 'terminal', connectMenuKey: 'sidebar.connectBrowser' },
   { type: 'ssh', label: 'SSH', icon: SquareTerminal, category: 'terminal', defaultPort: 22, connectMenuKey: 'sidebar.connectSSH' },
   { type: 'telnet', label: 'Telnet', icon: Terminal, category: 'terminal', defaultPort: 23, connectMenuKey: 'sidebar.connectTelnet' },
   { type: 'mosh', label: 'Mosh', icon: Zap, category: 'terminal', defaultPort: 22, connectMenuKey: 'sidebar.connectMosh' },
   { type: 'local', label: 'Local', labelKey: 'conn.localTerminal', icon: Laptop, category: 'terminal', connectMenuKey: 'sidebar.connectLocal' },
   { type: 'wsl', label: 'WSL', icon: LaptopMinimal, category: 'terminal', windowsOnly: true, connectMenuKey: 'sidebar.connectWsl' },
-  { type: 'serial', label: 'Serial', labelKey: 'serial.title', icon: Cable, category: 'terminal', connectMenuKey: 'sidebar.connectSerial' },
   { type: 'tcp', label: 'TCP', icon: ArrowLeftRight, category: 'terminal', defaultPort: 23, connectMenuKey: 'sidebar.connectTcp' },
-  { type: 'browser', label: 'Browser', labelKey: 'conn.browser', icon: Globe, category: 'terminal', connectMenuKey: 'sidebar.connectBrowser' },
   // Runtime exec panels inside workspace terminals — never persisted
   { type: 'container-exec', label: 'Container Exec', icon: Box, category: 'terminal', formHidden: true },
   // File transfer

@@ -25,6 +25,10 @@ export function useTotpCode(secret: Ref<string>, active: Ref<boolean> = ref(true
   let debounce: ReturnType<typeof setTimeout> | null = null
   // Guards against out-of-order responses while the user is typing a secret.
   let requestSeq = 0
+  // In-flight guard: without it, a slow IPC (>TICK_MS) makes every tick fire a
+  // new request that invalidates the previous one, so the code never updates
+  // and the backend is hammered at 4 req/s.
+  let refreshing = false
 
   function stopTimer() {
     if (timer) {
@@ -54,7 +58,7 @@ export function useTotpCode(secret: Ref<string>, active: Ref<boolean> = ref(true
     timer = setInterval(() => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
       secondsLeft.value = left
-      if (left <= 0) void refresh()
+      if (left <= 0 && !refreshing) void refresh()
     }, TICK_MS)
   }
 
@@ -67,6 +71,7 @@ export function useTotpCode(secret: Ref<string>, active: Ref<boolean> = ref(true
       return
     }
     const seq = ++requestSeq
+    refreshing = true
     loading.value = true
     errorKind.value = ''
     try {
@@ -85,6 +90,7 @@ export function useTotpCode(secret: Ref<string>, active: Ref<boolean> = ref(true
       stopTimer()
       errorKind.value = /vault|unlock/i.test(backendErrorText(e)) ? 'vault' : 'invalid'
     } finally {
+      refreshing = false
       if (seq === requestSeq) loading.value = false
     }
   }

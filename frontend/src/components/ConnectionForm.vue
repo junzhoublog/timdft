@@ -1279,7 +1279,7 @@ const isSqliteDb = computed(() =>
   form.type === 'database' && form.dbType === 'sqlite'
 )
 
-const TUNNEL_UNSUPPORTED = ['mosh', 'local', 'wsl', 'serial', 'container']
+const TUNNEL_UNSUPPORTED = ['mosh', 'local', 'wsl', 'serial', 'container', 'browser']
 // SQLite is an embedded file database — an SSH tunnel forwards TCP streams,
 // which cannot reach it.
 const showTunnel = computed(() =>
@@ -1289,7 +1289,7 @@ const showTunnel = computed(() =>
 // Excluded: no network egress (local/wsl/serial), UDP-only (mosh), special
 // paths (container inherits its referenced SSH connection's proxy silently),
 // and driver limits (sqlite file db, rqlite, redis sentinel — no dialer hook).
-const PROXY_UNSUPPORTED = ['mosh', 'local', 'wsl', 'wsl-file', 'serial', 'container']
+const PROXY_UNSUPPORTED = ['mosh', 'local', 'wsl', 'wsl-file', 'serial', 'container', 'browser']
 const showProxy = computed(() =>
   !PROXY_UNSUPPORTED.includes(form.type) &&
   !isSqliteDb.value &&

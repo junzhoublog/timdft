@@ -676,7 +676,7 @@
               <div class="setting-desc">{{ t('settings.aiTranscriptionDesc') }}</div>
             </div>
             <div class="setting-control">
-              <el-switch :model-value="settingsStore.settings.terminal.aiTranscription ?? true" @update:model-value="(v: boolean) => { settingsStore.settings.terminal.aiTranscription = v; settingsStore.save() }" />
+              <el-switch :model-value="settingsStore.settings.terminal.aiTranscription ?? false" @update:model-value="(v: boolean) => { settingsStore.settings.terminal.aiTranscription = v; settingsStore.save() }" />
             </div>
           </div>
 
@@ -1861,7 +1861,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed, onMounted, onUnmounted, onActivated } from 'vue'
+import { ref, reactive, watch, computed, onMounted, onUnmounted, onActivated, onDeactivated, onBeforeUnmount } from 'vue'
 import { Settings, Monitor, MessageCircleMore, Info, RefreshCw, Pencil, Copy, Trash2, Globe, Keyboard, Plus, BookOpen, Wrench, SquareSlash, FolderOpen, Key, Network, ArrowRightLeft, ChevronLeft, ChevronRight, ChevronDown, Plug, Server, HardDrive } from '@lucide/vue'
 import { msg } from '../services/message'
 import { isWebServerMode, openExternalUrl, pickAndStageLocalFileInBrowser } from '../services/webSftpBridge'
@@ -2204,7 +2204,15 @@ onMounted(() => {
 onUnmounted(() => {
   sidebarResizeObserver?.disconnect()
   sidebarResizeObserver = null
+  stopRebind()
 })
+
+// The tab lives in <KeepAlive>: leaving it (or unmounting) while a shortcut
+// rebind is armed would otherwise keep the capture-phase keydown listener
+// alive, swallowing all keyboard input and leaving the global shortcuts
+// uninstalled. Disarm on deactivate / before-unmount.
+onDeactivated(() => stopRebind())
+onBeforeUnmount(() => stopRebind())
 
 // The tab lives inside <KeepAlive>: re-opening it re-attaches the DOM, which
 // fires the ResizeObserver and can flip the collapsed decision while the

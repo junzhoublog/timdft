@@ -220,7 +220,7 @@ func DefaultMCPSettings() MCPSettings {
 	return MCPSettings{
 		Enabled:               false,
 		Policy:                "confirm_write",
-		ExecMode:              "background",
+		ExecMode:              "foreground",
 		MaxConcurrentCommands: commandlimit.Default,
 	}
 }

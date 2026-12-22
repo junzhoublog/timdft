@@ -288,9 +288,12 @@ func (a *App) mcpResolveToken(hash string) string {
 	a.mcpTokenCacheMu.Lock()
 	defer a.mcpTokenCacheMu.Unlock()
 	fi, err := os.Stat(a.mcpTokensPath())
-	if err != nil || fi.ModTime() != a.mcpTokenCacheMtime {
-		// Reload (also resets the mtime on failure so we don't hammer the
-		// disk on every request when the file is unreadable).
+	if err != nil {
+		// File missing/unreadable: reload once and reset mtime so we don't
+		// hammer the disk on every request. fi is nil here — never read it.
+		a.mcpTokenCache = a.mcpLoadTokens()
+		a.mcpTokenCacheMtime = time.Time{}
+	} else if fi.ModTime() != a.mcpTokenCacheMtime {
 		a.mcpTokenCache = a.mcpLoadTokens()
 		a.mcpTokenCacheMtime = fi.ModTime()
 	}
@@ -1108,10 +1111,12 @@ func (a *App) mcpPolicy() mcp.Policy {
 // background. Read once per MCP server Start (which re-runs after every
 // SaveLocalState) to pick the registered toolset.
 func (a *App) mcpExecMode() string {
-	if a.mcpSettings().ExecMode == mcp.ModeForeground {
-		return mcp.ModeForeground
+	// Default to foreground (any terminal); only an explicit background choice
+	// switches to the SSH-only background toolset.
+	if a.mcpSettings().ExecMode == mcp.ModeBackground {
+		return mcp.ModeBackground
 	}
-	return mcp.ModeBackground
+	return mcp.ModeForeground
 }
 
 // ── Approval notification strings ───────────────────────────────
