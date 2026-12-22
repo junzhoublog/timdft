@@ -374,7 +374,7 @@ func (a *App) EmbeddedWebviewSnapshot(panelID string) (string, error) {
 	if e == nil {
 		return "", fmt.Errorf("no embedded view for panel %s", panelID)
 	}
-	return e.view.SnapshotPNG()
+	return e.view.SnapshotDataURL()
 }
 
 // EmbeddedWebviewDestroy tears down the panel's control and session.

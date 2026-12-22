@@ -10,11 +10,9 @@
 package webviewembed
 
 import (
-	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"fmt"
-	"image"
-	"image/png"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -190,76 +188,64 @@ const (
 	dibRGBColors = 0
 )
 
-// SnapshotPNG captures the child's current on-screen content as a PNG data
-// URL. Used as a freeze-frame shown in the browser area while main-webview
-// overlays (menus/dialogs) are open, so the page stays visible under them.
-func (v *View) SnapshotPNG() (string, error) {
-	var out string
-	var serr error
-	application.InvokeSync(func() {
-		var r winRect
-		if rc, _, _ := pGetWindowRect.Call(v.hwnd, uintptr(unsafe.Pointer(&r))); rc == 0 {
-			serr = fmt.Errorf("get window rect failed")
-			return
-		}
-		w := int(r.right - r.left)
-		h := int(r.bottom - r.top)
-		if w <= 0 || h <= 0 {
-			serr = fmt.Errorf("empty child rect")
-			return
-		}
-		screenDC, _, _ := pGetDC.Call(0)
-		if screenDC == 0 {
-			serr = fmt.Errorf("get screen dc failed")
-			return
-		}
-		defer pReleaseDC.Call(0, screenDC)
-		memDC, _, _ := pCreateCompatibleDC.Call(screenDC)
-		if memDC == 0 {
-			serr = fmt.Errorf("create compatible dc failed")
-			return
-		}
-		defer pDeleteDC.Call(memDC)
-		bmp, _, _ := pCreateCompatibleBitmap.Call(screenDC, uintptr(w), uintptr(h))
-		if bmp == 0 {
-			serr = fmt.Errorf("create compatible bitmap failed")
-			return
-		}
-		defer pDeleteObject.Call(bmp)
-		old, _, _ := pSelectObject.Call(memDC, bmp)
-		if bb, _, _ := pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), screenDC, uintptr(r.left), uintptr(r.top), srccopy); bb == 0 {
-			serr = fmt.Errorf("bitblt failed")
-			return
-		}
-		pSelectObject.Call(memDC, old)
-		var bi bitmapInfoHeader
-		bi.Size = uint32(unsafe.Sizeof(bi))
-		bi.Width = int32(w)
-		bi.Height = -int32(h) // top-down
-		bi.Planes = 1
-		bi.BitCount = 32
-		bi.Compression = 0 // BI_RGB
-		pixels := make([]byte, w*h*4)
-		if gd, _, _ := pGetDIBits.Call(memDC, bmp, 0, uintptr(h), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&bi)), dibRGBColors); gd == 0 {
-			serr = fmt.Errorf("getdibits failed")
-			return
-		}
-		img := image.NewNRGBA(image.Rect(0, 0, w, h))
-		for i := 0; i < w*h; i++ {
-			// DIB is BGRA; NRGBA wants RGBA.
-			img.Pix[i*4+0] = pixels[i*4+2]
-			img.Pix[i*4+1] = pixels[i*4+1]
-			img.Pix[i*4+2] = pixels[i*4+0]
-			img.Pix[i*4+3] = 255
-		}
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, img); err != nil {
-			serr = err
-			return
-		}
-		out = "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
-	})
-	return out, serr
+// SnapshotDataURL captures the child's current on-screen content as a BMP
+// data URL (uncompressed => fast, no PNG encode cost). Used as a freeze-frame
+// shown in the browser area while main-webview overlays are open. Runs on the
+// calling thread (screen BitBlt is thread-safe) to avoid a main-thread hop.
+func (v *View) SnapshotDataURL() (string, error) {
+	var r winRect
+	if rc, _, _ := pGetWindowRect.Call(v.hwnd, uintptr(unsafe.Pointer(&r))); rc == 0 {
+		return "", fmt.Errorf("get window rect failed")
+	}
+	w := int(r.right - r.left)
+	h := int(r.bottom - r.top)
+	if w <= 0 || h <= 0 {
+		return "", fmt.Errorf("empty child rect")
+	}
+	screenDC, _, _ := pGetDC.Call(0)
+	if screenDC == 0 {
+		return "", fmt.Errorf("get screen dc failed")
+	}
+	defer pReleaseDC.Call(0, screenDC)
+	memDC, _, _ := pCreateCompatibleDC.Call(screenDC)
+	if memDC == 0 {
+		return "", fmt.Errorf("create compatible dc failed")
+	}
+	defer pDeleteDC.Call(memDC)
+	bmp, _, _ := pCreateCompatibleBitmap.Call(screenDC, uintptr(w), uintptr(h))
+	if bmp == 0 {
+		return "", fmt.Errorf("create compatible bitmap failed")
+	}
+	defer pDeleteObject.Call(bmp)
+	old, _, _ := pSelectObject.Call(memDC, bmp)
+	if bb, _, _ := pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), screenDC, uintptr(r.left), uintptr(r.top), srccopy); bb == 0 {
+		return "", fmt.Errorf("bitblt failed")
+	}
+	pSelectObject.Call(memDC, old)
+	var bi bitmapInfoHeader
+	bi.Size = uint32(unsafe.Sizeof(bi))
+	bi.Width = int32(w)
+	bi.Height = int32(h) // bottom-up, matches BMP file layout
+	bi.Planes = 1
+	bi.BitCount = 32
+	bi.Compression = 0 // BI_RGB
+	pixels := make([]byte, w*h*4)
+	if gd, _, _ := pGetDIBits.Call(memDC, bmp, 0, uintptr(h), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&bi)), dibRGBColors); gd == 0 {
+		return "", fmt.Errorf("getdibits failed")
+	}
+	// BITMAPFILEHEADER(14) + BITMAPINFOHEADER(40) + BGRA pixels, no re-encode.
+	out := make([]byte, 14+40+len(pixels))
+	out[0], out[1] = 'B', 'M'
+	binary.LittleEndian.PutUint32(out[2:], uint32(len(out)))
+	binary.LittleEndian.PutUint32(out[10:], 54)
+	binary.LittleEndian.PutUint32(out[14:], 40)
+	binary.LittleEndian.PutUint32(out[18:], uint32(w))
+	binary.LittleEndian.PutUint32(out[22:], uint32(h))
+	binary.LittleEndian.PutUint16(out[26:], 1)
+	binary.LittleEndian.PutUint16(out[28:], 32)
+	binary.LittleEndian.PutUint32(out[34:], uint32(len(pixels)))
+	copy(out[54:], pixels)
+	return "data:image/bmp;base64," + base64.StdEncoding.EncodeToString(out), nil
 }
 
 // Port returns the DevTools port.

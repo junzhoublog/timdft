@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from '../i18n'
 import {
   CreateSession,
@@ -77,11 +77,9 @@ function applyVisibility() {
 // the native child; restore the live child when the overlay closes.
 watch(nativeOverlayOpen, async (open) => {
   if (open && attached && active) {
+    // Fast BMP snapshot; set it and hide the child in the same tick so the
+    // overlay is not covered while a slow capture runs (menu appeared late).
     snapshotUrl.value = await EmbeddedWebviewSnapshot(props.panelId).catch(() => '')
-    // Paint the freeze-frame BEFORE hiding the native child: hiding first
-    // leaves a one-frame blank gap (the visible flash) until the img paints.
-    await nextTick()
-    await new Promise(r => requestAnimationFrame(() => r(null)))
     applyVisibility()
   } else if (!open) {
     // Restore the live child first and keep the snapshot underneath until the
