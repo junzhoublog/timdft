@@ -6,6 +6,7 @@ import (
 	"unsafe"
 
 	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/session"
 	"github.com/junzhoublog/timdft/backend/webviewembed"
 	"golang.org/x/sys/windows"
 )
@@ -16,6 +17,12 @@ import (
 // before application.New and show a clear Win32 prompt instead.
 func preflightWebView2() bool {
 	if webviewembed.RuntimeAvailable() {
+		return true
+	}
+	// Registry-only detection can false-negative on fixed/per-user WebView2
+	// installs. A Chromium browser (Edge/Chrome) implies a usable engine — don't
+	// hard-block startup in that case (would reintroduce "won't open").
+	if _, err := session.BrowserExecutablePath(); err == nil {
 		return true
 	}
 	log.Writef("WebView2 Evergreen Runtime missing; aborting startup with user prompt")

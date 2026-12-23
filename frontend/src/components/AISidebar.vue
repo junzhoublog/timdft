@@ -3,6 +3,7 @@
        panel): the dock owns the title bar, width and close button, so this
        root fills the dock body and the header carries only action buttons. -->
   <div ref="sidebarEl" class="ai-sidebar" :class="{ collapsed: !aiStore.visible }">
+    <DependencyBanner scope="mcp" />
     <div class="ai-header">
       <!-- Current session's name at the left (fallback: the new-session
            label until a session exists). Click for inline rename. -->
@@ -361,6 +362,7 @@ import { useCommandStore } from '../stores/commandStore'
 import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'
 import { useI18n } from '../i18n'
+import DependencyBanner from './DependencyBanner.vue'
 import { runAgent, approveTool, rejectTool, continueAgent, answerQuestion, dismissQuestion } from '../services/agent'
 import { CancelChatStream, CancelAICompaction, SaveFileDialogFiltered, WriteFileBase64, ReadLocalAttachmentFile, ClipboardGetFiles, ClipboardReadFileChunkByID } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { AIAttachment, ExecutionMode, AIReasoningPreference, AIReasoningEffort } from '../types/ai'

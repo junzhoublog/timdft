@@ -25,9 +25,10 @@ var bundledRuntimeFS embed.FS
 var errNoBundledRuntime = errors.New("no bundled runtime payload")
 
 var (
-	runtimeOnce sync.Once
-	runtimeRoot string
-	runtimeErr  error
+	runtimeMu       sync.Mutex
+	runtimeRoot     string
+	runtimeCacheKey string
+	runtimeErr      error
 )
 
 // bundledPlaywrightRuntime extracts the embedded Node.js + @playwright/mcp
@@ -60,11 +61,21 @@ func (a *App) prewarmBundledRuntime() {
 }
 
 func (a *App) extractBundledRuntime() (string, error) {
-	runtimeOnce.Do(func() { runtimeRoot, runtimeErr = a.doExtractBundledRuntime() })
+	// Cache keyed by data dir + payload fingerprint: changing the data dir
+	// (SetDataDir) or swapping the pinned payload re-extracts instead of
+	// reusing a stale path/content.
+	key := a.dataDir + "|" + Version + "|" + bundledPayloadFingerprint()
+	runtimeMu.Lock()
+	defer runtimeMu.Unlock()
+	if key == runtimeCacheKey {
+		return runtimeRoot, runtimeErr
+	}
+	runtimeRoot, runtimeErr = a.doExtractBundledRuntime(Version + "|" + bundledPayloadFingerprint())
+	runtimeCacheKey = key
 	return runtimeRoot, runtimeErr
 }
 
-func (a *App) doExtractBundledRuntime() (string, error) {
+func (a *App) doExtractBundledRuntime(expected string) (string, error) {
 	hasPayload := false
 	_ = fs.WalkDir(bundledRuntimeFS, "runtime", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -81,7 +92,6 @@ func (a *App) doExtractBundledRuntime() (string, error) {
 
 	root := filepath.Join(a.dataDir, "runtime")
 	marker := filepath.Join(root, ".version")
-	expected := Version + "|" + bundledPayloadFingerprint()
 	if b, err := os.ReadFile(marker); err == nil && string(b) == expected {
 		return root, nil // already extracted for this version + payload
 	}
