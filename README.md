@@ -22,13 +22,16 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 
 覆盖设备：华为 VRP / H3C Comware / 锐捷 RGOS / 中兴 / 思科 的交换机、路由器、OLT、防火墙（Console 串口 / Telnet / SSH 接入）。
 
-三层能力栈：
+能力分层（终端底座 + 装维三分法）：
 
-| 层 | 能力 |
-|---|---|
-| **全协议终端底座**（继承 uniTerm） | 串口 / SSH / Telnet / Mosh / Raw TCP、SFTP/SCP/FTP、RDP/VNC、30+ 数据库、K8s/容器；xterm.js 真终端、分屏工作区、GB 串口编码 |
-| **装维纪律引擎**（TIMDFT 自研） | 见下"交付能力" |
-| **装维知识库**（内嵌） | 见下"知识库" |
+| 层 | 内容 | 内嵌归属 |
+|---|---|---|
+| **全协议终端底座**（继承 uniTerm） | 串口 / SSH / Telnet / Mosh / Raw TCP、SFTP/SCP/FTP、RDP/VNC、30+ 数据库、K8s/容器；xterm.js 真终端、分屏工作区、GB 串口编码；原生 WebView2 内嵌浏览器 | — |
+| **装维知识库层** | 274 页主库 + 83 手册 + 375 图数据；`survey-delivery-fault-kb` 技能（用法指导 + build_kb 重建/脱敏流水线） | 数据 `backend/kb/kb.go` `kb_data.json`；技能 `skills_seed.go` `all:skills` |
+| **生成规范层** | `netcfg-studio` 技能（NetCfg 脚本生成口径：纯命令、无包裹、不编造） | `skills_seed.go` `all:skills` |
+| **纪律执行层** | `backend/mcp` 纪律引擎代码（dry_run/回显核对/save 闸门/首登备份/config_diff/审计/gateExec）+ `serial-console-ops` 技能（操作规程：五步法、回退不等于复原） | 引擎为 Go 代码（非内嵌资源）；规程 `skills_seed.go` `all:skills` |
+
+> 技能=提示词方法论，知识库=数据，纪律引擎=执行代码；技能引用后两者而非复制。串口/SSH/浏览器均可调知识库（会话类型无关）；save/read gate 仅终端类会话。拓智图 drawio 由 `drawio_seed.go` 单独内嵌（serial 技能自带工具），以 `timdft_topology_*`/`timdft_drawio_*` 工具暴露，非技能条目。
 
 ## 程序架构
 
