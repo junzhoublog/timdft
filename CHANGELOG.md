@@ -18,6 +18,9 @@
 - **overlay 扫描节流 + 快照防抖**：nativeOverlay 扫描 150ms 节流（终端高频 DOM 变化不再逐帧扫描）；弹层快照 300ms 复用 + 代际守卫防过期清理。
 - **browser_fill 支持 select 按 option 文本选值**：先按 value 精确匹配，未命中再按 option 文本匹配，未命中返回可选项列表（修复设备出接口等 IfIndex 数字 value 下拉无法按显示文本填写）。
 - **多内嵌浏览器 CDP target 路由**：browser 工具每次调用按解析到的会话 BrowserFocus 重定向 cdpbridge 至该会话端口，多个内嵌浏览器不再都驱动最后 attach 的那个。
+- **KB 磁盘覆盖层损坏回退内嵌**：readKB 仅在磁盘内容与内嵌不同且为合法 JSON 时才用磁盘；写一半/损坏的副本回退内嵌，检索不再因此失效。
+- **技能中断副本检测**：`.seed-complete` 完成标记（存于技能目录外），只有"完整副本 + 内容被改"才视为用户改动保留；写一半的副本判为中断并更新，不再被误判为用户改动而永久不更新。
+- **弹层体验**：nativeOverlay 排除 tooltip（role=tooltip / el-tooltip__popper），hover 提示不再触发快照/隐藏；冻结快照改用 CDP `Page.captureScreenshot`，与窗口前台/遮挡无关，不再混入其它窗口内容。
 
 ## v1.5.17（2026-12-22）
 
