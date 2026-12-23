@@ -16,6 +16,8 @@
 - **内置离线 Playwright 运行时**：将 Node.exe 与 @playwright/mcp（含 playwright/playwright-core 依赖）embed 进 exe，首启释放到数据目录 runtime/ 并按版本更新；playwright MCP 客户端优先使用内置 node+cli.js（旧 npx 注册自动升级），其它用户**免装 Node、免 npx 联网下载**即可获得全量 Playwright 工具。安装包约 44.6MB（含运行时 ~107MB 压缩后）。无 payload 的 dev 构建仍回退 npx。playwright/playwright-core 固定**稳定版 1.66.1**（npm pack+extract 替换，保留 @playwright/mcp），payload 指纹变化触发重释放。
 - **运行时后台预热**：ServiceStartup 后异步释放运行时，首次打开浏览器不再阻塞 ~100MB 写盘。
 - **overlay 扫描节流 + 快照防抖**：nativeOverlay 扫描 150ms 节流（终端高频 DOM 变化不再逐帧扫描）；弹层快照 300ms 复用 + 代际守卫防过期清理。
+- **browser_fill 支持 select 按 option 文本选值**：先按 value 精确匹配，未命中再按 option 文本匹配，未命中返回可选项列表（修复设备出接口等 IfIndex 数字 value 下拉无法按显示文本填写）。
+- **多内嵌浏览器 CDP target 路由**：browser 工具每次调用按解析到的会话 BrowserFocus 重定向 cdpbridge 至该会话端口，多个内嵌浏览器不再都驱动最后 attach 的那个。
 
 ## v1.5.17（2026-12-22）
 
