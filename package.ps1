@@ -33,11 +33,30 @@ try {
   New-Item -ItemType Directory -Force -Path $dest | Out-Null
   robocopy (Join-Path $cache.FullName 'node_modules') $dest /E /NFL /NDL /NJH /NJS | Out-Null
   if ($LASTEXITCODE -gt 7) { throw "robocopy runtime failed ($LASTEXITCODE)" }
-  # Stability-first: pin playwright/playwright-core to the latest STABLE
-  # (1.66.1) instead of the alpha @playwright/mcp@latest pulls. --prefix is the
-  # package root (parent of node_modules), so these land in the right tree.
-  & npm.cmd install --prefix (Join-Path $runtime 'playwright-mcp') playwright@1.66.1 playwright-core@1.66.1 --no-save --no-audit --prefer-offline *> $null
-  if ($LASTEXITCODE -ne 0) { Write-Host 'WARN pin playwright@1.66.1 failed, keeping cached versions' }
+  # Stability-first: pin playwright/playwright-core to stable 1.66.1 by
+  # REPLACING just those two package dirs (npm pack + extract), keeping
+  # @playwright/mcp intact — `npm install` would prune it as "extraneous".
+  $pwNm = Join-Path $runtime 'playwright-mcp\node_modules'
+  $packDir = Join-Path $root '.temp\pw-stable'
+  Remove-Item -Recurse -Force $packDir -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path $packDir | Out-Null
+  foreach ($spec in @('playwright@1.66.1','playwright-core@1.66.1')) {
+    & npm.cmd pack $spec --pack-destination $packDir *> $null
+    if ($LASTEXITCODE -ne 0) { throw "npm pack $spec failed" }
+  }
+  foreach ($p in @('playwright','playwright-core')) {
+    Remove-Item -Recurse -Force (Join-Path $pwNm $p) -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force -Path (Join-Path $pwNm $p) | Out-Null
+    $tgz = Get-ChildItem $packDir -Filter "$p-1.66.1.tgz" | Select-Object -First 1
+    if (-not $tgz) { throw "missing $p-1.66.1.tgz" }
+    # Git/MSYS tar treats "C:\..." as host:path; use /c/... form for -f.
+    $tp = ($tgz.FullName -replace '\\','/') -replace '^([A-Za-z]):','/$1'
+    Push-Location (Join-Path $pwNm $p)
+    tar.exe -xzf $tp --strip-components=1
+    $tarCode = $LASTEXITCODE
+    Pop-Location
+    if ($tarCode -ne 0) { throw "extract $p failed" }
+  }
   Write-Host 'runtime: node.exe + @playwright/mcp staged'
 
   # 1. 构建前端 + Go
