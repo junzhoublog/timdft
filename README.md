@@ -7,7 +7,7 @@
   **电信装维智能交付与故障处理终端**
   Telecom Installation & Maintenance · Delivery & Fault-handling Terminal
 
-  一个串口/SSH/Telnet 会话，人与 AI 共用 —— 左边真终端给工程师看，
+  一个串口/SSH/Telnet/Web 会话，人与 AI 共用 —— 左边真终端给工程师看，
   右边 TeleAgent 经纪律引擎进同一会话，备份 / 审计 / 五步法全程兜底。
 
   基于 [uniTerm](https://github.com/ys-ll/uniterm)（Apache-2.0）fork 改造 · TeleAgent 生态执行终端
@@ -44,11 +44,16 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 │                               │ Wails IPC                     │
 │  ┌─────────────────────── 后端（Go） ───────────────────────┐ │
 │  │                                                          │ │
-│  │  session/     串口(GBK)/SSH/Telnet/Mosh 会话层          │ │
+│  │  session/     串口(GBK)/SSH/Telnet/Mosh/RDP/VNC 会话层          │ │
+│  │  webviewembed/ 原生 WebView2 子窗口内嵌浏览器（CDP 可驱动）   │ │
+│  │  cdpbridge/  固定 9222 CDP 代理（按调用路由目标会话）         │ │
 │  │  mcp/        MCP Server（HTTP 61207 + Bearer 令牌）     │ │
 │  │      ├─ netdev.go      厂商提示符/翻页/静默完成判定     │ │
 │  │      ├─ view.go        视图对齐（探测-攀升，字典无关）   │ │
-│  │      └─ tools_*.go     纪律/知识库/技能 工具组          │ │
+│  │      ├─ bridge.go      内部 playwright client → playwright_* 桥接 │ │
+│  │      └─ tools_*.go     纪律/知识库/技能/浏览器 工具组    │ │
+│  │  mcpclient/  内部 MCP client（内置 Node + @playwright/mcp）│ │
+│  │  runtime_bundle.go  内嵌 Node+Playwright 运行时，首启释放+后台预热 │ │
 │  │  discipline/  纪律引擎（脚本解析/分级/审计/备份）        │ │
 │  │  kb/          装维知识库（搜索/三库检索）               │ │
 │  │  store/       持久化（设置/连接/技能/审计）               │ │
@@ -70,6 +75,9 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | 知识库 | `timdft_kb_search` `kb_show` `kb_query` `kb_docs` `kb_images` | 主库 + 83 手册 + 375 图 三库检索 |
 | 技能 | `timdft_skill_list` `timdft_skill_read` | 调阅内置装维技能细则 |
 | 文件 | `list_remote_dir` `download` `upload` | SFTP/SCP 传输 |
+| 浏览器 | `browser_open` `browser_snapshot` `browser_click` `browser_fill` `browser_press` `browser_screenshot` | 内嵌 WebView2 设备 Web UI 驱动（CDP）；select 支持按显示文本选值 |
+| 全量 Playwright | `playwright_*`（桥接内部 client） | 导航/点击/填表/evaluate/网络/控制台等全量 Playwright 工具，内外 AI 同源 |
+| 拓扑 | `timdft_topology*` `timdft_drawio*` | Draw.io 拓扑生成/编辑/导出 |
 
 ## 交付能力：AI 改配置，纪律兜底
 
@@ -98,6 +106,15 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 - **MCP Server**（25+ 工具）：连接/执行/文件 + 装维纪律 5 工具（script/backup/config_diff/audit/save_gate）+ 知识库 5 工具（search/show/query/docs/images）+ 技能读取 2 工具——TeleAgent 等 AI 客户端经 HTTP 61207 + Bearer 令牌接入，凭据不出应用
 - **一键对接**：生成令牌弹窗内置 TeleAgent / Claude Code / Codex 等客户端配置模板，复制粘贴即接入
 
+## 浏览器自动化与离线 Playwright 运行时（v1.5.18）
+
+- **浏览器连接类型**：新建连接 → 终端 → 浏览器，设备 Web UI 在**原生 WebView2 子窗口**内嵌标签打开（与串口/SSH 并列），地址栏可改、支持自签证书、可切独立窗口。
+- **AI 全量驱动**：`browser_snapshot/click/fill/press/open/screenshot` + 桥接 `playwright_*`（全量 Playwright：导航/点击/填表/evaluate/网络/控制台/多标签）。内置 AI 经 `mcp__playwright__*`、外接智能体经 `playwright_*`，**同一套底层能力**。
+- **多内嵌会话**：browser 工具每次调用按解析到的会话重定向 CDP 代理（`BrowserFocus`），多个内嵌浏览器不再串台；`browser_fill` 的 select 支持按 option 显示文本选值。
+- **离线运行时**：Node.exe + @playwright/mcp（playwright/playwright-core 固定**稳定版 1.66.1**）`embed` 进 exe，首启释放到数据目录 `runtime/` 并**后台预热**，payload 指纹变化重释放；用户**免装 Node、免联网下载**即得全量 Playwright。
+- **缺依赖可见化**：浏览器标签 + 设置→MCP 显示缺失横幅（Node/npx、@playwright/mcp、浏览器内核、WebView2 Runtime）+ 分类安装链接 + 重检；启动前 WebView2 预检，缺失弹明确提示而非挂起；installer 自动补 WebView2（在线 bootstrapper）。
+- **弹层不遮挡**：主界面菜单/对话框打开时浏览器区显示**冻结快照**（内容仍可见）、原生子窗口隐藏，关闭后恢复实时；快照 BMP 提速 + 扫描节流 + 快照防抖，无闪不延迟。
+
 ## 内置装维技能
 
 随包分发三个系统技能（内置 AI 自动加载，外部 Agent 经 `timdft_skill_list` / `timdft_skill_read` 按需调阅）：
@@ -120,6 +137,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | 命令风险分级 | Linux Shell 导向 | 网络设备命令分级 + 视图对齐 |
 | 装维知识库 | 无 | 274 页主库 + 83 手册 + 375 图，MCP 检索 |
 | 配置纪律 | 无 | dry_run/回显核对/save 闸门/首登备份/审计日志 |
+| 设备 Web 配置 | 无 | 原生 WebView2 内嵌 + 全量 Playwright + 内置离线 Node/@playwright/mcp |
 | 界面语言 | 11 种 | 简体中文 + English |
 | 主题 | 3 种 | 4 种（含电信红品牌主题） |
 
@@ -137,6 +155,10 @@ wails3 build
 ```
 
 Windows 产物在 `bin/TIMDFT.exe`；知识库/技能数据更新见 `update_kb.ps1`。
+
+**发布打包**（`package.ps1 <版本>`）：构建 → 装配内嵌离线运行时（Node.exe + @playwright/mcp + 稳定 1.66.1）→ UPX → NSIS installer（自动补 WebView2）。**最终用户机器不需要装 Node/Playwright**；WebView2 Runtime 由安装包补齐。
+
+**默认配置（v1.5.18）**：标签关闭按钮默认右侧；终端选中复制、右键粘贴、中键菜单、多行粘贴确认、逐行执行、Ctrl+滚轮缩放开启；最大历史行数 10000；MCP 默认前台执行；AI 转写默认关。已有用户配置不受影响。
 
 ## 致谢与开源声明
 
