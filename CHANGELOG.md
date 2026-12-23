@@ -12,6 +12,7 @@
 - **修复 1.5.17 WebView2 预检误报**：注册表路径误把 WOW6432Node 拼在 SOFTWARE 之上，导致本机（键在 SOFTWARE\WOW6432Node 下）被误判"缺少运行依赖"而拒绝启动；改为正确枚举 SOFTWARE\WOW6432Node\… 与 SOFTWARE\… 及 HKCU。
 - **修复内嵌浏览器遮挡主界面弹层**：内嵌 WebView2 为原生子窗口（HWND）恒在主 WebView2 之上，主界面菜单/对话框/下拉会被盖住（如右上菜单"跑到浏览器后面"）；新增 nativeOverlay 侦测可见 HTML 弹层。弹层打开时改为**冻结快照**：截取子窗口当前画面显示在浏览器区域（内容仍可见）、隐藏原生子窗口让弹层在上；关闭后恢复实时页面。恢复显隐用 WebView2 控制器 `PutIsVisible`（仅 ShowWindow 会 HWND 可见但页面不重绘）。串口/终端标签不受影响。
 - **修复 MCP stdio 客户端弹 cmd 窗口**：GUI 进程拉起 npx.cmd 等控制台子进程未隐藏控制台，每次启动/重连闪出 cmd 窗口；Windows 下加 CREATE_NO_WINDOW + HideWindow。
+- **标签关闭按钮默认右侧**：`tabCloseButton` 默认由 left 改为 right（后端 defaultSettings 与前端默认同步；已有用户配置不受影响）。
 
 ## v1.5.17（2026-12-22）
 

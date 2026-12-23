@@ -587,7 +587,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customTerminalThemes: [],
   defaultLocalShell: '',
   gitBashPath: '',
-  tabCloseButton: 'left',
+  tabCloseButton: 'right',
   showTabShortcutHints: true,
   showTrayIcon: true,
   minimizeToTray: false,
