@@ -17,6 +17,24 @@ try {
   # Use Continue + explicit $LASTEXITCODE checks for every native call.
   $ErrorActionPreference = 'Continue'
   $buildStart = Get-Date
+
+  # 0. Assemble the embedded offline runtime: node.exe + @playwright/mcp
+  #    (with playwright/playwright-core deps) into runtime/, which
+  #    runtime_bundle.go embeds into the exe and extracts on first run.
+  $runtime = Join-Path $root 'runtime'
+  Remove-Item -Recurse -Force (Join-Path $runtime 'node'),(Join-Path $runtime 'playwright-mcp') -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path (Join-Path $runtime 'node') | Out-Null
+  Copy-Item 'C:\Users\zj\.local\share\TeleAgent\runtimes\node\node.exe' (Join-Path $runtime 'node\node.exe')
+  Copy-Item 'C:\Users\zj\.local\share\TeleAgent\runtimes\node\LICENSE' (Join-Path $runtime 'node\LICENSE') -ErrorAction SilentlyContinue
+  $npxCache = Join-Path $env:LOCALAPPDATA 'npm-cache\_npx'
+  $cache = Get-ChildItem $npxCache -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'node_modules\@playwright\mcp\package.json') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if (-not $cache) { throw '@playwright/mcp not found in npx cache; run npx -y @playwright/mcp@latest once to populate it' }
+  $dest = Join-Path $runtime 'playwright-mcp\node_modules'
+  New-Item -ItemType Directory -Force -Path $dest | Out-Null
+  robocopy (Join-Path $cache.FullName 'node_modules') $dest /E /NFL /NDL /NJH /NJS | Out-Null
+  if ($LASTEXITCODE -gt 7) { throw "robocopy runtime failed ($LASTEXITCODE)" }
+  Write-Host 'runtime: node.exe + @playwright/mcp staged'
+
   # 1. 构建前端 + Go
   & 'C:\Users\zj\go\bin\wails3.exe' task common:update:build-assets *> $null
   if ($LASTEXITCODE -ne 0) { throw "wails3 build-assets failed" }

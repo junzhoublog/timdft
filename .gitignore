@@ -44,6 +44,11 @@ build/linux/nfpm/
 # Dependencies
 node_modules/
 
+# Embedded offline runtime payload (assembled by package.ps1 from local
+# Node + npx cache; only .gitkeep is committed so dev builds embed nothing)
+runtime/*
+!runtime/.gitkeep
+
 # Logs
 *.log
 
