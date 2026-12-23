@@ -33,6 +33,11 @@ try {
   New-Item -ItemType Directory -Force -Path $dest | Out-Null
   robocopy (Join-Path $cache.FullName 'node_modules') $dest /E /NFL /NDL /NJH /NJS | Out-Null
   if ($LASTEXITCODE -gt 7) { throw "robocopy runtime failed ($LASTEXITCODE)" }
+  # Stability-first: pin playwright/playwright-core to the latest STABLE
+  # (1.66.1) instead of the alpha @playwright/mcp@latest pulls. --prefix is the
+  # package root (parent of node_modules), so these land in the right tree.
+  & npm.cmd install --prefix (Join-Path $runtime 'playwright-mcp') playwright@1.66.1 playwright-core@1.66.1 --no-save --no-audit --prefer-offline *> $null
+  if ($LASTEXITCODE -ne 0) { Write-Host 'WARN pin playwright@1.66.1 failed, keeping cached versions' }
   Write-Host 'runtime: node.exe + @playwright/mcp staged'
 
   # 1. 构建前端 + Go

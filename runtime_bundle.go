@@ -1,7 +1,10 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
@@ -70,8 +73,9 @@ func (a *App) doExtractBundledRuntime() (string, error) {
 
 	root := filepath.Join(a.dataDir, "runtime")
 	marker := filepath.Join(root, ".version")
-	if b, err := os.ReadFile(marker); err == nil && string(b) == Version {
-		return root, nil // already extracted for this version
+	expected := Version + "|" + bundledPayloadFingerprint()
+	if b, err := os.ReadFile(marker); err == nil && string(b) == expected {
+		return root, nil // already extracted for this version + payload
 	}
 	if err := os.RemoveAll(root); err != nil {
 		return "", err
@@ -103,8 +107,29 @@ func (a *App) doExtractBundledRuntime() (string, error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return "", err
 	}
-	_ = os.WriteFile(marker, []byte(Version), 0o644)
+	_ = os.WriteFile(marker, []byte(expected), 0o644)
 	return root, nil
+}
+
+// bundledPayloadFingerprint identifies the embedded payload contents (not just
+// the app version), so swapping the runtime for a different pinned build (e.g.
+// playwright-core alpha → stable) forces a re-extract even within one version.
+func bundledPayloadFingerprint() string {
+	h := sha256.New()
+	for _, p := range []string{
+		"runtime/playwright-mcp/node_modules/playwright-core/package.json",
+		"runtime/playwright-mcp/node_modules/@playwright/mcp/package.json",
+	} {
+		if b, err := bundledRuntimeFS.ReadFile(p); err == nil {
+			h.Write(b)
+		}
+	}
+	if st, err := fs.Stat(bundledRuntimeFS, "runtime/node/node.exe"); err == nil {
+		var buf [8]byte
+		binary.LittleEndian.PutUint64(buf[:], uint64(st.Size()))
+		h.Write(buf[:])
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
 func runtimeFileExists(p string) bool {
