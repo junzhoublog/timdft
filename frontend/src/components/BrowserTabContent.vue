@@ -65,6 +65,8 @@ const snapshotUrl = ref('')
 let attached = false
 let active = true
 let resizeObserver: ResizeObserver | null = null
+let overlayGen = 0
+let lastSnap = 0
 
 // The native WebView2 child paints above the main webview, so any HTML
 // overlay (header menu / dialogs / poppers) would appear behind it. Hide the
@@ -76,17 +78,24 @@ function applyVisibility() {
 // page in the browser area (content stays visible under the overlay) and hide
 // the native child; restore the live child when the overlay closes.
 watch(nativeOverlayOpen, async (open) => {
+  const gen = ++overlayGen
   if (open && attached && active) {
-    // Fast BMP snapshot; set it and hide the child in the same tick so the
-    // overlay is not covered while a slow capture runs (menu appeared late).
-    snapshotUrl.value = await EmbeddedWebviewSnapshot(props.panelId).catch(() => '')
+    // Debounce repeated captures on rapid overlay toggles (submenu hover):
+    // reuse the last snapshot within 300ms; keep the latest generation only.
+    const now = Date.now()
+    if (!snapshotUrl.value || now - lastSnap > 300) {
+      const url = await EmbeddedWebviewSnapshot(props.panelId).catch(() => '')
+      if (gen !== overlayGen) return
+      snapshotUrl.value = url
+      lastSnap = now
+    }
     applyVisibility()
   } else if (!open) {
     // Restore the live child first and keep the snapshot underneath until the
     // child has repainted, then drop it (avoids a blank flash on restore).
     applyVisibility()
     await new Promise(r => setTimeout(r, 120))
-    snapshotUrl.value = ''
+    if (gen === overlayGen) snapshotUrl.value = ''
   } else {
     applyVisibility()
   }

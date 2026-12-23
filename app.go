@@ -415,6 +415,10 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	}
 	a.dataDir = dd.Path
 
+	// Prewarm the embedded Node + @playwright/mcp runtime in the background so
+	// the first browser open doesn't block on the ~100MB extraction.
+	go a.prewarmBundledRuntime()
+
 	a.initStores(dd.Path, dd.Upgrade)
 	return nil
 }

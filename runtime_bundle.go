@@ -51,6 +51,14 @@ func (a *App) bundledPlaywrightRuntime() (nodePath, cliPath string, ok bool) {
 	return nodePath, cliPath, true
 }
 
+// prewarmBundledRuntime extracts the embedded runtime in the background so the
+// first browser open doesn't block on the ~100MB write.
+func (a *App) prewarmBundledRuntime() {
+	if _, _, ok := a.bundledPlaywrightRuntime(); ok {
+		log.Writef("bundled runtime: prewarmed")
+	}
+}
+
 func (a *App) extractBundledRuntime() (string, error) {
 	runtimeOnce.Do(func() { runtimeRoot, runtimeErr = a.doExtractBundledRuntime() })
 	return runtimeRoot, runtimeErr

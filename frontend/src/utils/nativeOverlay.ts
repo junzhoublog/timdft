@@ -10,6 +10,8 @@ export const nativeOverlayOpen = ref(false)
 const SELECTOR = '.conn-context-menu, .ctx-menu, .el-overlay, .el-popper, .el-message-box, .el-notification'
 let started = false
 let scheduled = false
+let lastScan = 0
+const THROTTLE_MS = 150
 
 function isVisible(el: Element): boolean {
   const r = el.getBoundingClientRect()
@@ -30,10 +32,16 @@ function scan() {
   nativeOverlayOpen.value = open
 }
 
+// Throttle: terminal/xterm DOM churn also fires the observer; coalesce scans
+// to at most one per THROTTLE_MS instead of one per animation frame.
 function schedule() {
   if (scheduled) return
   scheduled = true
-  requestAnimationFrame(scan)
+  const wait = Math.max(0, lastScan + THROTTLE_MS - performance.now())
+  setTimeout(() => {
+    lastScan = performance.now()
+    scan()
+  }, wait)
 }
 
 /** Start observing body for visible overlays. Idempotent. */

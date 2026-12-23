@@ -13,7 +13,9 @@
 - **修复内嵌浏览器遮挡主界面弹层**：内嵌 WebView2 为原生子窗口（HWND）恒在主 WebView2 之上，主界面菜单/对话框/下拉会被盖住（如右上菜单"跑到浏览器后面"）；新增 nativeOverlay 侦测可见 HTML 弹层。弹层打开时改为**冻结快照**：截取子窗口当前画面显示在浏览器区域（内容仍可见）、隐藏原生子窗口让弹层在上；关闭后恢复实时页面。恢复显隐用 WebView2 控制器 `PutIsVisible`（仅 ShowWindow 会 HWND 可见但页面不重绘）。串口/终端标签不受影响。
 - **修复 MCP stdio 客户端弹 cmd 窗口**：GUI 进程拉起 npx.cmd 等控制台子进程未隐藏控制台，每次启动/重连闪出 cmd 窗口；Windows 下加 CREATE_NO_WINDOW + HideWindow。
 - **标签关闭按钮默认右侧**：`tabCloseButton` 默认由 left 改为 right（后端 defaultSettings 与前端默认同步；已有用户配置不受影响）。
-- **内置离线 Playwright 运行时**：将 Node.exe 与 @playwright/mcp（含 playwright/playwright-core 依赖）embed 进 exe，首启释放到数据目录 runtime/ 并按版本更新；playwright MCP 客户端优先使用内置 node+cli.js（旧 npx 注册自动升级），其它用户**免装 Node、免 npx 联网下载**即可获得全量 Playwright 工具。安装包约 44.6MB（含运行时 ~107MB 压缩后）。无 payload 的 dev 构建仍回退 npx。
+- **内置离线 Playwright 运行时**：将 Node.exe 与 @playwright/mcp（含 playwright/playwright-core 依赖）embed 进 exe，首启释放到数据目录 runtime/ 并按版本更新；playwright MCP 客户端优先使用内置 node+cli.js（旧 npx 注册自动升级），其它用户**免装 Node、免 npx 联网下载**即可获得全量 Playwright 工具。安装包约 44.6MB（含运行时 ~107MB 压缩后）。无 payload 的 dev 构建仍回退 npx。playwright/playwright-core 固定**稳定版 1.66.1**（npm pack+extract 替换，保留 @playwright/mcp），payload 指纹变化触发重释放。
+- **运行时后台预热**：ServiceStartup 后异步释放运行时，首次打开浏览器不再阻塞 ~100MB 写盘。
+- **overlay 扫描节流 + 快照防抖**：nativeOverlay 扫描 150ms 节流（终端高频 DOM 变化不再逐帧扫描）；弹层快照 300ms 复用 + 代际守卫防过期清理。
 
 ## v1.5.17（2026-12-22）
 
