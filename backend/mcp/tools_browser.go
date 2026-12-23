@@ -141,6 +141,11 @@ func (s *Server) browserWS(sessionID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Point the shared CDP proxy at THIS session before any Playwright/bridged
+	// call so multiple embedded browsers don't all drive the last-attached one.
+	if s.env.BrowserFocus != nil {
+		s.env.BrowserFocus(port)
+	}
 	return browserPageWS(port)
 }
 
@@ -296,13 +301,16 @@ func (s *Server) toolBrowserFill(ctx context.Context, req *mcp.CallToolRequest, 
 	}
 	val, _ := json.Marshal(in.Text)
 	res, err := browserEval(ws, fmt.Sprintf(
-		`(function(){var el=document.querySelector('[data-timdft-ref="%s"]');if(!el)return 'missing';el.focus();var p=el.tagName==='TEXTAREA'?window.HTMLTextAreaElement.prototype:(el.tagName==='SELECT'?window.HTMLSelectElement.prototype:window.HTMLInputElement.prototype);var d=Object.getOwnPropertyDescriptor(p,'value');if(d&&d.set){d.set.call(el,%s)}else{el.value=%s}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return 'filled'})()`,
-		in.Ref, string(val), string(val)))
+		`(function(){var el=document.querySelector('[data-timdft-ref="%s"]');if(!el)return 'missing';el.focus();if(el.tagName==='SELECT'){var v=%s,opt=null;for(var i=0;i<el.options.length;i++){var o=el.options[i];if(o.value===v){opt=o;break}}if(!opt){for(var j=0;j<el.options.length;j++){var o2=el.options[j];if(o2.text.trim()===v.trim()){opt=o2;break}}}if(!opt){var avail=[];for(var k=0;k<el.options.length;k++){avail.push(el.options[k].text.trim()+'='+el.options[k].value)}return 'no-option:'+avail.join('|')}el.value=opt.value}else{var p=el.tagName==='TEXTAREA'?window.HTMLTextAreaElement.prototype:window.HTMLInputElement.prototype;var d=Object.getOwnPropertyDescriptor(p,'value');if(d&&d.set){d.set.call(el,%s)}else{el.value=%s}}el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return 'filled'})()`,
+		in.Ref, string(val), string(val), string(val)))
 	if err != nil {
 		return nil, browserActionOut{}, err
 	}
 	if res == "missing" {
 		return nil, browserActionOut{}, fmt.Errorf("element %s is no longer on the page — take a fresh browser_snapshot", in.Ref)
+	}
+	if strings.HasPrefix(res, "no-option:") {
+		return nil, browserActionOut{}, fmt.Errorf("no option matching %q (available: %s)", in.Text, strings.TrimPrefix(res, "no-option:"))
 	}
 	s.audit(ctx, req, "browser_fill", in.SessionID, in.Ref, nil, nil)
 	return nil, browserActionOut{OK: true, Ref: in.Ref, Note: "filled"}, nil

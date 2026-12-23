@@ -61,6 +61,11 @@ func (a *App) mcpEnv() mcp.Env {
 		Audit:           a.mcpAudit,
 		Policy:          a.mcpPolicy,
 		BrowserPort:     a.mcpBrowserPort,
+		BrowserFocus: func(port int) {
+			if p := a.ensureCDPProxy(); p != nil {
+				p.SetTarget(port)
+			}
+		},
 		ResolveToken:    a.mcpResolveToken,
 		FileSession:     a.mcpFileSession,
 		Foreground:      a,

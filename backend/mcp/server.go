@@ -105,6 +105,11 @@ type Env struct {
 	// the browser MCP tools drive that window over DevTools. nil (or an error
 	// for non-browser sessions) disables the toolset.
 	BrowserPort func(sessionID string) (int, error)
+	// BrowserFocus retargets the CDP proxy at the given session port. Called by
+	// the browser toolset on every tool call so, with MULTIPLE embedded browser
+	// sessions open, the proxy always points at the session the call targets
+	// (previously it stayed on the last-attached one).
+	BrowserFocus func(port int)
 	// ResolveToken resolves a token hash to its client name, re-reading
 	// persisted tokens when the file changed (so tokens written elsewhere
 	// take effect without a restart). "" = unknown token. When nil, the
