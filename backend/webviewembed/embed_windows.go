@@ -10,13 +10,15 @@
 package webviewembed
 
 import (
-	"encoding/base64"
-	"encoding/binary"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
+	"github.com/gorilla/websocket"
 	"github.com/junzhoublog/timdft/backend/wv2/pkg/edge"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/sys/windows"
@@ -57,17 +59,6 @@ var (
 	pShowWindow      = user32.NewProc("ShowWindow")
 	pSetWindowPos    = user32.NewProc("SetWindowPos")
 	pGetModuleHandleW = kernel32.NewProc("GetModuleHandleW")
-	pGetWindowRect    = user32.NewProc("GetWindowRect")
-	pGetDC            = user32.NewProc("GetDC")
-	pReleaseDC        = user32.NewProc("ReleaseDC")
-	gdi32             = windows.NewLazySystemDLL("gdi32.dll")
-	pCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
-	pCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
-	pSelectObject           = gdi32.NewProc("SelectObject")
-	pBitBlt                 = gdi32.NewProc("BitBlt")
-	pGetDIBits              = gdi32.NewProc("GetDIBits")
-	pDeleteObject           = gdi32.NewProc("DeleteObject")
-	pDeleteDC               = gdi32.NewProc("DeleteDC")
 )
 
 const (
@@ -167,85 +158,64 @@ func (v *View) Hide() {
 	})
 }
 
-// winRect mirrors the Win32 RECT (screen coordinates).
-type winRect struct{ left, top, right, bottom int32 }
-
-// bitmapInfoHeader mirrors BITMAPINFOHEADER for GetDIBits (32bpp top-down).
-type bitmapInfoHeader struct {
-	Size          uint32
-	Width, Height int32
-	Planes        uint16
-	BitCount      uint16
-	Compression   uint32
-	SizeImage     uint32
-	XPels, YPels  int32
-	ClrUsed       uint32
-	ClrImportant  uint32
-}
-
-const (
-	srccopy      = 0x00CC0020
-	dibRGBColors = 0
-)
-
-// SnapshotDataURL captures the child's current on-screen content as a BMP
-// data URL (uncompressed => fast, no PNG encode cost). Used as a freeze-frame
-// shown in the browser area while main-webview overlays are open. Runs on the
-// calling thread (screen BitBlt is thread-safe) to avoid a main-thread hop.
+// SnapshotDataURL captures the embedded page via CDP Page.captureScreenshot.
+// Unlike the earlier screen BitBlt, this is independent of window foreground /
+// occlusion — a screen grab could include other apps' windows in the frame.
+// Returns a PNG data URL.
 func (v *View) SnapshotDataURL() (string, error) {
-	var r winRect
-	if rc, _, _ := pGetWindowRect.Call(v.hwnd, uintptr(unsafe.Pointer(&r))); rc == 0 {
-		return "", fmt.Errorf("get window rect failed")
+	if v.port == 0 {
+		return "", fmt.Errorf("no CDP port")
 	}
-	w := int(r.right - r.left)
-	h := int(r.bottom - r.top)
-	if w <= 0 || h <= 0 {
-		return "", fmt.Errorf("empty child rect")
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/json", v.port))
+	if err != nil {
+		return "", err
 	}
-	screenDC, _, _ := pGetDC.Call(0)
-	if screenDC == 0 {
-		return "", fmt.Errorf("get screen dc failed")
+	defer resp.Body.Close()
+	var list []struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+		WS   string `json:"webSocketDebuggerUrl"`
 	}
-	defer pReleaseDC.Call(0, screenDC)
-	memDC, _, _ := pCreateCompatibleDC.Call(screenDC)
-	if memDC == 0 {
-		return "", fmt.Errorf("create compatible dc failed")
+	if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+		return "", err
 	}
-	defer pDeleteDC.Call(memDC)
-	bmp, _, _ := pCreateCompatibleBitmap.Call(screenDC, uintptr(w), uintptr(h))
-	if bmp == 0 {
-		return "", fmt.Errorf("create compatible bitmap failed")
+	wsURL := ""
+	for _, t := range list {
+		if t.Type == "page" && t.WS != "" {
+			wsURL = t.WS
+			break
+		}
 	}
-	defer pDeleteObject.Call(bmp)
-	old, _, _ := pSelectObject.Call(memDC, bmp)
-	if bb, _, _ := pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), screenDC, uintptr(r.left), uintptr(r.top), srccopy); bb == 0 {
-		return "", fmt.Errorf("bitblt failed")
+	if wsURL == "" {
+		return "", fmt.Errorf("no page target on CDP port %d", v.port)
 	}
-	pSelectObject.Call(memDC, old)
-	var bi bitmapInfoHeader
-	bi.Size = uint32(unsafe.Sizeof(bi))
-	bi.Width = int32(w)
-	bi.Height = int32(h) // bottom-up, matches BMP file layout
-	bi.Planes = 1
-	bi.BitCount = 32
-	bi.Compression = 0 // BI_RGB
-	pixels := make([]byte, w*h*4)
-	if gd, _, _ := pGetDIBits.Call(memDC, bmp, 0, uintptr(h), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&bi)), dibRGBColors); gd == 0 {
-		return "", fmt.Errorf("getdibits failed")
+	conn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	if err != nil {
+		return "", err
 	}
-	// BITMAPFILEHEADER(14) + BITMAPINFOHEADER(40) + BGRA pixels, no re-encode.
-	out := make([]byte, 14+40+len(pixels))
-	out[0], out[1] = 'B', 'M'
-	binary.LittleEndian.PutUint32(out[2:], uint32(len(out)))
-	binary.LittleEndian.PutUint32(out[10:], 54)
-	binary.LittleEndian.PutUint32(out[14:], 40)
-	binary.LittleEndian.PutUint32(out[18:], uint32(w))
-	binary.LittleEndian.PutUint32(out[22:], uint32(h))
-	binary.LittleEndian.PutUint16(out[26:], 1)
-	binary.LittleEndian.PutUint16(out[28:], 32)
-	binary.LittleEndian.PutUint32(out[34:], uint32(len(pixels)))
-	copy(out[54:], pixels)
-	return "data:image/bmp;base64," + base64.StdEncoding.EncodeToString(out), nil
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(8 * time.Second))
+	if err := conn.WriteJSON(map[string]any{"id": 1, "method": "Page.captureScreenshot", "params": map[string]any{"format": "png"}}); err != nil {
+		return "", err
+	}
+	for {
+		var msg struct {
+			ID     int `json:"id"`
+			Result struct {
+				Data string `json:"data"`
+			} `json:"result"`
+		}
+		if err := conn.ReadJSON(&msg); err != nil {
+			return "", err
+		}
+		if msg.ID == 1 {
+			if msg.Result.Data == "" {
+				return "", fmt.Errorf("empty screenshot")
+			}
+			return "data:image/png;base64," + msg.Result.Data, nil
+		}
+	}
 }
 
 // Port returns the DevTools port.

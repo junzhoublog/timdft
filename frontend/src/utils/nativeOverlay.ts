@@ -24,6 +24,9 @@ function scan() {
   scheduled = false
   let open = false
   for (const el of document.querySelectorAll(SELECTOR)) {
+    // Tooltips are .el-popper too but are tiny and don't overlap the browser
+    // area meaningfully — don't hide/snapshot for them (over-trigger).
+    if (el.getAttribute('role') === 'tooltip' || el.classList.contains('el-tooltip__popper')) continue
     if (isVisible(el)) {
       open = true
       break

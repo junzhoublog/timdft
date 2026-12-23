@@ -73,6 +73,7 @@ func installBuiltinSkills(configDir string) []string {
 		if _, err := os.Stat(dst); err != nil {
 			if copySkillDir(src, dst) {
 				man.Skills[name] = want
+				writeSeedComplete(root, name, want)
 				changed = append(changed, name)
 				log.Printf("Installed builtin skill: %s", name)
 			}
@@ -87,8 +88,10 @@ func installBuiltinSkills(configDir string) []string {
 			continue
 		}
 		recorded, tracked := man.Skills[name]
-		if tracked && recorded != have {
-			// User edits: never overwrite.
+		if tracked && recorded != have && seedCopyComplete(root, name, recorded) {
+			// User edits on a COMPLETE copy: never overwrite. An interrupted
+			// copy (no completion marker) is NOT a user edit — fall through and
+			// update it instead of being stuck on a partial copy forever.
 			log.Printf("Builtin skill %s locally modified — keeping user copy", name)
 			continue
 		}
@@ -103,12 +106,33 @@ func installBuiltinSkills(configDir string) []string {
 		}
 		if copySkillDir(src, dst) {
 			man.Skills[name] = want
+			writeSeedComplete(root, name, want)
 			changed = append(changed, name)
 			log.Printf("Updated builtin skill: %s", name)
 		}
 	}
 	saveSeedManifest(root, man)
 	return changed
+}
+
+// seedCompleteName marks a fully-written skill copy. Stored OUTSIDE the skill
+// dir (a sibling of .system) so it never changes the skill's content hash.
+const seedCompleteName = ".seed-complete"
+
+func seedCompletePath(root, name string) string {
+	return filepath.Join(root, seedCompleteName+"-"+name)
+}
+
+func writeSeedComplete(root, name, hash string) {
+	_ = os.WriteFile(seedCompletePath(root, name), []byte(hash), 0o644)
+}
+
+// seedCopyComplete reports whether the on-disk copy was written completely
+// (completion marker matches the manifest's recorded hash). Absence/mismatch
+// means the copy was interrupted mid-write, not user-edited.
+func seedCopyComplete(root, name, recorded string) bool {
+	b, err := os.ReadFile(seedCompletePath(root, name))
+	return err == nil && string(b) == recorded
 }
 
 // loadSeedManifest reads the manifest, tolerating absence or corruption.

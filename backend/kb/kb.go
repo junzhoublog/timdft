@@ -82,9 +82,10 @@ func readKB(name string) []byte {
 		if dir != "" {
 			p := filepath.Join(dir, name)
 			if b2, err := os.ReadFile(p); err == nil {
-				// Disk has content — use it if it differs from embedded
-				// (update chain: new JSON dropped, rebuild pending).
-				if string(b2) != string(b) {
+				// Disk has content — use it if it differs from embedded AND is
+				// valid JSON. A truncated/corrupt disk copy (interrupted write)
+				// must not break retrieval: fall back to the embedded baseline.
+				if string(b2) != string(b) && json.Valid(b2) {
 					return b2
 				}
 			}
