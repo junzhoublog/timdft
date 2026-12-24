@@ -175,14 +175,7 @@
              hide local services: the servers bind inside the container and
              share its filesystem, so "local" files/fports are not the browser
              user's machine. -->
-        <MenuSubmenu :label="t('menu.networkToolbox')">
-          <MenuItem v-if="features.enabled('localServices')" @click="openLocalServices">{{ t('localsrv.title') }}</MenuItem>
-          <MenuItem v-if="features.enabled('packetCapture')" @click="openPacketcap">{{ t('packetcap.title') }}</MenuItem>
-          <MenuItem v-if="features.enabled('firewall')" @click="openFirewall">{{ t('firewall.title') }}</MenuItem>
-          <!-- Tunnels bind their forward ports on the worker host, which a
-               browser user cannot reach — desktop-only. -->
-          <MenuItem v-if="!webServerMode" @click="openCategory('tunnels')">{{ t('settings.tunnels') }}</MenuItem>
-        </MenuSubmenu>
+        <!-- 网络菜单已移除：本地网络服务/防火墙/抓包/隧道 迁入网络工具箱或侧栏 -->
 
         <!-- 开发者工具箱：JSON 格式化 / 哈希与编码 -->
         <MenuItem @click="openTools">{{ t('tools.title') }}</MenuItem>

@@ -118,6 +118,18 @@
 
       <!-- 实用工具 group -->
       <div v-else-if="UTILITY.has(active)" class="pane pane-flush"><UtilityTools :tool="active" /></div>
+
+      <!-- 网络服务 group -->
+      <div v-else-if="active === 'localsrv'" class="pane">
+        <div class="form-row"><button class="btn" @click="lsVisible = true">打开网络服务</button></div>
+        <div class="muted">HTTP/FTP/TFTP/SSH/Telnet/S3/NFS 本地服务启停与配置。</div>
+        <LocalServices v-model:visible="lsVisible" />
+      </div>
+      <div v-else-if="active === 'firewall'" class="pane">
+        <div class="form-row"><button class="btn" @click="fwVisible = true">打开防火墙配置</button></div>
+        <div class="muted">防火墙规则管理/开关/开机自启（需管理员）。</div>
+        <FirewallTabContent v-model:visible="fwVisible" />
+      </div>
     </div>
   </div>
 </template>
@@ -131,6 +143,8 @@ import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
 import PsResult from './PsResult.vue'
 import UtilityTools from './UtilityTools.vue'
+import LocalServices from './localsrv/LocalServices.vue'
+import FirewallTabContent from './firewall/FirewallTabContent.vue'
 
 const TOOLS = [
   { key: 'ping', group: '诊断检测', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
@@ -154,11 +168,15 @@ const TOOLS = [
   { key: 'conntest', group: '实用工具', label: '连接测试', icon: '⇄', desc: 'TCP 端口连通/时延' },
   { key: 'localset', group: '实用工具', label: '本机设置', icon: '⚙', desc: '网卡/IP/DNS + 维护动作' },
   { key: 'toolbox', group: '实用工具', label: '运维百宝箱', icon: '⚒', desc: '常用系统管理台' },
+  { key: 'localsrv', group: '网络服务', label: '网络服务', icon: '⛁', desc: 'HTTP/FTP/TFTP/SSH/Telnet/S3/NFS 服务' },
+  { key: 'firewall', group: '网络服务', label: '防火墙配置', icon: '⚿', desc: '防火墙规则/开关/自启' },
 ]
 const UTILITY = new Set(['subnet', 'ipinfo', 'mac', 'wifipass', 'route', 'conntest', 'localset', 'toolbox'])
-const GROUP_ORDER = ['诊断检测', '故障检测', '速度测试', '无线和监控', '实用工具']
+const GROUP_ORDER = ['诊断检测', '故障检测', '速度测试', '无线和监控', '实用工具', '网络服务']
 const groups = computed(() => GROUP_ORDER.map(name => ({ name, items: TOOLS.filter(t => t.group === name) })))
 const collapsed = ref<Record<string, boolean>>({})
+const lsVisible = ref(false)
+const fwVisible = ref(false)
 const active = ref('ping')
 const isPS = computed(() => PS_ACTIONS.has(active.value))
 const PS_ACTIONS = new Set(['loop', 'conflict', 'dhcp', 'port', 'camera', 'session'])
