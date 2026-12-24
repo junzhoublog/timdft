@@ -35,8 +35,6 @@
           <MenuItem @click="onNewConnSelect('new-workspace')">{{ t('workspace.newWorkspace') }}</MenuItem>
           <MenuItem @click="onNewConnSelect('new-group')">{{ t('conn.newGroupTitle') }}</MenuItem>
           <MenuDivider />
-          <MenuItem @click="onNewConnSelect('netscan')">{{ t('netscan.title') }}</MenuItem>
-          <MenuDivider />
           <MenuItem @click="onNewConnSelect('import')">{{ t('importExport.import') }}</MenuItem>
           <MenuItem @click="onNewConnSelect('export')">{{ t('importExport.export') }}</MenuItem>
         </Menu>

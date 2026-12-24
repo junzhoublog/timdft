@@ -18,6 +18,21 @@
       <!-- host discovery (rich live UI) -->
       <div v-else-if="active === 'scan'" class="pane pane-flush"><HostDiscovery /></div>
 
+      <!-- port scan (migrated from 网络扫描) -->
+      <div v-else-if="active === 'portscan'" class="pane">
+        <div class="form-row">
+          <input v-model="psHost" class="inp" placeholder="主机 IP，如 192.168.0.1" @keydown.enter="run" />
+          <input v-model="psPorts" class="inp" placeholder="端口（留空=常用），如 22,80,443,3389" @keydown.enter="run" />
+          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
+        </div>
+        <ResultPane :loading="loading" :error="error" :empty="!psResults.length">
+          <table class="tbl">
+            <tr><th>主机</th><th>端口</th><th>服务</th><th>状态</th></tr>
+            <tr v-for="r in psResults" :key="r.port"><td>{{ r.host }}</td><td>{{ r.port }}</td><td>{{ r.service }}</td><td :class="r.state === 'open' ? 'ok' : 'muted'">{{ r.state }}</td></tr>
+          </table>
+        </ResultPane>
+      </div>
+
       <!-- tracert -->
       <div v-else-if="active === 'tracert'" class="pane">
         <div class="form-row">
@@ -70,7 +85,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsTracert, NetopsWifi, NetopsSpeedtest, NetopsPSRun,
+  NetopsTracert, NetopsWifi, NetopsSpeedtest, NetopsPSRun, NetopsPortScan,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
@@ -78,6 +93,7 @@ import PsResult from './PsResult.vue'
 
 const TOOLS = [
   { key: 'scan', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
+  { key: 'portscan', label: '端口扫描', icon: '⌗', desc: 'TCP 端口/服务/状态', btn: '开始扫描' },
   { key: 'ping', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
   { key: 'tracert', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径', btn: '开始追踪' },
   { key: 'loop', label: '单独环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
@@ -103,6 +119,9 @@ const error = ref('')
 const result = ref<any>(null)
 const advTarget = ref('')
 const advExtra = ref('')
+const psHost = ref('192.168.0.1')
+const psPorts = ref('')
+const psResults = ref<any[]>([])
 
 const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
 
@@ -116,6 +135,7 @@ async function run() {
       return
     }
     switch (active.value) {
+      case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), 1500); result.value = psResults.value; break
       case 'tracert': result.value = await NetopsTracert(host.value.trim()); break
       case 'wifi': result.value = await NetopsWifi(); break
       case 'speedtest': result.value = await NetopsSpeedtest(url.value.trim()); break

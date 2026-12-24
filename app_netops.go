@@ -67,3 +67,8 @@ func (a *App) NetopsPingStop(id string) {
 func (a *App) NetopsWakeOnLan(mac, broadcast string) error {
 	return netopsSvc.WakeOnLan(mac, broadcast)
 }
+
+// NetopsPortScan TCP port scan (migrated from 网络扫描).
+func (a *App) NetopsPortScan(host, portsCsv string, timeoutMs int) []netops.PortResult {
+	return netopsSvc.PortScan(host, portsCsv, timeoutMs)
+}

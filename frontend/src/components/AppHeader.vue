@@ -176,7 +176,6 @@
              share its filesystem, so "local" files/fports are not the browser
              user's machine. -->
         <MenuSubmenu :label="t('menu.networkToolbox')">
-          <MenuItem @click="openNetscan">{{ t('netscan.title') }}</MenuItem>
           <MenuItem v-if="features.enabled('localServices')" @click="openLocalServices">{{ t('localsrv.title') }}</MenuItem>
           <MenuItem v-if="features.enabled('packetCapture')" @click="openPacketcap">{{ t('packetcap.title') }}</MenuItem>
           <MenuItem v-if="features.enabled('firewall')" @click="openFirewall">{{ t('firewall.title') }}</MenuItem>
