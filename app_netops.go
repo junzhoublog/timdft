@@ -25,6 +25,21 @@ func (a *App) NetopsGeo(ip string) netops.GeoInfo {
 	return netopsSvc.Geo(ip)
 }
 
+// NetopsTracertStart launches a streaming traceroute job (live hop list).
+func (a *App) NetopsTracertStart(target string, maxHops, timeoutMs int, fast, geo bool) string {
+	return netopsSvc.TracertStart(target, maxHops, timeoutMs, fast, geo)
+}
+
+// NetopsTracertStatus polls the live traceroute state.
+func (a *App) NetopsTracertStatus(id string) netops.TracertState {
+	return netopsSvc.TracertStatus(id)
+}
+
+// NetopsTracertStop cancels a running traceroute.
+func (a *App) NetopsTracertStop(id string) {
+	netopsSvc.TracertStop(id)
+}
+
 func (a *App) NetopsIPCheck(ip string) netops.IPCheckResult {
 	return netopsSvc.IPCheck(ip)
 }

@@ -33,15 +33,16 @@ type PingResult struct {
 }
 
 type TracertHop struct {
-	TTL     int       `json:"ttl"`
-	IP      string    `json:"ip,omitempty"`
-	Text    string    `json:"text"`
-	RTTs    []float64 `json:"rtts"`
-	AvgMs   float64   `json:"avgMs"`
-	Timeout bool      `json:"timeout"`
-	Geo     string    `json:"geo,omitempty"`
-	ISP     string    `json:"isp,omitempty"`
-	AS      string    `json:"as,omitempty"`
+	TTL      int       `json:"ttl"`
+	IP       string    `json:"ip,omitempty"`
+	Hostname string    `json:"hostname,omitempty"`
+	Text     string    `json:"text"`
+	RTTs     []float64 `json:"rtts"`
+	AvgMs    float64   `json:"avgMs"`
+	Timeout  bool      `json:"timeout"`
+	Geo      string    `json:"geo,omitempty"`
+	ISP      string    `json:"isp,omitempty"`
+	AS       string    `json:"as,omitempty"`
 }
 
 type TracertResult struct {

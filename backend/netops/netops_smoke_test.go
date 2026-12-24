@@ -1,6 +1,57 @@
 package netops
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestTracertJobHostname(t *testing.T) {
+	s := &Service{}
+	id := s.TracertStart("127.0.0.1", 2, 500, false, false)
+	deadline := time.Now().Add(25 * time.Second)
+	for time.Now().Before(deadline) {
+		st := s.TracertStatus(id)
+		if !st.Running {
+			if len(st.Hops) == 0 {
+				t.Fatal("no hops")
+			}
+			h := st.Hops[0]
+			if strings.Contains(h.Hostname, "毫秒") || strings.Contains(h.Hostname, "ms") {
+				t.Fatalf("hostname must not carry RTT tokens: %q", h.Hostname)
+			}
+			t.Logf("hostname=%q ip=%s rtts=%v", h.Hostname, h.IP, h.RTTs)
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	s.TracertStop(id)
+	t.Fatal("tracert job did not finish in time")
+}
+
+func TestTracertJobLocalhost(t *testing.T) {
+	s := &Service{}
+	id := s.TracertStart("127.0.0.1", 3, 500, true, false)
+	deadline := time.Now().Add(25 * time.Second)
+	for time.Now().Before(deadline) {
+		st := s.TracertStatus(id)
+		if !st.Running {
+			if st.HopCount < 1 {
+				t.Fatalf("expected at least one hop: %+v", st)
+			}
+			if !st.Reached {
+				t.Fatalf("localhost should be reached: %+v", st)
+			}
+			if len(st.Lines) == 0 {
+				t.Fatal("expected raw output lines")
+			}
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	s.TracertStop(id)
+	t.Fatal("tracert job did not finish in time")
+}
 
 func TestPingLocalhost(t *testing.T) {
 	r := (&Service{}).Ping("127.0.0.1", 2)

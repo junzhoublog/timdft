@@ -42,49 +42,8 @@
         </ResultPane>
       </div>
 
-      <!-- tracert -->
-      <div v-else-if="active === 'tracert'" class="pane">
-        <div class="form-row">
-          <input v-model="host" class="inp" placeholder="主机或 IP，如 223.5.5.5" @keydown.enter="run" />
-          <label class="fld">最大跳数<input v-model.number="trHops" type="number" class="inp num" /></label>
-          <label class="fld">超时<input v-model.number="trTimeout" type="number" class="inp num" /><span class="unit">ms</span></label>
-          <label class="chk"><input v-model="trGeo" type="checkbox" />归属地</label>
-          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
-        </div>
-        <div class="form-row">
-          <button v-for="q in traceQuick" :key="q.ip" class="chip" :class="{ active: host === q.ip }" @click="host = q.ip">{{ q.label }}</button>
-        </div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <div class="verdict" :class="result.reached ? 'good' : 'warn'">{{ result.reached ? '已到达目标' : '未到达目标（中途超时或达到最大跳数）' }}</div>
-            <div class="kpi-row">
-              <div class="kpi"><b>{{ (result.hops || []).length }}</b><span>跳数</span></div>
-              <div class="kpi"><b :class="result.lossHops ? 'warn' : 'ok'">{{ result.lossHops || 0 }}</b><span>超时跳</span></div>
-              <div class="kpi"><b>{{ fmt(result.endMs, 1) }}</b><span>全程 ms</span></div>
-              <div class="kpi"><b>{{ traceAvg }}</b><span>逐跳平均 ms</span></div>
-            </div>
-            <svg viewBox="0 0 300 90" class="bars" v-if="traceBars.length">
-              <line x1="20" y1="80" x2="295" y2="80" stroke="currentColor" stroke-opacity=".3" />
-              <g v-for="(b, i) in traceBars" :key="i">
-                <rect :x="24 + i * 14" :y="80 - b.h" width="9" :height="b.h" fill="currentColor" :fill-opacity="b.timeout ? '.2' : '.65'" />
-                <text :x="28 + i * 14" y="88" font-size="6" text-anchor="middle" fill="currentColor" fill-opacity=".5">{{ b.ttl }}</text>
-              </g>
-            </svg>
-            <table class="tbl">
-              <tr><th>TTL</th><th>IP</th><th>时延 1/2/3</th><th>平均 ms</th><th>归属地</th><th>ISP / AS</th></tr>
-              <tr v-for="h in result.hops" :key="h.ttl" :class="{ dim: h.timeout }">
-                <td>{{ h.ttl }}</td>
-                <td>{{ h.ip || '*' }}</td>
-                <td>{{ rttText(h) }}</td>
-                <td>{{ h.timeout ? '超时' : fmt(h.avgMs, 1) }}</td>
-                <td>{{ h.geo || (trGeo ? '—' : '未查询') }}</td>
-                <td class="muted">{{ [h.isp, h.as].filter(Boolean).join(' · ') || '—' }}</td>
-              </tr>
-            </table>
-            <details><summary>原始输出</summary><pre class="raw">{{ result.output }}</pre></details>
-          </template>
-        </ResultPane>
-      </div>
+      <!-- tracert (dedicated live view) -->
+      <div v-else-if="active === 'tracert'" class="pane pane-flush"><TracertView /></div>
 
       <!-- 0-10 dedicated views (aligned with the reference toolkit pages) -->
       <div v-else-if="active === 'loop'" class="pane pane-flush"><LoopDetect /></div>
@@ -169,7 +128,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsTracertEx, NetopsPSRun, NetopsPortScan,
+  NetopsPSRun, NetopsPortScan,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
@@ -182,12 +141,13 @@ import LldpPort from './netops/LldpPort.vue'
 import SessionTest from './netops/SessionTest.vue'
 import WifiAnalyze from './netops/WifiAnalyze.vue'
 import CameraScan from './netops/CameraScan.vue'
+import TracertView from './netops/TracertView.vue'
 import LocalServices from './localsrv/LocalServices.vue'
 import FirewallTabContent from './firewall/FirewallTabContent.vue'
 
 const TOOLS = [
   { key: 'ping', group: '诊断检测', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
-  { key: 'tracert', group: '诊断检测', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径', btn: '开始追踪' },
+  { key: 'tracert', group: '诊断检测', label: '路由追踪', icon: '⇢', desc: '逐跳时延 · IP 归属地/运营商定位 · 快速模式等同 tracert -d', btn: '开始追踪' },
   { key: 'portscan', group: '诊断检测', label: '端口扫描', icon: '⌗', desc: 'TCP 端口/服务/状态', btn: '开始扫描' },
   { key: 'scan', group: '诊断检测', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
   { key: 'port', group: '诊断检测', label: '终端端口', icon: '⤴', desc: '看清本机接到哪台交换机的哪个口', action: 'port', btn: '开始扫描', targetHint: '（留空）', extraHint: '-Wait 40' },
@@ -227,10 +187,6 @@ const portPresets = [
 const psTimeout = ref(1500)
 const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
 
-const host = ref('223.5.5.5')
-const count = ref(4)
-const ip = ref('192.168.0.1')
-const url = ref('https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso')
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
@@ -245,15 +201,6 @@ const lanStreams = ref(4)
 const kvNum = (k: string) => { const v = result.value?.kv?.[k]; return v === undefined || v === '' || v === 'skipped' ? '—' : v }
 const num = (v: any) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
 
-const trHops = ref(30)
-const trTimeout = ref(800)
-const trGeo = ref(true)
-const traceQuick = [
-  { label: '阿里 DNS', ip: '223.5.5.5' },
-  { label: '腾讯 DNS', ip: '119.29.29.29' },
-  { label: '百度', ip: 'www.baidu.com' },
-  { label: '网关', ip: '192.168.0.1' },
-]
 const wanPresets = [
   { label: '默认 CDN', url: '' },
   { label: '阿里云镜像', url: 'https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso' },
@@ -269,16 +216,6 @@ function pushSpeed(kind: string) {
   })
   if (speedHistory.value.length > 10) speedHistory.value.pop()
 }
-const rttText = (h: any) => {
-  const rs = h.rtts || []
-  if (!rs.length) return h.timeout ? '* * *' : '—'
-  return rs.map((v: number) => (v < 1 ? '<1' : Math.round(v))).join(' / ')
-}
-
-const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
-const traceRtts = computed(() => (result.value?.hops || []).map((h: any) => h.avgMs).filter((x: any) => Number(x) > 0))
-const traceAvg = computed(() => traceRtts.value.length ? (traceRtts.value.reduce((a: number, b: number) => a + b, 0) / traceRtts.value.length).toFixed(1) : '-')
-const traceBars = computed(() => { const hs = (result.value?.hops || []).slice(0, 20); const max = Math.max(1, ...traceRtts.value); return hs.map((h: any) => ({ ttl: h.ttl, timeout: !!h.timeout, h: Math.max(2, Math.round(70 * (Number(h.avgMs) || 0) / max)) })) })
 
 async function run() {
   loading.value = true
@@ -289,7 +226,6 @@ async function run() {
       case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), psTimeout.value); result.value = psResults.value; break
       case 'speedwan': result.value = await NetopsPSRun('speed', '', wanUrl.value.trim() ? '-SpeedUrl ' + wanUrl.value.trim() : ''); pushSpeed('外网'); break
       case 'speedlan': result.value = await NetopsPSRun('speed', lanServer.value.trim(), `-Duration ${lanDuration.value} -Streams ${lanStreams.value} -LanPort ${lanPort.value}`); pushSpeed('内网'); break
-      case 'tracert': result.value = await NetopsTracertEx(host.value.trim(), trHops.value, trTimeout.value, trGeo.value); break
     }
   } catch (e: any) {
     error.value = e?.message || String(e)
