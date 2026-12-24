@@ -17,7 +17,7 @@ Name "${PRODUCT_NAME}"
 InstallDir "$PROGRAMFILES64\${PRODUCT_NAME}"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
-SetCompressorDictSize 128
+SetCompressorDictSize 64
 
 !include "MUI2.nsh"
 !include "LogicLib.nsh"

@@ -1448,6 +1448,7 @@ function openTools() {
     panelStore.updateTitle(panel.id, t('tools.title'))
     const tab = tabStore.createTab('tools', t('tools.title'), panel.id)
     panelStore.movePanelToTab(panel.id, tab.id)
+    tabStore.setActiveTab(tab.id)
   }
 }
 
