@@ -31,12 +31,11 @@ var (
 	runtimeErr      error
 )
 
-// bundledPlaywrightRuntime extracts the embedded Node.js + @playwright/mcp
-// runtime into the data dir (once per app version) and returns the node
-// executable and the @playwright/mcp CLI entry. The full Playwright toolset
-// then works offline — no Node install and no npx/npm download on the user's
-// machine. ok=false when the binary was built without the payload (dev).
-func (a *App) bundledPlaywrightRuntime() (nodePath, cliPath string, ok bool) {
+// bundledNode extracts the embedded Node.js runtime (+npm) into the data dir
+// and returns the node executable and npm-cli.js. @playwright/mcp and the
+// Playwright Chromium kernel are NOT embedded: they are fetched silently on
+// first use using this node+npm (see playwright_provision.go).
+func (a *App) bundledNode() (nodePath, npmCli string, ok bool) {
 	root, err := a.extractBundledRuntime()
 	if err != nil {
 		if !errors.Is(err, errNoBundledRuntime) {
@@ -45,18 +44,19 @@ func (a *App) bundledPlaywrightRuntime() (nodePath, cliPath string, ok bool) {
 		return "", "", false
 	}
 	nodePath = filepath.Join(root, "node", "node.exe")
-	cliPath = filepath.Join(root, "playwright-mcp", "node_modules", "@playwright", "mcp", "cli.js")
-	if !runtimeFileExists(nodePath) || !runtimeFileExists(cliPath) {
+	npmCli = filepath.Join(root, "node", "node_modules", "npm", "bin", "npm-cli.js")
+	if !runtimeFileExists(nodePath) {
 		return "", "", false
 	}
-	return nodePath, cliPath, true
+	return nodePath, npmCli, true
 }
 
-// prewarmBundledRuntime extracts the embedded runtime in the background so the
-// first browser open doesn't block on the ~100MB write.
+// prewarmBundledRuntime extracts the embedded Node runtime in the background
+// and starts the silent first-use fetch of @playwright/mcp + Chromium.
 func (a *App) prewarmBundledRuntime() {
-	if _, _, ok := a.bundledPlaywrightRuntime(); ok {
-		log.Writef("bundled runtime: prewarmed")
+	if _, _, ok := a.bundledNode(); ok {
+		log.Writef("bundled runtime: node prewarmed")
+		a.startPlaywrightProvision()
 	}
 }
 
@@ -135,8 +135,7 @@ func (a *App) doExtractBundledRuntime(expected string) (string, error) {
 func bundledPayloadFingerprint() string {
 	h := sha256.New()
 	for _, p := range []string{
-		"runtime/playwright-mcp/node_modules/playwright-core/package.json",
-		"runtime/playwright-mcp/node_modules/@playwright/mcp/package.json",
+		"runtime/node/node_modules/npm/package.json",
 	} {
 		if b, err := bundledRuntimeFS.ReadFile(p); err == nil {
 			h.Write(b)

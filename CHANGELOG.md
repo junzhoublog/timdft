@@ -24,6 +24,7 @@
 - **WebView2 预检兼容**：注册表检测缺失时回退到"是否存在 Edge/Chrome"，固定版/绿色版不再被误判拒启动。
 - **运行时缓存按数据目录+payload 键控**：更换数据目录或换 pin 版本都会正确重释放，不再复用旧路径/旧内容。
 - **缺依赖横幅挂到 AI 侧栏**：node/playwright 缺失在 AI 面板也可见（浏览器标签 + MCP 设置 + AI 侧栏三处）。
+- **运行时交付方式调整**：安装包只内嵌 **Node.exe + npm**（离线可用，首启释放+后台预热）；`@playwright/mcp@0.0.88`（含 playwright/playwright-core 稳定 1.66.1）与 **Playwright Chromium 内核**改为**首次使用后台静默拉取**（内置 node/npm 执行，不提示用户；MCP 包装好立即重连 25 工具，Chromium 随后台下载）；依赖横幅对这两项不再提示。
 
 ## v1.5.17（2026-12-22）
 

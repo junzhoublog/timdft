@@ -18,46 +18,19 @@ try {
   $ErrorActionPreference = 'Continue'
   $buildStart = Get-Date
 
-  # 0. Assemble the embedded offline runtime: node.exe + @playwright/mcp
-  #    (with playwright/playwright-core deps) into runtime/, which
-  #    runtime_bundle.go embeds into the exe and extracts on first run.
+  # 0. Assemble the embedded offline Node runtime (node.exe + npm) into
+  #    runtime/. @playwright/mcp and the Playwright Chromium kernel are NOT
+  #    bundled any more: they are fetched silently on first use using this
+  #    bundled node+npm (see playwright_provision.go).
   $runtime = Join-Path $root 'runtime'
+  $nodeSrc = 'C:\Users\zj\.local\share\TeleAgent\runtimes\node'
   Remove-Item -Recurse -Force (Join-Path $runtime 'node'),(Join-Path $runtime 'playwright-mcp') -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force -Path (Join-Path $runtime 'node') | Out-Null
-  Copy-Item 'C:\Users\zj\.local\share\TeleAgent\runtimes\node\node.exe' (Join-Path $runtime 'node\node.exe')
-  Copy-Item 'C:\Users\zj\.local\share\TeleAgent\runtimes\node\LICENSE' (Join-Path $runtime 'node\LICENSE') -ErrorAction SilentlyContinue
-  $npxCache = Join-Path $env:LOCALAPPDATA 'npm-cache\_npx'
-  $cache = Get-ChildItem $npxCache -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'node_modules\@playwright\mcp\package.json') } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if (-not $cache) { throw '@playwright/mcp not found in npx cache; run npx -y @playwright/mcp@latest once to populate it' }
-  $dest = Join-Path $runtime 'playwright-mcp\node_modules'
-  New-Item -ItemType Directory -Force -Path $dest | Out-Null
-  robocopy (Join-Path $cache.FullName 'node_modules') $dest /E /NFL /NDL /NJH /NJS | Out-Null
-  if ($LASTEXITCODE -gt 7) { throw "robocopy runtime failed ($LASTEXITCODE)" }
-  # Stability-first: pin playwright/playwright-core to stable 1.66.1 by
-  # REPLACING just those two package dirs (npm pack + extract), keeping
-  # @playwright/mcp intact — `npm install` would prune it as "extraneous".
-  $pwNm = Join-Path $runtime 'playwright-mcp\node_modules'
-  $packDir = Join-Path $root '.temp\pw-stable'
-  Remove-Item -Recurse -Force $packDir -ErrorAction SilentlyContinue
-  New-Item -ItemType Directory -Force -Path $packDir | Out-Null
-  foreach ($spec in @('playwright@1.66.1','playwright-core@1.66.1')) {
-    & npm.cmd pack $spec --pack-destination $packDir *> $null
-    if ($LASTEXITCODE -ne 0) { throw "npm pack $spec failed" }
-  }
-  foreach ($p in @('playwright','playwright-core')) {
-    Remove-Item -Recurse -Force (Join-Path $pwNm $p) -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force -Path (Join-Path $pwNm $p) | Out-Null
-    $tgz = Get-ChildItem $packDir -Filter "$p-1.66.1.tgz" | Select-Object -First 1
-    if (-not $tgz) { throw "missing $p-1.66.1.tgz" }
-    # Git/MSYS tar treats "C:\..." as host:path; use /c/... form for -f.
-    $tp = ($tgz.FullName -replace '\\','/') -replace '^([A-Za-z]):','/$1'
-    Push-Location (Join-Path $pwNm $p)
-    tar.exe -xzf $tp --strip-components=1
-    $tarCode = $LASTEXITCODE
-    Pop-Location
-    if ($tarCode -ne 0) { throw "extract $p failed" }
-  }
-  Write-Host 'runtime: node.exe + @playwright/mcp staged'
+  Copy-Item (Join-Path $nodeSrc 'node.exe') (Join-Path $runtime 'node\node.exe')
+  Copy-Item (Join-Path $nodeSrc 'LICENSE') (Join-Path $runtime 'node\LICENSE') -ErrorAction SilentlyContinue
+  robocopy (Join-Path $nodeSrc 'node_modules\npm') (Join-Path $runtime 'node\node_modules\npm') /E /NFL /NDL /NJH /NJS | Out-Null
+  if ($LASTEXITCODE -gt 7) { throw "robocopy npm failed ($LASTEXITCODE)" }
+  Write-Host 'runtime: node.exe + npm staged (playwright/mcp + chromium fetched on first use)'
 
   # 1. 构建前端 + Go
   & 'C:\Users\zj\go\bin\wails3.exe' task common:update:build-assets *> $null

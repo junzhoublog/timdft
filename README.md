@@ -55,8 +55,8 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 │  │      ├─ view.go        视图对齐（探测-攀升，字典无关）   │ │
 │  │      ├─ bridge.go      内部 playwright client → playwright_* 桥接 │ │
 │  │      └─ tools_*.go     纪律/知识库/技能/浏览器 工具组    │ │
-│  │  mcpclient/  内部 MCP client（内置 Node + @playwright/mcp）│ │
-│  │  runtime_bundle.go  内嵌 Node+Playwright 运行时，首启释放+后台预热 │ │
+│  │  mcpclient/  内部 MCP client（内置 Node+npm，首次使用静默拉取 playwright/mcp）│ │
+│  │  runtime_bundle.go  内嵌 Node+npm 运行时，首启释放+后台预热；playwright/mcp+Chromium 首次静默拉取 │ │
 │  │  discipline/  纪律引擎（脚本解析/分级/审计/备份）        │ │
 │  │  kb/          装维知识库（搜索/三库检索）               │ │
 │  │  store/       持久化（设置/连接/技能/审计）               │ │
@@ -114,8 +114,8 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 - **浏览器连接类型**：新建连接 → 终端 → 浏览器，设备 Web UI 在**原生 WebView2 子窗口**内嵌标签打开（与串口/SSH 并列），地址栏可改、支持自签证书、可切独立窗口。
 - **AI 全量驱动**：`browser_snapshot/click/fill/press/open/screenshot` + 桥接 `playwright_*`（全量 Playwright：导航/点击/填表/evaluate/网络/控制台/多标签）。内置 AI 经 `mcp__playwright__*`、外接智能体经 `playwright_*`，**同一套底层能力**。
 - **多内嵌会话**：browser 工具每次调用按解析到的会话重定向 CDP 代理（`BrowserFocus`），多个内嵌浏览器不再串台；`browser_fill` 的 select 支持按 option 显示文本选值。
-- **离线运行时**：Node.exe + @playwright/mcp（playwright/playwright-core 固定**稳定版 1.66.1**）`embed` 进 exe，首启释放到数据目录 `runtime/` 并**后台预热**，payload 指纹变化重释放；用户**免装 Node、免联网下载**即得全量 Playwright。
-- **缺依赖可见化**：浏览器标签 + 设置→MCP 显示缺失横幅（Node/npx、@playwright/mcp、浏览器内核、WebView2 Runtime）+ 分类安装链接 + 重检；启动前 WebView2 预检，缺失弹明确提示而非挂起；installer 自动补 WebView2（在线 bootstrapper）。
+- **离线运行时（Node）+ 首次使用静默拉取**：安装包内嵌 **Node.exe + npm**（离线可用，首启释放到数据目录 `runtime/`，后台预热）；`@playwright/mcp`（含 playwright/playwright-core 稳定 1.66.1）与 **Chromium 内核**首次使用时由内置 node/npm **后台静默下载，不提示用户**（`runtime/playwright-mcp`、`runtime/ms-playwright`）；MCP 工具先连上，Chromium 大包继续后台下载。
+- **缺依赖可见化**：浏览器标签 + 设置→MCP + AI 侧栏显示缺失横幅（Node、WebView2 Runtime 等）+ 分类安装链接 + 重检；`@playwright/mcp` 与 Chromium 已改后台静默拉取、不再提示；启动前 WebView2 预检（注册表缺失时回退浏览器存在），缺失弹明确提示而非挂起；installer 自动补 WebView2（在线 bootstrapper）。
 - **弹层不遮挡**：主界面菜单/对话框打开时浏览器区显示**冻结快照**（内容仍可见）、原生子窗口隐藏，关闭后恢复实时；快照 BMP 提速 + 扫描节流 + 快照防抖，无闪不延迟。
 
 ## 内置装维技能
@@ -140,7 +140,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | 命令风险分级 | Linux Shell 导向 | 网络设备命令分级 + 视图对齐 |
 | 装维知识库 | 无 | 274 页主库 + 83 手册 + 375 图，MCP 检索 |
 | 配置纪律 | 无 | dry_run/回显核对/save 闸门/首登备份/审计日志 |
-| 设备 Web 配置 | 无 | 原生 WebView2 内嵌 + 全量 Playwright + 内置离线 Node/@playwright/mcp |
+| 设备 Web 配置 | 无 | 原生 WebView2 内嵌 + 全量 Playwright + 内置 Node，playwright/mcp+Chromium 首次静默拉取 |
 | 界面语言 | 11 种 | 简体中文 + English |
 | 主题 | 3 种 | 4 种（含电信红品牌主题） |
 
@@ -159,7 +159,7 @@ wails3 build
 
 Windows 产物在 `bin/TIMDFT.exe`；知识库/技能数据更新见 `update_kb.ps1`。
 
-**发布打包**（`package.ps1 <版本>`）：构建 → 装配内嵌离线运行时（Node.exe + @playwright/mcp + 稳定 1.66.1）→ UPX → NSIS installer（自动补 WebView2）。**最终用户机器不需要装 Node/Playwright**；WebView2 Runtime 由安装包补齐。
+**发布打包**（`package.ps1 <版本>`）：构建 → 装配内嵌离线 **Node.exe + npm** → UPX → NSIS installer（自动补 WebView2）。`@playwright/mcp` 与 Chromium 不打包，首次使用时后台静默拉取。**最终用户机器不需装 Node/Playwright**；WebView2 Runtime 由安装包补齐。
 
 **默认配置（v1.5.18）**：标签关闭按钮默认右侧；终端选中复制、右键粘贴、中键菜单、多行粘贴确认、逐行执行、Ctrl+滚轮缩放开启；最大历史行数 10000；MCP 默认前台执行；AI 转写默认关。已有用户配置不受影响。
 

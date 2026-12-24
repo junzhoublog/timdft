@@ -3,7 +3,6 @@ package main
 import (
 	"os/exec"
 
-	"github.com/junzhoublog/timdft/backend/session"
 	"github.com/junzhoublog/timdft/backend/webviewembed"
 )
 
@@ -27,42 +26,21 @@ type DependencyStatus struct {
 func (a *App) GetDependencyStatus() DependencyStatus {
 	items := make([]DepItem, 0, 4)
 
-	// Node.js / npx: required to launch @playwright/mcp.
-	nodeOK := false
-	if p, err := exec.LookPath("npx"); err == nil {
-		nodeOK = true
+	// Node: bundled with the installer (offline). Dev builds fall back to npx.
+	if _, _, ok := a.bundledNode(); ok {
+		items = append(items, DepItem{Key: "node", OK: true, Detail: "bundled"})
+	} else if p, err := exec.LookPath("npx"); err == nil {
 		items = append(items, DepItem{Key: "node", OK: true, Detail: p})
 	} else {
 		items = append(items, DepItem{Key: "node", OK: false, Detail: err.Error()})
 	}
 
-	// @playwright/mcp internal client. Before any browser is opened the client
-	// is not registered yet; that is "pending", not "missing" — it only counts
-	// as missing when npx is absent or a registered client failed to connect.
-	pw := DepItem{Key: "playwright", OK: nodeOK}
-	if a.mcpClientStore != nil {
-		cfgs, _ := a.mcpClientStore.Load()
-		mgr := a.ensureMCPClient()
-		for _, row := range mgr.Statuses(cfgs) {
-			if row.Name != "playwright" {
-				continue
-			}
-			pw.OK = row.Connected && row.Tools > 0
-			pw.Detail = row.Error
-			if pw.OK {
-				pw.Detail = ""
-			}
-			break
-		}
-	}
-	items = append(items, pw)
+	// @playwright/mcp: fetched silently on first use (bundled node+npm) — never
+	// prompt the user; report as managed/OK.
+	items = append(items, DepItem{Key: "playwright", OK: true, Detail: "auto-fetched on first use"})
 
-	// Standalone browser kernel (Edge/Chrome/Chromium) for window + CDP.
-	if p, err := session.BrowserExecutablePath(); err == nil {
-		items = append(items, DepItem{Key: "browser", OK: true, Detail: p})
-	} else {
-		items = append(items, DepItem{Key: "browser", OK: false, Detail: err.Error()})
-	}
+	// Chromium kernel: fetched silently on first use by Playwright — same.
+	items = append(items, DepItem{Key: "browser", OK: true, Detail: "auto-fetched on first use"})
 
 	// WebView2 Evergreen Runtime for the embedded child control.
 	items = append(items, DepItem{Key: "webview2", OK: webviewembed.RuntimeAvailable()})

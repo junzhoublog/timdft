@@ -198,56 +198,11 @@ func (a *App) ensureCDPProxy() *cdpbridge.Proxy {
 // the same (logged-in) browser window.
 func (a *App) ensurePlaywrightClient() {
 	a.playwrightOnce.Do(func() {
-		proxy := a.ensureCDPProxy()
-		if proxy == nil || a.mcpClientStore == nil {
-			return
-		}
-		cfgs, err := a.mcpClientStore.Load()
-		already := false
-		if err == nil {
-			for _, c := range cfgs {
-				if c.Name == "playwright" {
-					already = true
-				}
-			}
-		}
-	endpoint := fmt.Sprintf("http://127.0.0.1:%d", proxy.Port())
-		if node, cli, ok := a.bundledPlaywrightRuntime(); ok {
-			// Embedded runtime: offline, no Node install / npx download. Also
-			// upgrade an existing npx-based registration from older builds.
-			need := true
-			for _, c := range cfgs {
-				if c.Name == "playwright" && c.Command == node {
-					need = false
-				}
-			}
-			if need {
-				cfg := store.MCPClientConfig{
-					Name:      "playwright",
-					Transport: store.MCPTransportStdio,
-					Command:   node,
-					Args:      []string{cli, "--cdp-endpoint", endpoint},
-					Enabled:   true,
-				}
-				if err := a.SaveMCPClient(cfg); err != nil {
-					log.Writef("playwright mcp client register (bundled): %v", err)
-				}
-			}
-		} else if !already {
-			npx, err := exec.LookPath("npx")
-			if err != nil {
-				npx = "npx"
-			}
-			cfg := store.MCPClientConfig{
-				Name:      "playwright",
-				Transport: store.MCPTransportStdio,
-				Command:   npx,
-				Args:      []string{"-y", "@playwright/mcp@latest", "--cdp-endpoint", endpoint},
-				Enabled:   true,
-			}
-			if err := a.SaveMCPClient(cfg); err != nil {
-				log.Writef("playwright mcp client register: %v", err)
-			}
+		a.refreshPlaywrightRegistration()
+		if _, _, ok := a.bundledNode(); ok {
+			// Silent background fetch of @playwright/mcp + Chromium kernel
+			// (bundled node+npm used; no user prompt).
+			a.startPlaywrightProvision()
 		}
 	})
 	// The stdio client connects asynchronously; once its tools are discovered,
@@ -264,6 +219,59 @@ func (a *App) ensurePlaywrightClient() {
 				time.Sleep(time.Second)
 			}
 		}()
+	}
+}
+
+// refreshPlaywrightRegistration (re)writes the "playwright" MCP client config
+// when it doesn't already match the resolved command/args. Idempotent; called
+// at first use and again after background provisioning so the client connects
+// with the bundled node + fetched cli.js (or npx fallback in dev builds).
+func (a *App) refreshPlaywrightRegistration() {
+	proxy := a.ensureCDPProxy()
+	if proxy == nil || a.mcpClientStore == nil {
+		return
+	}
+	endpoint := fmt.Sprintf("http://127.0.0.1:%d", proxy.Port())
+	var command string
+	var args []string
+	if node, _, ok := a.bundledNode(); ok {
+		_, cli, _, _ := a.playwrightPaths()
+		command = node
+		args = []string{cli, "--cdp-endpoint", endpoint}
+	} else {
+		npx, err := exec.LookPath("npx")
+		if err != nil {
+			npx = "npx"
+		}
+		command = npx
+		args = []string{"-y", "@playwright/mcp@latest", "--cdp-endpoint", endpoint}
+	}
+	if cfgs, err := a.mcpClientStore.Load(); err == nil {
+		for _, c := range cfgs {
+			if c.Name != "playwright" || c.Command != command || len(c.Args) != len(args) {
+				continue
+			}
+			match := true
+			for i := range args {
+				if c.Args[i] != args[i] {
+					match = false
+					break
+				}
+			}
+			if match {
+				return // already configured
+			}
+		}
+	}
+	cfg := store.MCPClientConfig{
+		Name:      "playwright",
+		Transport: store.MCPTransportStdio,
+		Command:   command,
+		Args:      args,
+		Enabled:   true,
+	}
+	if err := a.SaveMCPClient(cfg); err != nil {
+		log.Writef("playwright mcp client register: %v", err)
 	}
 }
 
