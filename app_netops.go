@@ -1,0 +1,64 @@
+package main
+
+import "github.com/junzhoublog/timdft/backend/netops"
+
+var netopsSvc = &netops.Service{}
+
+// NetOps toolbox bindings — shared by the UI panel and the timdft_netops_*
+// MCP tools (built-in AI + external agents).
+
+func (a *App) NetopsPing(target string, count int) netops.PingResult {
+	return netopsSvc.Ping(target, count)
+}
+
+func (a *App) NetopsTracert(target string) netops.TracertResult {
+	return netopsSvc.Tracert(target)
+}
+
+func (a *App) NetopsIPCheck(ip string) netops.IPCheckResult {
+	return netopsSvc.IPCheck(ip)
+}
+
+func (a *App) NetopsSessions() netops.SessionStats {
+	return netopsSvc.Sessions()
+}
+
+func (a *App) NetopsWifi() netops.WifiInfo {
+	return netopsSvc.Wifi()
+}
+
+func (a *App) NetopsSpeedtest(url string) netops.SpeedResult {
+	return netopsSvc.Speedtest(url)
+}
+
+// NetopsPSRun exposes the full common-netops-toolbox CLI (0-10 incl. Npcap
+// loop/dhcp/port/camera) to the UI and timdft_netops_run.
+func (a *App) NetopsPSRun(action, target, extra string) netops.PSResult {
+	return netopsSvc.RunPS(a.dataDir, action, target, extra)
+}
+
+// Host discovery (主机发现) bindings.
+func (a *App) NetopsHostScanStart(cidr, mode string, threads, timeoutMs int) string {
+	return netopsSvc.StartHostScan(cidr, mode, threads, timeoutMs)
+}
+
+func (a *App) NetopsHostScanStatus(id string) netops.HostScanState {
+	return netopsSvc.HostScanStatus(id)
+}
+
+func (a *App) NetopsHostScanStop(id string) {
+	netopsSvc.StopHostScan(id)
+}
+
+// Live ping job bindings (rich Ping UI).
+func (a *App) NetopsPingStart(target string, count, intervalMs, timeoutMs, sizeBytes, tcpPort int) string {
+	return netopsSvc.StartPing(target, count, intervalMs, timeoutMs, sizeBytes, tcpPort)
+}
+
+func (a *App) NetopsPingStatus(id string) netops.PingState {
+	return netopsSvc.PingStatus(id)
+}
+
+func (a *App) NetopsPingStop(id string) {
+	netopsSvc.PingStop(id)
+}
