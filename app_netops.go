@@ -72,3 +72,17 @@ func (a *App) NetopsWakeOnLan(mac, broadcast string) error {
 func (a *App) NetopsPortScan(host, portsCsv string, timeoutMs int) []netops.PortResult {
 	return netopsSvc.PortScan(host, portsCsv, timeoutMs)
 }
+
+// 实用工具 group bindings.
+func (a *App) NetopsSubnetCalc(cidr string) netops.KV { return netopsSvc.SubnetCalc(cidr) }
+func (a *App) NetopsIPInfo() netops.KV               { return netopsSvc.IPInfo() }
+func (a *App) NetopsMacInfo(mac string) netops.KV    { return netopsSvc.MacInfo(mac) }
+func (a *App) NetopsWifiProfiles() []string          { return netopsSvc.WifiProfiles() }
+func (a *App) NetopsWifiPassword(name string) netops.KV { return netopsSvc.WifiPassword(name) }
+func (a *App) NetopsRouteTable() string              { return netopsSvc.RouteTable() }
+func (a *App) NetopsConnTest(host string, port, timeoutMs int) netops.KV {
+	return netopsSvc.ConnTest(host, port, timeoutMs)
+}
+func (a *App) NetopsLocalSettings() netops.KV { return netopsSvc.LocalSettings() }
+func (a *App) NetopsNetAction(action string) netops.KV { return netopsSvc.NetAction(action) }
+func (a *App) NetopsOpenSystemTool(name string) error { return netopsSvc.OpenSystemTool(name) }

@@ -1,9 +1,14 @@
 <template>
   <div class="netops">
     <aside class="netops-side">
-      <div v-for="t in TOOLS" :key="t.key" class="netops-cat" :class="{ active: active === t.key }" @click="active = t.key">
-        <span class="cat-ic">{{ t.icon }}</span>
-        <span class="cat-label">{{ t.label }}</span>
+      <div v-for="g in groups" :key="g.name" class="netops-group">
+        <button class="group-head" @click="collapsed[g.name] = !collapsed[g.name]">{{ g.name }}<span class="caret">{{ collapsed[g.name] ? '▸' : '▾' }}</span></button>
+        <template v-if="!collapsed[g.name]">
+          <div v-for="t in g.items" :key="t.key" class="netops-cat" :class="{ active: active === t.key }" @click="active = t.key">
+            <span class="cat-ic">{{ t.icon }}</span>
+            <span class="cat-label">{{ t.label }}</span>
+          </div>
+        </template>
       </div>
     </aside>
     <div class="netops-main">
@@ -110,6 +115,9 @@
           </template>
         </ResultPane>
       </div>
+
+      <!-- 实用工具 group -->
+      <div v-else-if="UTILITY.has(active)" class="pane pane-flush"><UtilityTools :tool="active" /></div>
     </div>
   </div>
 </template>
@@ -122,22 +130,35 @@ import {
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
 import PsResult from './PsResult.vue'
+import UtilityTools from './UtilityTools.vue'
 
 const TOOLS = [
-  { key: 'scan', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
-  { key: 'portscan', label: '端口扫描', icon: '⌗', desc: 'TCP 端口/服务/状态', btn: '开始扫描' },
-  { key: 'ping', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
-  { key: 'tracert', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径', btn: '开始追踪' },
-  { key: 'loop', label: '单独环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
-  { key: 'conflict', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + 快照 / 网关冒充', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
-  { key: 'dhcp', label: 'DHCP 检测', icon: '⌘', desc: 'Offer / 私接小路由', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
-  { key: 'speedwan', label: '外网测速', icon: '↓', desc: '公网 CDN 下载/上传', action: 'speed', btn: '开始测速' },
-  { key: 'speedlan', label: '内网测速', icon: '⇄', desc: 'iperf3/内置打流 对端', action: 'speed', btn: '开始测速' },
-  { key: 'session', label: '会话测试', icon: '≣', desc: '会话统计 / 最大应用连接数', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
-  { key: 'port', label: '终端端口', icon: '⤴', desc: 'LLDP/CDP 邻居与交换机端口', action: 'port', btn: '开始定位', targetHint: '（留空）', extraHint: '-Wait 40' },
-  { key: 'wifi', label: 'WiFi 分析', icon: '⌁', desc: 'SSID / BSSID / 信号 / 信道', btn: '读取 WiFi' },
-  { key: 'camera', label: '摄像头扫描', icon: '◉', desc: 'ONVIF / 品牌 / 快照', action: 'camera', btn: '开始摄像头扫描', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
+  { key: 'ping', group: '诊断检测', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
+  { key: 'tracert', group: '诊断检测', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径', btn: '开始追踪' },
+  { key: 'portscan', group: '诊断检测', label: '端口扫描', icon: '⌗', desc: 'TCP 端口/服务/状态', btn: '开始扫描' },
+  { key: 'scan', group: '诊断检测', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
+  { key: 'port', group: '诊断检测', label: '终端端口', icon: '⤴', desc: 'LLDP/CDP 邻居与交换机端口', action: 'port', btn: '开始定位', targetHint: '（留空）', extraHint: '-Wait 40' },
+  { key: 'loop', group: '故障检测', label: '单独环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
+  { key: 'dhcp', group: '故障检测', label: 'DHCP 检测', icon: '⌘', desc: 'Offer / 私接小路由', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
+  { key: 'conflict', group: '故障检测', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + 快照 / 网关冒充', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
+  { key: 'speedwan', group: '速度测试', label: '外网测速', icon: '↓', desc: '公网 CDN 下载/上传', action: 'speed', btn: '开始测速' },
+  { key: 'speedlan', group: '速度测试', label: '内网测速', icon: '⇄', desc: 'iperf3/内置打流 对端', action: 'speed', btn: '开始测速' },
+  { key: 'session', group: '速度测试', label: '会话测试', icon: '≣', desc: '会话统计 / 最大应用连接数', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
+  { key: 'wifi', group: '无线和监控', label: 'WiFi 分析', icon: '⌁', desc: 'SSID / BSSID / 信号 / 信道', btn: '读取 WiFi' },
+  { key: 'camera', group: '无线和监控', label: '摄像头扫描', icon: '◉', desc: 'ONVIF / 品牌 / 快照', action: 'camera', btn: '开始摄像头扫描', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
+  { key: 'subnet', group: '实用工具', label: '子网计算', icon: '⌗', desc: 'CIDR/掩码/广播/主机数' },
+  { key: 'ipinfo', group: '实用工具', label: 'IP 信息检测', icon: '⌕', desc: '本机网卡 + 公网 IP' },
+  { key: 'mac', group: '实用工具', label: 'MAC 地址', icon: '⌗', desc: 'OUI 厂商 + 本机 MAC' },
+  { key: 'wifipass', group: '实用工具', label: 'WiFi 密码', icon: '⚿', desc: '已保存配置密钥（本机）' },
+  { key: 'route', group: '实用工具', label: '路由表', icon: '⤳', desc: 'IPv4 路由表' },
+  { key: 'conntest', group: '实用工具', label: '连接测试', icon: '⇄', desc: 'TCP 端口连通/时延' },
+  { key: 'localset', group: '实用工具', label: '本机设置', icon: '⚙', desc: '网卡/IP/DNS + 维护动作' },
+  { key: 'toolbox', group: '实用工具', label: '运维百宝箱', icon: '⚒', desc: '常用系统管理台' },
 ]
+const UTILITY = new Set(['subnet', 'ipinfo', 'mac', 'wifipass', 'route', 'conntest', 'localset', 'toolbox'])
+const GROUP_ORDER = ['诊断检测', '故障检测', '速度测试', '无线和监控', '实用工具']
+const groups = computed(() => GROUP_ORDER.map(name => ({ name, items: TOOLS.filter(t => t.group === name) })))
+const collapsed = ref<Record<string, boolean>>({})
 const active = ref('ping')
 const isPS = computed(() => PS_ACTIONS.has(active.value))
 const PS_ACTIONS = new Set(['loop', 'conflict', 'dhcp', 'port', 'camera', 'session'])
@@ -202,7 +223,10 @@ const ResultPane = (props: any, { slots }: any) => {
 <style scoped>
 .netops { display: flex; height: 100%; min-height: 0; }
 .netops-side { width: 148px; border-right: 1px solid var(--el-border-color, rgba(127,127,127,.25)); padding: 8px 4px; overflow-y: auto; flex: 0 0 auto; }
-.netops-cat { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.netops-group { margin-bottom: 6px; }
+.group-head { display: flex; justify-content: space-between; width: 100%; padding: 6px 10px; background: transparent; border: none; color: inherit; font-size: 12px; font-weight: 700; opacity: .8; cursor: pointer; }
+.caret { opacity: .6; }
+.netops-cat { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 18px; border-radius: 6px; cursor: pointer; font-size: 13px; }
 .netops-cat.active { background: var(--el-color-primary-light-9, rgba(64,158,255,.12)); color: var(--el-color-primary, #409eff); font-weight: 600; }
 .cat-ic { width: 16px; text-align: center; opacity: .8; }
 .netops-main { flex: 1; min-width: 0; padding: 14px 18px; overflow-y: auto; }
