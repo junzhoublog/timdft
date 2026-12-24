@@ -1,7 +1,13 @@
 <template>
   <div class="psr">
     <div v-if="result && result.error" class="verdict bad">{{ result.error }}</div>
-    <div v-if="verdict" class="verdict" :class="verdictClass">{{ verdict }}</div>
+    <div v-if="verdict" class="verdict-row">
+      <svg viewBox="0 0 100 60" class="gauge">
+        <path d="M10 55 A40 40 0 0 1 90 55" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="8" stroke-linecap="round" />
+        <path d="M10 55 A40 40 0 0 1 90 55" fill="none" :stroke="gaugeColor" stroke-width="8" stroke-linecap="round" :stroke-dasharray="`${gaugeVal * 1.256} 200`" />
+      </svg>
+      <div class="verdict" :class="verdictClass">{{ verdict }}</div>
+    </div>
 
     <div v-if="numKv.length" class="psr-kpis">
       <div v-for="k in numKv.slice(0, 8)" :key="k.key" class="kpi"><span>{{ k.key }}</span><b>{{ k.val }}</b></div>
@@ -53,6 +59,8 @@ const verdict = computed(() => {
   return ''
 })
 const verdictClass = computed(() => /冲突|冒充|疑似|风暴|环路|私接|异常|fail|error/.test(verdict.value) ? 'bad' : /未发现|正常|ok|未见/.test(verdict.value) ? 'good' : 'neutral')
+const gaugeVal = computed(() => verdictClass.value === 'good' ? 100 : verdictClass.value === 'bad' ? 25 : 60)
+const gaugeColor = computed(() => verdictClass.value === 'good' ? '#10b981' : verdictClass.value === 'bad' ? '#ef4444' : '#f59e0b')
 const numKv = computed(() => Object.entries(kv.value)
   .filter(([, v]) => v !== '' && /^-?[\d.]+$/.test(String(v).trim()))
   .map(([key, v]) => ({ key, val: String(v), num: parseFloat(String(v)) })))
@@ -111,7 +119,9 @@ const sections = computed(() => {
 
 <style scoped>
 .psr { display: flex; flex-direction: column; gap: 12px; }
-.verdict { padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid; }
+.verdict-row { display: flex; align-items: center; gap: 14px; }
+.gauge { width: 90px; flex: none; color: var(--el-color-primary, #10b981); }
+.verdict { padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; border: 1px solid; flex: 1; }
 .verdict.good { color: var(--el-color-success, #10b981); border-color: var(--el-color-success, #10b981); background: var(--el-color-success-light-9, rgba(16,185,129,.1)); }
 .verdict.bad { color: var(--el-color-danger, #ef4444); border-color: var(--el-color-danger, #ef4444); background: var(--el-color-danger-light-9, rgba(239,68,68,.1)); }
 .verdict.neutral { color: inherit; border-color: var(--el-border-color, rgba(127,127,127,.35)); }

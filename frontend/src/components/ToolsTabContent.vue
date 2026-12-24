@@ -28,7 +28,11 @@
         <div class="form-row">
           <input v-model="psHost" class="inp" placeholder="主机 IP，如 192.168.0.1" @keydown.enter="run" />
           <input v-model="psPorts" class="inp" placeholder="端口（留空=常用），如 22,80,443,3389" @keydown.enter="run" />
+          <input v-model.number="psTimeout" type="number" class="inp small" title="超时ms" />
           <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
+        </div>
+        <div class="form-row">
+          <button v-for="p in portPresets" :key="p.label" class="chip" :class="{ active: psPorts === p.ports }" @click="psPorts = p.ports">{{ p.label }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!psResults.length">
           <table class="tbl">
@@ -71,6 +75,9 @@
           <input v-model="advTarget" class="inp" :placeholder="current.targetHint || '目标（可空）'" @keydown.enter="run" />
           <input v-model="advExtra" class="inp" :placeholder="current.extraHint || '附加参数（可空）'" @keydown.enter="run" />
           <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
+        </div>
+        <div class="form-row" v-if="psPresets.length">
+          <button v-for="p in psPresets" :key="p" class="chip" :class="{ active: advExtra === p }" @click="advExtra = p">{{ p || '默认' }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <PsResult v-if="result" :action="current.action" :result="result" />
@@ -137,7 +144,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsTracert, NetopsWifi, NetopsPSRun, NetopsPortScan,
+  NetopsTracert, NetopsPSRun, NetopsPortScan,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
@@ -179,7 +186,24 @@ const lsVisible = ref(false)
 const fwVisible = ref(false)
 const active = ref('ping')
 const isPS = computed(() => PS_ACTIONS.has(active.value))
-const PS_ACTIONS = new Set(['loop', 'conflict', 'dhcp', 'port', 'camera', 'session'])
+const PS_ACTIONS = new Set(['loop', 'conflict', 'dhcp', 'port', 'camera', 'session', 'wifi'])
+const psPresets = computed(() => ({
+  loop: ['', '-Duration 6', '-Duration 10'],
+  conflict: [''],
+  dhcp: ['', '-Wait 8'],
+  port: ['', '-Wait 40', '-Wait 60'],
+  camera: ['', '-Auth admin:admin'],
+  session: ['', '-Step 10 -MaxConnections 20000 -ConfirmLoad', '-RandomPool -ConfirmLoad'],
+  wifi: [''],
+}[active.value] || []))
+const portPresets = [
+  { label: '常用', ports: '' },
+  { label: 'Web', ports: '80,443,8080,8443' },
+  { label: '远程', ports: '22,23,3389,5900' },
+  { label: '数据库', ports: '1433,1521,3306,5432,6379,27017' },
+  { label: '监控', ports: '554,8000,8080,3702' },
+]
+const psTimeout = ref(1500)
 const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
 
 const host = ref('223.5.5.5')
@@ -216,11 +240,10 @@ async function run() {
       return
     }
     switch (active.value) {
-      case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), 1500); result.value = psResults.value; break
+      case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), psTimeout.value); result.value = psResults.value; break
       case 'speedwan': result.value = await NetopsPSRun('speed', '', wanUrl.value.trim() ? '-SpeedUrl ' + wanUrl.value.trim() : ''); break
       case 'speedlan': result.value = await NetopsPSRun('speed', lanServer.value.trim(), `-Duration ${lanDuration.value} -Streams ${lanStreams.value} -LanPort ${lanPort.value}`); break
       case 'tracert': result.value = await NetopsTracert(host.value.trim()); break
-      case 'wifi': result.value = await NetopsWifi(); break
     }
   } catch (e: any) {
     error.value = e?.message || String(e)
@@ -262,6 +285,8 @@ const ResultPane = (props: any, { slots }: any) => {
 .tbl { border-collapse: collapse; width: 100%; font-size: 12px; }
 .tbl th, .tbl td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,.15)); }
 .pane-flush { padding: 0; }
+.chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--el-border-color, rgba(127,127,127,.3)); background: transparent; color: inherit; cursor: pointer; font-size: 11px; }
+.chip.active { border-color: var(--el-color-primary, #10b981); }
 .muted { opacity: .65; font-size: 12px; }
 .err { color: var(--el-color-danger, #f56c6c); font-size: 12px; }
 .raw { max-height: 260px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
