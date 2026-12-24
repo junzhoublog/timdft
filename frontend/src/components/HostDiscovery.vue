@@ -1,11 +1,12 @@
 <template>
   <div class="hd">
     <div class="hd-tabs">
-      <button class="hd-tab active">扫描结果</button>
-      <button class="hd-tab" disabled title="后续版本">局域网拓扑</button>
-      <button class="hd-tab" disabled title="后续版本">远程唤醒</button>
+      <button class="hd-tab" :class="{ active: hdTab === 'result' }" @click="hdTab = 'result'">扫描结果</button>
+      <button class="hd-tab" :class="{ active: hdTab === 'topo' }" @click="hdTab = 'topo'">局域网拓扑</button>
+      <button class="hd-tab" :class="{ active: hdTab === 'wol' }" @click="hdTab = 'wol'">远程唤醒</button>
     </div>
 
+    <div v-if="hdTab === 'result'" class="hd-body">
     <div class="hd-form">
       <label>网段</label>
       <input v-model="cidr" class="inp grow" placeholder="192.168.0.0/24" />
@@ -91,12 +92,40 @@
         <pre class="log">{{ (state.log || []).join('\n') || '等待…' }}</pre>
       </div>
     </div>
+    </div>
+
+    <div v-else-if="hdTab === 'topo'" class="panel topo-panel">
+      <div class="panel-title">局域网拓扑（网关 → 存活主机）</div>
+      <svg viewBox="0 0 400 240" class="topo">
+        <g v-for="(h, i) in topoHosts" :key="h.ip">
+          <line x1="60" y1="120" :x2="topoX(i)" :y2="topoY(i)" stroke="currentColor" stroke-opacity=".3" />
+          <circle :cx="topoX(i)" :cy="topoY(i)" r="10" :fill="roleColor(h.role)" fill-opacity=".8" />
+          <text :x="topoX(i)" :y="topoY(i) + 20" font-size="8" text-anchor="middle" fill="currentColor" fill-opacity=".7">{{ h.ip.split('.').pop() }}</text>
+        </g>
+        <circle cx="60" cy="120" r="14" fill="#d4a017" />
+        <text x="60" y="145" font-size="9" text-anchor="middle" fill="currentColor">{{ state.gateway || '网关' }}</text>
+      </svg>
+      <div v-if="!topoHosts.length" class="empty">先扫描后显示拓扑</div>
+    </div>
+
+    <div v-else class="panel wol-panel">
+      <div class="panel-title">远程唤醒（WOL magic packet）</div>
+      <div class="hd-form">
+        <label>MAC</label><input v-model="wolMac" class="inp grow" placeholder="00-e0-4c-27-62-28" />
+        <label>广播地址</label><input v-model="wolBcast" class="inp" placeholder="255.255.255.255" />
+        <button class="btn" @click="sendWol">发送唤醒</button>
+      </div>
+      <div class="wol-msg">{{ wolMsg }}</div>
+      <div class="hd-chips">
+        <button v-for="h in state.hosts" :key="h.ip" class="chip" @click="wolMac = h.mac">{{ h.ip }} {{ h.mac }}</button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
-import { NetopsHostScanStart, NetopsHostScanStatus, NetopsHostScanStop } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { NetopsHostScanStart, NetopsHostScanStatus, NetopsHostScanStop, NetopsWakeOnLan } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 const cidr = ref('192.168.0.0/24')
 const mode = ref('tcp')
@@ -106,6 +135,21 @@ const jobId = ref('')
 const state = ref<any>({ done: 0, total: 0, alive: 0, running: false, hosts: [], log: [] })
 const filter = ref('all')
 const selected = ref('')
+const hdTab = ref('result')
+const wolMac = ref('')
+const wolBcast = ref('255.255.255.255')
+const wolMsg = ref('')
+const topoHosts = computed(() => (state.value.hosts || []).slice(0, 12))
+const topoX = (i: number) => 140 + (i % 4) * 80
+const topoY = (i: number) => 50 + Math.floor(i / 4) * 70
+async function sendWol() {
+  try {
+    await NetopsWakeOnLan(wolMac.value.trim(), wolBcast.value.trim())
+    wolMsg.value = '已发送 WOL magic packet → ' + wolMac.value
+  } catch (e: any) {
+    wolMsg.value = '发送失败: ' + (e?.message || e)
+  }
+}
 let timer: any = null
 
 const chips = [
@@ -177,6 +221,9 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 </script>
 
 <style scoped>
+.hd-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.topo { width: 100%; max-height: 300px; color: var(--el-color-primary, #10b981); }
+.wol-msg { font-size: 12px; opacity: .8; margin: 8px 0; }
 .hd { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow-y: auto; }
 .hd-tabs { display: flex; gap: 6px; }
 .hd-tab { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--el-border-color, rgba(127,127,127,.3)); background: transparent; color: inherit; cursor: pointer; }

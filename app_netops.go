@@ -62,3 +62,8 @@ func (a *App) NetopsPingStatus(id string) netops.PingState {
 func (a *App) NetopsPingStop(id string) {
 	netopsSvc.PingStop(id)
 }
+
+// NetopsWakeOnLan sends a WOL magic packet (远程唤醒).
+func (a *App) NetopsWakeOnLan(mac, broadcast string) error {
+	return netopsSvc.WakeOnLan(mac, broadcast)
+}

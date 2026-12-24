@@ -42,11 +42,7 @@
           <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <div v-if="result.error" class="err">{{ result.error }}</div>
-            <table class="tbl"><tr v-for="(v, k) in result.kv" :key="k"><td class="muted">{{ k }}</td><td>{{ v }}</td></tr></table>
-            <details><summary>原始输出</summary><pre class="raw">{{ result.raw }}</pre></details>
-          </template>
+          <PsResult v-if="result" :action="current.action" :result="result" />
         </ResultPane>
       </div>
 
@@ -78,6 +74,7 @@ import {
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
+import PsResult from './PsResult.vue'
 
 const TOOLS = [
   { key: 'scan', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
