@@ -86,20 +86,14 @@
         </ResultPane>
       </div>
 
-      <!-- advanced 0-10 via embedded common-netops-toolbox CLI -->
-      <div v-else-if="isPS" class="pane">
-        <div class="form-row">
-          <input v-model="advTarget" class="inp" :placeholder="current.targetHint || '目标（可空）'" @keydown.enter="run" />
-          <input v-model="advExtra" class="inp" :placeholder="current.extraHint || '附加参数（可空）'" @keydown.enter="run" />
-          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
-        </div>
-        <div class="form-row" v-if="psPresets.length">
-          <button v-for="p in psPresets" :key="p" class="chip" :class="{ active: advExtra === p }" @click="advExtra = p">{{ p || '默认' }}</button>
-        </div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <PsResult v-if="result" :action="current.action" :result="result" />
-        </ResultPane>
-      </div>
+      <!-- 0-10 dedicated views (aligned with the reference toolkit pages) -->
+      <div v-else-if="active === 'loop'" class="pane pane-flush"><LoopDetect /></div>
+      <div v-else-if="active === 'conflict'" class="pane pane-flush"><IpConflict /></div>
+      <div v-else-if="active === 'dhcp'" class="pane pane-flush"><DhcpDetect /></div>
+      <div v-else-if="active === 'port'" class="pane pane-flush"><LldpPort /></div>
+      <div v-else-if="active === 'session'" class="pane pane-flush"><SessionTest /></div>
+      <div v-else-if="active === 'wifi'" class="pane pane-flush"><WifiAnalyze /></div>
+      <div v-else-if="active === 'camera'" class="pane pane-flush"><CameraScan /></div>
 
       <!-- 外网测速 -->
       <div v-else-if="active === 'speedwan'" class="pane">
@@ -181,6 +175,13 @@ import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
 import PsResult from './PsResult.vue'
 import UtilityTools from './UtilityTools.vue'
+import LoopDetect from './netops/LoopDetect.vue'
+import IpConflict from './netops/IpConflict.vue'
+import DhcpDetect from './netops/DhcpDetect.vue'
+import LldpPort from './netops/LldpPort.vue'
+import SessionTest from './netops/SessionTest.vue'
+import WifiAnalyze from './netops/WifiAnalyze.vue'
+import CameraScan from './netops/CameraScan.vue'
 import LocalServices from './localsrv/LocalServices.vue'
 import FirewallTabContent from './firewall/FirewallTabContent.vue'
 
@@ -189,15 +190,15 @@ const TOOLS = [
   { key: 'tracert', group: '诊断检测', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径', btn: '开始追踪' },
   { key: 'portscan', group: '诊断检测', label: '端口扫描', icon: '⌗', desc: 'TCP 端口/服务/状态', btn: '开始扫描' },
   { key: 'scan', group: '诊断检测', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
-  { key: 'port', group: '诊断检测', label: '终端端口', icon: '⤴', desc: 'LLDP/CDP 邻居与交换机端口', action: 'port', btn: '开始定位', targetHint: '（留空）', extraHint: '-Wait 40' },
-  { key: 'loop', group: '故障检测', label: '单独环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
-  { key: 'dhcp', group: '故障检测', label: 'DHCP 检测', icon: '⌘', desc: 'Offer / 私接小路由', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
-  { key: 'conflict', group: '故障检测', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + 快照 / 网关冒充', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
+  { key: 'port', group: '诊断检测', label: '终端端口', icon: '⤴', desc: '看清本机接到哪台交换机的哪个口', action: 'port', btn: '开始扫描', targetHint: '（留空）', extraHint: '-Wait 40' },
+  { key: 'loop', group: '故障检测', label: '单独环路检测', icon: '∞', desc: '评分 · 分项结果 · 广播风暴启发式', action: 'loop', btn: '开始环路检测', targetHint: '（留空）', extraHint: '-Duration 6' },
+  { key: 'dhcp', group: '故障检测', label: 'DHCP 检测', icon: '⌘', desc: '指定网卡广播 Discover · 多 DHCP 服务器告警', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
+  { key: 'conflict', group: '故障检测', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + Ping 联合探测 · 同 IP 多 MAC / 网关冒充告警', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
   { key: 'speedwan', group: '速度测试', label: '外网测速', icon: '↓', desc: '公网 CDN 下载/上传', action: 'speed', btn: '开始测速' },
   { key: 'speedlan', group: '速度测试', label: '内网测速', icon: '⇄', desc: 'iperf3/内置打流 对端', action: 'speed', btn: '开始测速' },
-  { key: 'session', group: '速度测试', label: '会话测试', icon: '≣', desc: '会话统计 / 最大应用连接数', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
-  { key: 'wifi', group: '无线和监控', label: 'WiFi 分析', icon: '⌁', desc: 'SSID / BSSID / 信号 / 信道', btn: '读取 WiFi' },
-  { key: 'camera', group: '无线和监控', label: '摄像头扫描', icon: '◉', desc: 'ONVIF / 品牌 / 快照', action: 'camera', btn: '开始摄像头扫描', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
+  { key: 'session', group: '速度测试', label: '会话测试', icon: '≣', desc: '最大并发 TCP 连接数压测 · Top 远端/进程', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
+  { key: 'wifi', group: '无线和监控', label: 'WiFi 分析', icon: '⌁', desc: '2.4G/5G 热点扫描 · 信号排行 · 信道拥挤度', btn: '开始扫描' },
+  { key: 'camera', group: '无线和监控', label: '摄像头扫描', icon: '◉', desc: '多品牌指纹识别 · 设备卡片 · 品牌分布', action: 'camera', btn: '开始扫描', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
   { key: 'subnet', group: '实用工具', label: '子网计算', icon: '⌗', desc: 'CIDR/掩码/广播/主机数' },
   { key: 'ipinfo', group: '实用工具', label: 'IP 信息检测', icon: '⌕', desc: '本机网卡 + 公网 IP' },
   { key: 'mac', group: '实用工具', label: 'MAC 地址', icon: '⌗', desc: 'OUI 厂商 + 本机 MAC' },
@@ -216,17 +217,6 @@ const collapsed = ref<Record<string, boolean>>({})
 const lsVisible = ref(false)
 const fwVisible = ref(false)
 const active = ref('ping')
-const isPS = computed(() => PS_ACTIONS.has(active.value))
-const PS_ACTIONS = new Set(['loop', 'conflict', 'dhcp', 'port', 'camera', 'session', 'wifi'])
-const psPresets = computed(() => ({
-  loop: ['', '-Duration 6', '-Duration 10'],
-  conflict: [''],
-  dhcp: ['', '-Wait 8'],
-  port: ['', '-Wait 40', '-Wait 60'],
-  camera: ['', '-Auth admin:admin'],
-  session: ['', '-Step 10 -MaxConnections 20000 -ConfirmLoad', '-RandomPool -ConfirmLoad'],
-  wifi: [''],
-}[active.value] || []))
 const portPresets = [
   { label: '常用', ports: '' },
   { label: 'Web', ports: '80,443,8080,8443' },
@@ -244,8 +234,6 @@ const url = ref('https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
-const advTarget = ref('')
-const advExtra = ref('')
 const psHost = ref('192.168.0.1')
 const psPorts = ref('')
 const psResults = ref<any[]>([])
@@ -297,10 +285,6 @@ async function run() {
   error.value = ''
   result.value = null
   try {
-    if (isPS.value) {
-      result.value = await NetopsPSRun(current.value.action || active.value, advTarget.value.trim(), advExtra.value.trim())
-      return
-    }
     switch (active.value) {
       case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), psTimeout.value); result.value = psResults.value; break
       case 'speedwan': result.value = await NetopsPSRun('speed', '', wanUrl.value.trim() ? '-SpeedUrl ' + wanUrl.value.trim() : ''); pushSpeed('外网'); break
