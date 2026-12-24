@@ -17,7 +17,7 @@
         <div class="form-row">
           <input v-model="host" class="inp" placeholder="主机或 IP，如 223.5.5.5" @keydown.enter="run" />
           <input v-model.number="count" type="number" min="1" max="60" class="inp small" title="次数" />
-          <button class="btn" :disabled="loading" @click="run">Ping</button>
+          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
@@ -36,7 +36,7 @@
       <div v-else-if="active === 'tracert'" class="pane">
         <div class="form-row">
           <input v-model="host" class="inp" placeholder="主机或 IP" @keydown.enter="run" />
-          <button class="btn" :disabled="loading" @click="run">追踪</button>
+          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
@@ -48,63 +48,12 @@
         </ResultPane>
       </div>
 
-      <!-- ipcheck -->
-      <div v-else-if="active === 'ipcheck'" class="pane">
-        <div class="form-row">
-          <input v-model="ip" class="inp" placeholder="IP，如 192.168.0.1（网关）" @keydown.enter="run" />
-          <button class="btn" :disabled="loading" @click="run">Ping + ARP</button>
-        </div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <div class="kpi-row">
-              <div class="kpi"><b>{{ result.online ? '在线' : '无应答' }}</b><span>状态</span></div>
-              <div class="kpi"><b>{{ result.mac || '-' }}</b><span>MAC</span></div>
-              <div class="kpi"><b>{{ result.rttMs }}</b><span>RTT ms</span></div>
-            </div>
-            <div class="muted">{{ result.note }}</div>
-          </template>
-        </ResultPane>
-      </div>
-
-      <!-- sessions -->
-      <div v-else-if="active === 'sessions'" class="pane">
-        <div class="form-row"><button class="btn" :disabled="loading" @click="run">统计会话</button></div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <div class="kpi-row">
-              <div class="kpi"><b>{{ result.total }}</b><span>总会话</span></div>
-              <div class="kpi"><b>{{ result.established }}</b><span>已建立</span></div>
-              <div class="kpi"><b>{{ result.listen }}</b><span>监听</span></div>
-              <div class="kpi"><b>{{ result.uniquePids }}</b><span>进程数</span></div>
-            </div>
-            <div class="muted">TIME_WAIT {{ result.timeWait }} · CLOSE_WAIT {{ result.closeWait }} · UDP {{ result.udp }}</div>
-          </template>
-        </ResultPane>
-      </div>
-
-      <!-- wifi -->
-      <div v-else-if="active === 'wifi'" class="pane">
-        <div class="form-row"><button class="btn" :disabled="loading" @click="run">读取 WiFi</button></div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <table class="tbl">
-              <tr><td>SSID</td><td>{{ result.ssid || '-' }}</td></tr>
-              <tr><td>BSSID</td><td>{{ result.bssid || '-' }}</td></tr>
-              <tr><td>信号</td><td>{{ result.signal || '-' }}</td></tr>
-              <tr><td>状态</td><td>{{ result.state || '-' }}</td></tr>
-              <tr><td>无线电类型</td><td>{{ result.radioType || '-' }}</td></tr>
-            </table>
-            <details><summary>原始输出</summary><pre class="raw">{{ result.raw }}</pre></details>
-          </template>
-        </ResultPane>
-      </div>
-
       <!-- advanced 0-10 via embedded common-netops-toolbox CLI -->
       <div v-else-if="isPS(active)" class="pane">
         <div class="form-row">
           <input v-model="advTarget" class="inp" :placeholder="current.targetHint || '目标（可空）'" @keydown.enter="run" />
           <input v-model="advExtra" class="inp" :placeholder="current.extraHint || '附加参数（可空）'" @keydown.enter="run" />
-          <button class="btn" :disabled="loading" @click="run">执行</button>
+          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
@@ -119,7 +68,7 @@
       <div v-else class="pane">
         <div class="form-row">
           <input v-model="url" class="inp" placeholder="大文件 URL（测速用）" @keydown.enter="run" />
-          <button class="btn" :disabled="loading" @click="run">测速</button>
+          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
@@ -139,29 +88,25 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsPing, NetopsTracert, NetopsIPCheck, NetopsSessions, NetopsWifi, NetopsSpeedtest, NetopsPSRun,
+  NetopsPing, NetopsTracert, NetopsWifi, NetopsSpeedtest, NetopsPSRun,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 const TOOLS = [
-  { key: 'ping', label: 'Ping 连通性', icon: '⇄', desc: '丢包 / 时延 / 抖动' },
-  { key: 'tracert', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径' },
-  { key: 'ipcheck', label: 'IP 占用检测', icon: '⌁', desc: 'Ping + SendARP' },
-  { key: 'sessions', label: '会话统计', icon: '≣', desc: '本机 TCP/UDP 会话' },
-  { key: 'wifi', label: 'WiFi 信息', icon: '⌁', desc: 'SSID / BSSID / 信号' },
-  { key: 'speedtest', label: '网速测试', icon: '↓', desc: 'HTTP 下载吞吐' },
-  { key: 'scan', label: '网络扫描', icon: '⌕', desc: '主机/端口/HTTP 指纹', action: 'scan', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
-  { key: 'loop', label: '环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', targetHint: '（留空）', extraHint: '-Duration 6' },
-  { key: 'conflict', label: 'IP 冲突/网关冒充', icon: '⚠', desc: 'SendARP + 快照', action: 'conflict', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
-  { key: 'dhcp', label: 'DHCP/私接路由', icon: '⌘', desc: 'Offer/非法 DHCP', action: 'dhcp', targetHint: '（留空）', extraHint: '（留空）' },
-  { key: 'port', label: '交换机端口定位', icon: '⤴', desc: 'LLDP/CDP 邻居', action: 'port', targetHint: '（留空）', extraHint: '-Wait 40' },
-  { key: 'camera', label: '摄像头扫描', icon: '◉', desc: 'ONVIF/品牌/快照', action: 'camera', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
-  { key: 'session', label: '最大应用连接数', icon: '≣', desc: '递增并发探测', action: 'session', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
-  { key: 'mtu', label: 'MTU 探测', icon: '⇅', desc: 'DF 位二分路径 MTU', action: 'mtu', targetHint: '主机/IP', extraHint: '（留空）' },
-  { key: 'mac', label: 'MAC 厂商查询', icon: '⌗', desc: 'OUI 离线查询', action: 'mac', targetHint: 'MAC 或前 6 位 OUI', extraHint: '（留空）' },
+  { key: 'scan', label: '网络扫描', icon: '⌕', desc: '主机/端口/HTTP 指纹', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
+  { key: 'ping', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
+  { key: 'tracert', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径', btn: '开始追踪' },
+  { key: 'loop', label: '环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
+  { key: 'conflict', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + 快照 / 网关冒充', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
+  { key: 'dhcp', label: 'DHCP 检测', icon: '⌘', desc: 'Offer / 私接小路由', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
+  { key: 'speedtest', label: '网速测试', icon: '↓', desc: 'HTTP 下载吞吐', btn: '开始测速' },
+  { key: 'session', label: '会话测试', icon: '≣', desc: '会话统计 / 最大应用连接数', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
+  { key: 'port', label: '端口定位', icon: '⤴', desc: 'LLDP/CDP 邻居与交换机端口', action: 'port', btn: '开始定位', targetHint: '（留空）', extraHint: '-Wait 40' },
+  { key: 'wifi', label: 'WiFi 分析', icon: '⌁', desc: 'SSID / BSSID / 信号 / 信道', btn: '读取 WiFi' },
+  { key: 'camera', label: '摄像头扫描', icon: '◉', desc: 'ONVIF / 品牌 / 快照', action: 'camera', btn: '开始摄像头扫描', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
 ]
 const active = ref('ping')
 const isPS = computed(() => PS_ACTIONS.has(active.value))
-const PS_ACTIONS = new Set(['scan', 'loop', 'conflict', 'dhcp', 'port', 'camera', 'session', 'mtu', 'mac'])
+const PS_ACTIONS = new Set(['scan', 'loop', 'conflict', 'dhcp', 'port', 'camera', 'session'])
 const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
 
 const host = ref('223.5.5.5')
@@ -188,8 +133,6 @@ async function run() {
     switch (active.value) {
       case 'ping': result.value = await NetopsPing(host.value.trim(), count.value); break
       case 'tracert': result.value = await NetopsTracert(host.value.trim()); break
-      case 'ipcheck': result.value = await NetopsIPCheck(ip.value.trim()); break
-      case 'sessions': result.value = await NetopsSessions(); break
       case 'wifi': result.value = await NetopsWifi(); break
       case 'speedtest': result.value = await NetopsSpeedtest(url.value.trim()); break
     }
