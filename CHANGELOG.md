@@ -2,6 +2,13 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.19（2026-12-24）
+
+新增「网络工具箱」板块（替换原开发者工具箱），人工可操作 + 内置 AI 与外接 MCP 同源调用：
+- 后端 `backend/netops`：ICMP ping（丢包/时延/抖动）、tracert 路由追踪、IP 占用检测（Ping+SendARP）、本机 TCP/UDP 会话统计、WiFi 接口信息、HTTP 下载测速；附冒烟测试。
+- 前端「工具箱」改为网络工具箱（ToolsTabContent 重写），旧 JSON/哈希/JWT/Cron/正则/YAML/翻译组件已移除。
+- MCP 工具 `timdft_netops_ping/tracert/ipcheck/sessions/wifi/speedtest`，注册到 MCP Server 与内置 AI InternalToolServer，配置/排障时可由模型按描述自动调用（写操作走 gateExec）。
+
 ## v1.5.18（2026-12-22）
 
 并发与锁优化 + 死代码清理（审查遗留推荐项）：

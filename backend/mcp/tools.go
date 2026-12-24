@@ -89,6 +89,9 @@ func (s *Server) registerTools(srv *mcp.Server) {
 
 	// ── Browser group (device Web UI over CDP) ──
 	s.registerBrowserTools(srv)
+
+	// ── Network maintenance toolbox (ping/tracert/ipcheck/sessions/wifi/speed) ──
+	s.registerNetopsTools(srv)
 }
 
 // ── Inputs / outputs ────────────────────────────────────────────

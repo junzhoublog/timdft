@@ -14,6 +14,7 @@ import (
 
 	"github.com/junzhoublog/timdft/backend/log"
 	"github.com/junzhoublog/timdft/backend/mcp"
+	"github.com/junzhoublog/timdft/backend/netops"
 	"github.com/junzhoublog/timdft/backend/session"
 	"github.com/junzhoublog/timdft/backend/store"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -61,6 +62,7 @@ func (a *App) mcpEnv() mcp.Env {
 		Audit:           a.mcpAudit,
 		Policy:          a.mcpPolicy,
 		BrowserPort:     a.mcpBrowserPort,
+		Netops:          &netops.Service{},
 		BrowserFocus: func(port int) {
 			if p := a.ensureCDPProxy(); p != nil {
 				p.SetTarget(port)

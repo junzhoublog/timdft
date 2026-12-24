@@ -2668,7 +2668,7 @@
   "shortcut.toggleHistory": "开/关历史命令边栏",
   "shortcut.togglePersonalization": "开/关个性化边栏",
   "shortcut.toggleCommandSend": "开/关命令发送面板",
-  "tools.title": "工具箱",
+  "tools.title": "网络工具箱",
   "tools.jsonFormat": "JSON 格式化",
   "tools.hashEncode": "哈希与编码",
   "tools.spaces": "空格",

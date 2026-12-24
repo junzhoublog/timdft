@@ -26,6 +26,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/junzhoublog/timdft/backend/netops"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -110,6 +111,9 @@ type Env struct {
 	// sessions open, the proxy always points at the session the call targets
 	// (previously it stayed on the last-attached one).
 	BrowserFocus func(port int)
+	// Netops is the network maintenance toolbox implementation shared by the
+	// UI panel and the timdft_netops_* tools. nil disables the toolset.
+	Netops *netops.Service
 	// ResolveToken resolves a token hash to its client name, re-reading
 	// persisted tokens when the file changed (so tokens written elsewhere
 	// take effect without a restart). "" = unknown token. When nil, the

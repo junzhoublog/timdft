@@ -18,5 +18,6 @@ func (s *Server) InternalToolServer() *sdkmcp.Server {
 			"and also carry cdpPort (the loopback DevTools port). SSH sessions take exec_command.",
 	}, s.toolListSessions)
 	s.registerBrowserTools(srv)
+	s.registerNetopsTools(srv)
 	return srv
 }

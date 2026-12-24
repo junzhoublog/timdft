@@ -2668,7 +2668,7 @@
   "shortcut.toggleHistory": "Toggle History Sidebar",
   "shortcut.togglePersonalization": "Toggle Personalization Sidebar",
   "shortcut.toggleCommandSend": "Toggle Command Send Panel",
-  "tools.title": "Tools",
+  "tools.title": "Network Toolbox",
   "tools.jsonFormat": "JSON Format",
   "tools.hashEncode": "Hash & Encode",
   "tools.spaces": "spaces",

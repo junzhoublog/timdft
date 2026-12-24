@@ -1,366 +1,202 @@
 <template>
-  <div ref="toolsTabRef" class="tools-tab-content">
-    <div class="tools-sidebar" :class="{ collapsed: sidebarCollapsed, 'no-anim': !sidebarAnimReady }">
-      <button
-        class="sidebar-collapse-btn"
-        :title="t('settings.toggleSidebar')"
-        @click="sidebarCollapsed = !sidebarCollapsed"
-      >
-        <el-icon><component :is="sidebarCollapsed ? ChevronRight : ChevronLeft" /></el-icon>
-      </button>
-      <div
-        v-for="tool in TOOLS"
-        :key="tool.key"
-        class="tools-category"
-        :class="{ active: activeSubTab === tool.key }"
-        @click="activeSubTab = tool.key"
-      >
-        <el-icon class="category-icon"><component :is="tool.icon" /></el-icon>
-        <span v-if="!sidebarCollapsed" class="category-label">{{ t(tool.labelKey) }}</span>
+  <div class="netops">
+    <aside class="netops-side">
+      <div v-for="t in TOOLS" :key="t.key" class="netops-cat" :class="{ active: active === t.key }" @click="active = t.key">
+        <span class="cat-ic">{{ t.icon }}</span>
+        <span class="cat-label">{{ t.label }}</span>
       </div>
-    </div>
+    </aside>
+    <div class="netops-main">
+      <div class="netops-head">
+        <strong>{{ current.label }}</strong>
+        <span class="desc">{{ current.desc }}</span>
+      </div>
 
-    <div class="tools-panel">
-      <div class="tools-inner">
-        <KeepAlive>
-          <component :is="activeTool.component" />
-        </KeepAlive>
+      <!-- ping -->
+      <div v-if="active === 'ping'" class="pane">
+        <div class="form-row">
+          <input v-model="host" class="inp" placeholder="主机或 IP，如 223.5.5.5" @keydown.enter="run" />
+          <input v-model.number="count" type="number" min="1" max="60" class="inp small" title="次数" />
+          <button class="btn" :disabled="loading" @click="run">Ping</button>
+        </div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <div class="kpi-row">
+              <div class="kpi"><b>{{ fmt(result.lossPct, 1) }}%</b><span>丢包</span></div>
+              <div class="kpi"><b>{{ fmt(result.avgMs, 1) }}</b><span>平均 ms</span></div>
+              <div class="kpi"><b>{{ fmt(result.minMs, 0) }}/{{ fmt(result.maxMs, 0) }}</b><span>最小/最大</span></div>
+              <div class="kpi"><b>{{ fmt(result.jitterMs, 1) }}</b><span>抖动 ms</span></div>
+            </div>
+            <div class="muted">发送 {{ result.sent }} / 收到 {{ result.received }}；RTT：{{ result.rtts?.join(', ') }} ms</div>
+          </template>
+        </ResultPane>
+      </div>
+
+      <!-- tracert -->
+      <div v-else-if="active === 'tracert'" class="pane">
+        <div class="form-row">
+          <input v-model="host" class="inp" placeholder="主机或 IP" @keydown.enter="run" />
+          <button class="btn" :disabled="loading" @click="run">追踪</button>
+        </div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <table class="tbl"><tr><th>TTL</th><th>IP</th><th>说明</th></tr>
+              <tr v-for="h in result.hops" :key="h.ttl"><td>{{ h.ttl }}</td><td>{{ h.ip || '*' }}</td><td class="muted">{{ h.text }}</td></tr>
+            </table>
+            <details><summary>原始输出</summary><pre class="raw">{{ result.output }}</pre></details>
+          </template>
+        </ResultPane>
+      </div>
+
+      <!-- ipcheck -->
+      <div v-else-if="active === 'ipcheck'" class="pane">
+        <div class="form-row">
+          <input v-model="ip" class="inp" placeholder="IP，如 192.168.0.1（网关）" @keydown.enter="run" />
+          <button class="btn" :disabled="loading" @click="run">Ping + ARP</button>
+        </div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <div class="kpi-row">
+              <div class="kpi"><b>{{ result.online ? '在线' : '无应答' }}</b><span>状态</span></div>
+              <div class="kpi"><b>{{ result.mac || '-' }}</b><span>MAC</span></div>
+              <div class="kpi"><b>{{ result.rttMs }}</b><span>RTT ms</span></div>
+            </div>
+            <div class="muted">{{ result.note }}</div>
+          </template>
+        </ResultPane>
+      </div>
+
+      <!-- sessions -->
+      <div v-else-if="active === 'sessions'" class="pane">
+        <div class="form-row"><button class="btn" :disabled="loading" @click="run">统计会话</button></div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <div class="kpi-row">
+              <div class="kpi"><b>{{ result.total }}</b><span>总会话</span></div>
+              <div class="kpi"><b>{{ result.established }}</b><span>已建立</span></div>
+              <div class="kpi"><b>{{ result.listen }}</b><span>监听</span></div>
+              <div class="kpi"><b>{{ result.uniquePids }}</b><span>进程数</span></div>
+            </div>
+            <div class="muted">TIME_WAIT {{ result.timeWait }} · CLOSE_WAIT {{ result.closeWait }} · UDP {{ result.udp }}</div>
+          </template>
+        </ResultPane>
+      </div>
+
+      <!-- wifi -->
+      <div v-else-if="active === 'wifi'" class="pane">
+        <div class="form-row"><button class="btn" :disabled="loading" @click="run">读取 WiFi</button></div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <table class="tbl">
+              <tr><td>SSID</td><td>{{ result.ssid || '-' }}</td></tr>
+              <tr><td>BSSID</td><td>{{ result.bssid || '-' }}</td></tr>
+              <tr><td>信号</td><td>{{ result.signal || '-' }}</td></tr>
+              <tr><td>状态</td><td>{{ result.state || '-' }}</td></tr>
+              <tr><td>无线电类型</td><td>{{ result.radioType || '-' }}</td></tr>
+            </table>
+            <details><summary>原始输出</summary><pre class="raw">{{ result.raw }}</pre></details>
+          </template>
+        </ResultPane>
+      </div>
+
+      <!-- speedtest -->
+      <div v-else class="pane">
+        <div class="form-row">
+          <input v-model="url" class="inp" placeholder="大文件 URL（测速用）" @keydown.enter="run" />
+          <button class="btn" :disabled="loading" @click="run">测速</button>
+        </div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <div class="kpi-row">
+              <div class="kpi"><b>{{ fmt(result.mbps, 1) }}</b><span>Mbps</span></div>
+              <div class="kpi"><b>{{ fmt(result.bytes / 1048576, 2) }}</b><span>MB 下载</span></div>
+              <div class="kpi"><b>{{ fmt(result.seconds, 1) }}</b><span>秒</span></div>
+            </div>
+            <div v-if="result.error" class="err">{{ result.error }}</div>
+          </template>
+        </ResultPane>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onMounted, onUnmounted, ref, type Component } from 'vue'
-import { useI18n } from '../i18n'
+import { computed, h, ref } from 'vue'
 import {
-  CalendarClock, ChevronLeft, ChevronRight, Clock, Dices, FileBraces, FileCode,
-  Hash, KeySquare, Languages, Link, Regex,
-} from '@lucide/vue'
-import JsonTool from './tools/JsonTool.vue'
-import HashTool from './tools/HashTool.vue'
-import UrlTool from './tools/UrlTool.vue'
-import JwtTool from './tools/JwtTool.vue'
-import TimestampTool from './tools/TimestampTool.vue'
-import CronTool from './tools/CronTool.vue'
-import UuidTool from './tools/UuidTool.vue'
-import RegexTool from './tools/RegexTool.vue'
-import YamlTool from './tools/YamlTool.vue'
-import TranslateTool from './tools/TranslateTool.vue'
+  NetopsPing, NetopsTracert, NetopsIPCheck, NetopsSessions, NetopsWifi, NetopsSpeedtest,
+} from '../../bindings/github.com/junzhoublog/timdft/app'
 
-const { t } = useI18n()
-
-interface ToolEntry {
-  key: string
-  labelKey: string
-  icon: Component
-  component: Component
-}
-
-const TOOLS: ToolEntry[] = [
-  { key: 'json', labelKey: 'tools.jsonFormat', icon: FileBraces, component: JsonTool },
-  { key: 'hash', labelKey: 'tools.hashEncode', icon: Hash, component: HashTool },
-  { key: 'url', labelKey: 'tools.url', icon: Link, component: UrlTool },
-  { key: 'jwt', labelKey: 'tools.jwt', icon: KeySquare, component: JwtTool },
-  { key: 'timestamp', labelKey: 'tools.timestamp', icon: Clock, component: TimestampTool },
-  { key: 'cron', labelKey: 'tools.cron', icon: CalendarClock, component: CronTool },
-  { key: 'uuid', labelKey: 'tools.uuid', icon: Dices, component: UuidTool },
-  { key: 'regex', labelKey: 'tools.regex', icon: Regex, component: RegexTool },
-  { key: 'yaml', labelKey: 'tools.yaml', icon: FileCode, component: YamlTool },
-  { key: 'translate', labelKey: 'tools.translate', icon: Languages, component: TranslateTool },
+const TOOLS = [
+  { key: 'ping', label: 'Ping 连通性', icon: '⇄', desc: '丢包 / 时延 / 抖动' },
+  { key: 'tracert', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径' },
+  { key: 'ipcheck', label: 'IP 占用检测', icon: '⌁', desc: 'Ping + SendARP' },
+  { key: 'sessions', label: '会话统计', icon: '≣', desc: '本机 TCP/UDP 会话' },
+  { key: 'wifi', label: 'WiFi 信息', icon: '⌁', desc: 'SSID / BSSID / 信号' },
+  { key: 'speedtest', label: '网速测试', icon: '↓', desc: 'HTTP 下载吞吐' },
 ]
+const active = ref('ping')
+const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
 
-const activeSubTab = ref('json')
-const activeTool = computed(() => TOOLS.find(tl => tl.key === activeSubTab.value) ?? TOOLS[0])
+const host = ref('223.5.5.5')
+const count = ref(4)
+const ip = ref('192.168.0.1')
+const url = ref('https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso')
+const loading = ref(false)
+const error = ref('')
+const result = ref<any>(null)
 
-// Auto-collapse mirrors the settings page: below the width where the expanded
-// sidebar (~13rem) plus a usable tool pane (~31rem) fit, collapse to icons.
-const toolsTabRef = ref<HTMLElement>()
-const sidebarCollapsed = ref(false)
-const sidebarAnimReady = ref(false)
+const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
 
-function updateSidebarCollapse() {
-  const el = toolsTabRef.value
-  if (!el) return
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-  sidebarCollapsed.value = el.clientWidth < 44 * rem
+async function run() {
+  loading.value = true
+  error.value = ''
+  result.value = null
+  try {
+    switch (active.value) {
+      case 'ping': result.value = await NetopsPing(host.value.trim(), count.value); break
+      case 'tracert': result.value = await NetopsTracert(host.value.trim()); break
+      case 'ipcheck': result.value = await NetopsIPCheck(ip.value.trim()); break
+      case 'sessions': result.value = await NetopsSessions(); break
+      case 'wifi': result.value = await NetopsWifi(); break
+      case 'speedtest': result.value = await NetopsSpeedtest(url.value.trim()); break
+    }
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+  } finally {
+    loading.value = false
+  }
 }
 
-let sidebarResizeObserver: ResizeObserver | null = null
-
-onMounted(() => {
-  updateSidebarCollapse()
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => sidebarAnimReady.value = true)
-  })
-  if (toolsTabRef.value) {
-    sidebarResizeObserver = new ResizeObserver(updateSidebarCollapse)
-    sidebarResizeObserver.observe(toolsTabRef.value)
-  }
-})
-
-onUnmounted(() => {
-  sidebarResizeObserver?.disconnect()
-  sidebarResizeObserver = null
-})
-
-// Re-activation re-attaches the DOM and can flip the collapsed decision while
-// the width transition is enabled; suppress the transition for one frame so
-// the correction lands instantly.
-onActivated(() => {
-  sidebarAnimReady.value = false
-  updateSidebarCollapse()
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => sidebarAnimReady.value = true)
-  })
-})
+// Small presentational wrapper for result area (loading / error / empty).
+const ResultPane = (props: any, { slots }: any) => {
+  if (props.loading) return h('div', { class: 'muted' }, '执行中…')
+  if (props.error) return h('div', { class: 'err' }, props.error)
+  if (props.empty) return h('div', { class: 'muted' }, '输入目标后点击执行')
+  return h('div', slots.default?.())
+}
 </script>
 
 <style scoped>
-.tools-tab-content {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  background: var(--bg-base);
-  color: var(--text-primary);
-}
-
-.tools-sidebar {
-  width: 11.25rem;
-  flex-shrink: 0;
-  margin-left: 1.25rem;
-  margin-right: 0.625rem;
-  padding: 1rem 0;
-  border-right: 1px solid var(--border-hover);
-  transition: width 0.15s ease;
-  /* Scroll independently when the window is too short for every tool */
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.sidebar-collapse-btn {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin: 0 0.5rem 0.5rem;
-  margin-left: auto;
-  padding: 0;
-  background: var(--bg-base);
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  transition: all 0.12s ease;
-}
-
-.sidebar-collapse-btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.tools-sidebar.no-anim,
-.tools-sidebar.no-anim .tools-category,
-.tools-sidebar.no-anim .sidebar-collapse-btn {
-  transition: none;
-}
-
-.tools-sidebar.collapsed {
-  width: 3.5rem;
-  margin-left: 0.625rem;
-  margin-right: 0.375rem;
-}
-
-.tools-sidebar.collapsed .sidebar-collapse-btn {
-  margin-left: auto;
-}
-
-.tools-sidebar.collapsed .tools-category {
-  justify-content: center;
-  padding: 0.625rem 0.5rem;
-  margin: 0 0.375rem;
-  gap: 0;
-}
-
-.tools-category {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.625rem 1rem;
-  margin: 0 0.5rem;
-  font-size: 0.8125rem;
-  font-family: var(--font-ui);
-  user-select: none;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  border-radius: var(--radius-sm);
-  transition: all 0.12s ease;
-  border-left: 0.1875rem solid transparent;
-  cursor: pointer;
-}
-
-.tools-category:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.tools-category.active {
-  background: var(--accent-subtle);
-  color: var(--accent);
-  border-left-color: var(--accent);
-  backdrop-filter: blur(0.5rem);
-}
-
-.category-icon {
-  font-size: 1rem;
-}
-
-.category-label {
-  line-height: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tools-panel {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-}
-
-.tools-inner {
-  max-width: 960px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 1.25rem 1.5rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Common layout + control styles for the per-tool subcomponents. Token
-   spans and child-element markup come from runtime/v-html (no scope
-   attribute), so everything reachable from child components uses :deep(). */
-.tools-inner :deep(.pane) {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.tools-inner :deep(.pane-toolbar) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.tools-inner :deep(.toolbar-actions) {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.tools-inner :deep(.pane-subtoolbar),
-.tools-inner :deep(.encode-header) {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.tools-inner :deep(.pane-subtoolbar) {
-  justify-content: space-between;
-}
-
-.tools-inner :deep(.pane-label) {
-  font-size: 0.8125rem;
-  color: var(--text-secondary, #909399);
-}
-
-.tools-inner :deep(.mono-input textarea) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8125rem;
-}
-
-.tools-inner :deep(.error-line) {
-  font-size: 0.8125rem;
-  color: var(--el-color-danger);
-  word-break: break-word;
-}
-
-.tools-inner :deep(.hash-list) {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
-.tools-inner :deep(.hash-row) {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 6px;
-  background: var(--bg-raised, var(--bg-elevated, rgba(144, 147, 153, 0.08)));
-}
-
-.tools-inner :deep(.hash-row.single) {
-  justify-content: space-between;
-}
-
-.tools-inner :deep(.hash-name) {
-  flex: 0 0 5.5rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.tools-inner :deep(.hash-value) {
-  flex: 1;
-  min-width: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8125rem;
-  word-break: break-all;
-  white-space: pre-wrap;
-}
-
-.tools-inner :deep(.hash-value.is-error) {
-  color: var(--el-color-danger);
-}
-
-.tools-inner :deep(.encode-kind) {
-  width: 8.5rem;
-}
-
-.tools-inner :deep(.json-output) {
-  margin: 0;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--border-color, rgba(144, 147, 153, 0.3));
-  border-radius: 6px;
-  min-height: 12rem;
-  max-height: 32rem;
-  overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.8125rem;
-  line-height: 1.55;
-  white-space: pre;
-  user-select: text;
-  --json-key: #79b8ff;
-  --json-string: #9ece6a;
-  --json-number: #d19a66;
-  --json-bool: #c678dd;
-  --json-null: #56b6c2;
-}
-
-[data-theme="light"] .tools-inner :deep(.json-output) {
-  --json-key: #0550ae;
-  --json-string: #116329;
-  --json-number: #953800;
-  --json-bool: #8250df;
-  --json-null: #0f7d87;
-}
-
-.tools-inner :deep(.json-output .tok-key) { color: var(--json-key); }
-.tools-inner :deep(.json-output .tok-string) { color: var(--json-string); }
-.tools-inner :deep(.json-output .tok-number) { color: var(--json-number); }
-.tools-inner :deep(.json-output .tok-bool) { color: var(--json-bool); }
-.tools-inner :deep(.json-output .tok-null) { color: var(--json-null); }
+.netops { display: flex; height: 100%; min-height: 0; }
+.netops-side { width: 148px; border-right: 1px solid var(--el-border-color, rgba(127,127,127,.25)); padding: 8px 4px; overflow-y: auto; flex: 0 0 auto; }
+.netops-cat { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.netops-cat.active { background: var(--el-color-primary-light-9, rgba(64,158,255,.12)); color: var(--el-color-primary, #409eff); font-weight: 600; }
+.cat-ic { width: 16px; text-align: center; opacity: .8; }
+.netops-main { flex: 1; min-width: 0; padding: 14px 18px; overflow-y: auto; }
+.netops-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.netops-head .desc { font-size: 12px; opacity: .6; }
+.form-row { display: flex; gap: 8px; margin-bottom: 14px; }
+.inp { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--el-border-color, rgba(127,127,127,.35)); border-radius: 6px; background: var(--el-fill-color-blank, transparent); color: inherit; }
+.inp.small { max-width: 90px; }
+.btn { padding: 6px 16px; border: 1px solid var(--el-color-primary, #409eff); background: var(--el-color-primary, #409eff); color: #fff; border-radius: 6px; cursor: pointer; }
+.btn:disabled { opacity: .6; cursor: default; }
+.kpi-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 12px; }
+.kpi { display: flex; flex-direction: column; }
+.kpi b { font-size: 18px; }
+.kpi span { font-size: 11px; opacity: .6; }
+.tbl { border-collapse: collapse; width: 100%; font-size: 12px; }
+.tbl th, .tbl td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,.15)); }
+.muted { opacity: .65; font-size: 12px; }
+.err { color: var(--el-color-danger, #f56c6c); font-size: 12px; }
+.raw { max-height: 260px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
 </style>
