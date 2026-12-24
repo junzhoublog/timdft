@@ -49,7 +49,7 @@
       </div>
 
       <!-- advanced 0-10 via embedded common-netops-toolbox CLI -->
-      <div v-else-if="isPS(active)" class="pane">
+      <div v-else-if="isPS" class="pane">
         <div class="form-row">
           <input v-model="advTarget" class="inp" :placeholder="current.targetHint || '目标（可空）'" @keydown.enter="run" />
           <input v-model="advExtra" class="inp" :placeholder="current.extraHint || '附加参数（可空）'" @keydown.enter="run" />
