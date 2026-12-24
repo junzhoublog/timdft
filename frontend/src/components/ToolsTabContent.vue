@@ -41,6 +41,17 @@
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
+            <div class="kpi-row">
+              <div class="kpi"><b>{{ (result.hops || []).length }}</b><span>跳数</span></div>
+              <div class="kpi"><b>{{ traceAvg }}</b><span>平均 ms</span></div>
+            </div>
+            <svg viewBox="0 0 300 90" class="bars" v-if="traceBars.length">
+              <line x1="20" y1="80" x2="295" y2="80" stroke="currentColor" stroke-opacity=".3" />
+              <g v-for="(b, i) in traceBars" :key="i">
+                <rect :x="24 + i * 14" :y="80 - b.h" width="9" :height="b.h" fill="currentColor" fill-opacity=".65" />
+                <text :x="28 + i * 14" y="88" font-size="6" text-anchor="middle" fill="currentColor" fill-opacity=".5">{{ b.ttl }}</text>
+              </g>
+            </svg>
             <table class="tbl"><tr><th>TTL</th><th>IP</th><th>说明</th></tr>
               <tr v-for="h in result.hops" :key="h.ttl"><td>{{ h.ttl }}</td><td>{{ h.ip || '*' }}</td><td class="muted">{{ h.text }}</td></tr>
             </table>
@@ -124,6 +135,9 @@ const psPorts = ref('')
 const psResults = ref<any[]>([])
 
 const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
+const traceRtts = computed(() => (result.value?.hops || []).map((h: any) => { const m = (h.text || '').match(/(\d+)\s*ms/); return m ? parseInt(m[1]) : null }).filter((x: any) => x !== null))
+const traceAvg = computed(() => traceRtts.value.length ? Math.round(traceRtts.value.reduce((a: number, b: number) => a + b, 0) / traceRtts.value.length) : '-')
+const traceBars = computed(() => { const hs = (result.value?.hops || []).slice(0, 20); const max = Math.max(1, ...traceRtts.value); return hs.map((h: any, i: number) => { const m = (h.text || '').match(/(\d+)\s*ms/); const v = m ? parseInt(m[1]) : 0; return { ttl: h.ttl, h: Math.max(2, Math.round(70 * v / max)) } }) })
 
 async function run() {
   loading.value = true
