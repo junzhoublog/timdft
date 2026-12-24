@@ -72,20 +72,41 @@
         </ResultPane>
       </div>
 
-      <!-- speedtest -->
-      <div v-else class="pane">
+      <!-- 外网测速 -->
+      <div v-else-if="active === 'speedwan'" class="pane">
         <div class="form-row">
-          <input v-model="url" class="inp" placeholder="大文件 URL（测速用）" @keydown.enter="run" />
+          <input v-model="wanUrl" class="inp grow" placeholder="测速 URL（留空=国内镜像 CDN）" @keydown.enter="run" />
           <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
             <div class="kpi-row">
-              <div class="kpi"><b>{{ fmt(result.mbps, 1) }}</b><span>Mbps</span></div>
-              <div class="kpi"><b>{{ fmt(result.bytes / 1048576, 2) }}</b><span>MB 下载</span></div>
-              <div class="kpi"><b>{{ fmt(result.seconds, 1) }}</b><span>秒</span></div>
+              <div class="kpi"><b class="ok">{{ kvNum('down_mbps') }}</b><span>下载 Mbps</span></div>
+              <div class="kpi"><b>{{ kvNum('up_mbps') }}</b><span>上传 Mbps</span></div>
+              <div class="kpi"><b>{{ result.kv?.download_node || '—' }}</b><span>节点</span></div>
             </div>
-            <div v-if="result.error" class="err">{{ result.error }}</div>
+            <PsResult :action="'speed'" :result="result" />
+          </template>
+        </ResultPane>
+      </div>
+
+      <!-- 内网测速 -->
+      <div v-else-if="active === 'speedlan'" class="pane">
+        <div class="form-row">
+          <input v-model="lanServer" class="inp" placeholder="对端 IP（需先运行 lanserver/iperf3 -s）" @keydown.enter="run" />
+          <input v-model.number="lanPort" type="number" class="inp small" title="端口" />
+          <input v-model.number="lanDuration" type="number" class="inp small" title="秒" />
+          <input v-model.number="lanStreams" type="number" class="inp small" title="流数" />
+          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
+        </div>
+        <div class="muted">对端先运行：netops.ps1 lanserver（或 iperf3 -s）；本机再测。</div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <div class="kpi-row">
+              <div class="kpi"><b class="ok">{{ kvNum('down_mbps') }}</b><span>下载 Mbps</span></div>
+              <div class="kpi"><b>{{ kvNum('up_mbps') }}</b><span>上传 Mbps</span></div>
+            </div>
+            <PsResult :action="'speed'" :result="result" />
           </template>
         </ResultPane>
       </div>
@@ -96,7 +117,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsTracert, NetopsWifi, NetopsSpeedtest, NetopsPSRun, NetopsPortScan,
+  NetopsTracert, NetopsWifi, NetopsPSRun, NetopsPortScan,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
@@ -110,7 +131,8 @@ const TOOLS = [
   { key: 'loop', label: '单独环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
   { key: 'conflict', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + 快照 / 网关冒充', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
   { key: 'dhcp', label: 'DHCP 检测', icon: '⌘', desc: 'Offer / 私接小路由', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
-  { key: 'speedtest', label: '网速测试', icon: '↓', desc: 'HTTP 下载吞吐', btn: '开始测速' },
+  { key: 'speedwan', label: '外网测速', icon: '↓', desc: '公网 CDN 下载/上传', action: 'speed', btn: '开始测速' },
+  { key: 'speedlan', label: '内网测速', icon: '⇄', desc: 'iperf3/内置打流 对端', action: 'speed', btn: '开始测速' },
   { key: 'session', label: '会话测试', icon: '≣', desc: '会话统计 / 最大应用连接数', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
   { key: 'port', label: '终端端口', icon: '⤴', desc: 'LLDP/CDP 邻居与交换机端口', action: 'port', btn: '开始定位', targetHint: '（留空）', extraHint: '-Wait 40' },
   { key: 'wifi', label: 'WiFi 分析', icon: '⌁', desc: 'SSID / BSSID / 信号 / 信道', btn: '读取 WiFi' },
@@ -133,6 +155,12 @@ const advExtra = ref('')
 const psHost = ref('192.168.0.1')
 const psPorts = ref('')
 const psResults = ref<any[]>([])
+const wanUrl = ref('')
+const lanServer = ref('')
+const lanPort = ref(9527)
+const lanDuration = ref(8)
+const lanStreams = ref(4)
+const kvNum = (k: string) => { const v = result.value?.kv?.[k]; return v === undefined || v === '' || v === 'skipped' ? '—' : v }
 
 const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
 const traceRtts = computed(() => (result.value?.hops || []).map((h: any) => { const m = (h.text || '').match(/(\d+)\s*ms/); return m ? parseInt(m[1]) : null }).filter((x: any) => x !== null))
@@ -150,9 +178,10 @@ async function run() {
     }
     switch (active.value) {
       case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), 1500); result.value = psResults.value; break
+      case 'speedwan': result.value = await NetopsPSRun('speed', '', wanUrl.value.trim() ? '-SpeedUrl ' + wanUrl.value.trim() : ''); break
+      case 'speedlan': result.value = await NetopsPSRun('speed', lanServer.value.trim(), `-Duration ${lanDuration.value} -Streams ${lanStreams.value} -LanPort ${lanPort.value}`); break
       case 'tracert': result.value = await NetopsTracert(host.value.trim()); break
       case 'wifi': result.value = await NetopsWifi(); break
-      case 'speedtest': result.value = await NetopsSpeedtest(url.value.trim()); break
     }
   } catch (e: any) {
     error.value = e?.message || String(e)
