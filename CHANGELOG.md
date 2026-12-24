@@ -8,6 +8,7 @@
 - 后端 `backend/netops`：ICMP ping（丢包/时延/抖动）、tracert 路由追踪、IP 占用检测（Ping+SendARP）、本机 TCP/UDP 会话统计、WiFi 接口信息、HTTP 下载测速；附冒烟测试。
 - 前端「工具箱」改为网络工具箱（ToolsTabContent 重写），旧 JSON/哈希/JWT/Cron/正则/YAML/翻译组件已移除。
 - MCP 工具 `timdft_netops_ping/tracert/ipcheck/sessions/wifi/speedtest`，注册到 MCP Server 与内置 AI InternalToolServer，配置/排障时可由模型按描述自动调用（写操作走 gateExec）。
+- **0-10 全量能力**：内嵌 common-netops-toolbox 的 `netops.ps1`（随 exe 分发、释放到数据目录），覆盖 网络扫描、ping（含 TCP ping）、追路由（可 Geo）、环路启发式、IP 冲突/网关冒充、DHCP/私接小路由、网速（公网/内网）、会话与最大应用连接数、交换机端口 LLDP/CDP 定位、WiFi 分析、摄像头 ONVIF/品牌/快照，另有 MTU 与 MAC OUI 查询；前端对应面板、MCP 通用入口 `timdft_netops_run`（含 Confirm 的写操作按写级审批）。Npcap 依赖项（环路/DHCP/LLDP）在未装 Npcap 时按脚本提示安装。
 
 ## v1.5.18（2026-12-22）
 
