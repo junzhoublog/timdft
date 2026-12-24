@@ -99,6 +99,22 @@
         </ResultPane>
       </div>
 
+      <!-- advanced 0-10 via embedded common-netops-toolbox CLI -->
+      <div v-else-if="isPS(active)" class="pane">
+        <div class="form-row">
+          <input v-model="advTarget" class="inp" :placeholder="current.targetHint || '目标（可空）'" @keydown.enter="run" />
+          <input v-model="advExtra" class="inp" :placeholder="current.extraHint || '附加参数（可空）'" @keydown.enter="run" />
+          <button class="btn" :disabled="loading" @click="run">执行</button>
+        </div>
+        <ResultPane :loading="loading" :error="error" :empty="!result">
+          <template v-if="result">
+            <div v-if="result.error" class="err">{{ result.error }}</div>
+            <table class="tbl"><tr v-for="(v, k) in result.kv" :key="k"><td class="muted">{{ k }}</td><td>{{ v }}</td></tr></table>
+            <details><summary>原始输出</summary><pre class="raw">{{ result.raw }}</pre></details>
+          </template>
+        </ResultPane>
+      </div>
+
       <!-- speedtest -->
       <div v-else class="pane">
         <div class="form-row">
@@ -123,7 +139,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsPing, NetopsTracert, NetopsIPCheck, NetopsSessions, NetopsWifi, NetopsSpeedtest,
+  NetopsPing, NetopsTracert, NetopsIPCheck, NetopsSessions, NetopsWifi, NetopsSpeedtest, NetopsPSRun,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 const TOOLS = [
@@ -133,8 +149,19 @@ const TOOLS = [
   { key: 'sessions', label: '会话统计', icon: '≣', desc: '本机 TCP/UDP 会话' },
   { key: 'wifi', label: 'WiFi 信息', icon: '⌁', desc: 'SSID / BSSID / 信号' },
   { key: 'speedtest', label: '网速测试', icon: '↓', desc: 'HTTP 下载吞吐' },
+  { key: 'scan', label: '网络扫描', icon: '⌕', desc: '主机/端口/HTTP 指纹', action: 'scan', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
+  { key: 'loop', label: '环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', targetHint: '（留空）', extraHint: '-Duration 6' },
+  { key: 'conflict', label: 'IP 冲突/网关冒充', icon: '⚠', desc: 'SendARP + 快照', action: 'conflict', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
+  { key: 'dhcp', label: 'DHCP/私接路由', icon: '⌘', desc: 'Offer/非法 DHCP', action: 'dhcp', targetHint: '（留空）', extraHint: '（留空）' },
+  { key: 'port', label: '交换机端口定位', icon: '⤴', desc: 'LLDP/CDP 邻居', action: 'port', targetHint: '（留空）', extraHint: '-Wait 40' },
+  { key: 'camera', label: '摄像头扫描', icon: '◉', desc: 'ONVIF/品牌/快照', action: 'camera', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
+  { key: 'session', label: '最大应用连接数', icon: '≣', desc: '递增并发探测', action: 'session', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
+  { key: 'mtu', label: 'MTU 探测', icon: '⇅', desc: 'DF 位二分路径 MTU', action: 'mtu', targetHint: '主机/IP', extraHint: '（留空）' },
+  { key: 'mac', label: 'MAC 厂商查询', icon: '⌗', desc: 'OUI 离线查询', action: 'mac', targetHint: 'MAC 或前 6 位 OUI', extraHint: '（留空）' },
 ]
 const active = ref('ping')
+const isPS = computed(() => PS_ACTIONS.has(active.value))
+const PS_ACTIONS = new Set(['scan', 'loop', 'conflict', 'dhcp', 'port', 'camera', 'session', 'mtu', 'mac'])
 const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
 
 const host = ref('223.5.5.5')
@@ -144,6 +171,8 @@ const url = ref('https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
+const advTarget = ref('')
+const advExtra = ref('')
 
 const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
 
@@ -152,6 +181,10 @@ async function run() {
   error.value = ''
   result.value = null
   try {
+    if (isPS.value) {
+      result.value = await NetopsPSRun(current.value.action || active.value, advTarget.value.trim(), advExtra.value.trim())
+      return
+    }
     switch (active.value) {
       case 'ping': result.value = await NetopsPing(host.value.trim(), count.value); break
       case 'tracert': result.value = await NetopsTracert(host.value.trim()); break

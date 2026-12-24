@@ -114,6 +114,9 @@ type Env struct {
 	// Netops is the network maintenance toolbox implementation shared by the
 	// UI panel and the timdft_netops_* tools. nil disables the toolset.
 	Netops *netops.Service
+	// NetopsPSRun runs the full 0-10 CLI (common-netops-toolbox script) and
+	// returns parsed key=value output. nil disables timdft_netops_run.
+	NetopsPSRun func(action, target, extra string) netops.PSResult
 	// ResolveToken resolves a token hash to its client name, re-reading
 	// persisted tokens when the file changed (so tokens written elsewhere
 	// take effect without a restart). "" = unknown token. When nil, the
