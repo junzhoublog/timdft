@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -70,19 +71,54 @@ func (s *Service) RunPS(dataDir, action, target, extra string) PSResult {
 	b, err := cmd.CombinedOutput()
 	text := decodeBytes(b)
 	out.Raw = text
+	out.KV = parsePSKV(text)
+	if err != nil {
+		out.Error = err.Error()
+	}
+	return out
+}
+
+// psKVRe matches `key=` tokens at line start or after whitespace, so a URL
+// query string inside a value is not mistaken for a new key.
+var psKVRe = regexp.MustCompile(`(?:^|\s)([A-Za-z_][A-Za-z0-9_]*)=`)
+
+// parsePSKV extracts every key=value pair from the CLI output. Lines look like
+// `[speed] down_mbps=72.1 up_mbps=skipped download_node=tencent-mirror (note)`;
+// taking everything before the first '=' as the key (the old behaviour) lost
+// every field but a bogus "[speed] down_mbps" one.
+func parsePSKV(text string) map[string]string {
+	kv := map[string]string{}
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(strings.TrimRight(line, "\r"))
 		if line == "" {
 			continue
 		}
-		if i := strings.Index(line, "="); i > 0 {
-			out.KV[line[:i]] = strings.TrimSpace(line[i+1:])
+		if strings.HasPrefix(line, "[") {
+			if j := strings.Index(line, "]"); j > 0 && j <= 24 {
+				line = strings.TrimSpace(line[j+1:])
+			}
+		}
+		ms := psKVRe.FindAllStringSubmatchIndex(line, -1)
+		for i, m := range ms {
+			key := line[m[2]:m[3]]
+			end := len(line)
+			if i+1 < len(ms) {
+				end = ms[i+1][0]
+			}
+			val := strings.TrimSpace(line[m[1]:end])
+			if i == len(ms)-1 {
+				for _, sep := range []string{" (", "（"} {
+					if k := strings.Index(val, sep); k > 0 {
+						val = strings.TrimSpace(val[:k])
+					}
+				}
+			}
+			if val != "" {
+				kv[key] = val
+			}
 		}
 	}
-	if err != nil {
-		out.Error = err.Error()
-	}
-	return out
+	return kv
 }
 
 // PSRun helpers live in the App layer (app_netops.go) to avoid a backend/main

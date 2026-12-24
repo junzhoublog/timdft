@@ -6,7 +6,7 @@
 
     <div class="pt-form">
       <label>目标</label>
-      <input v-model="target" class="inp grow" placeholder="223.5.5.5" />
+      <input v-model="target" class="inp grow" :placeholder="targetHint" />
       <template v-if="tab !== 'tcp'">
         <label>次数</label><input v-model.number="count" type="number" class="inp num" :disabled="tab === 'cont'" />
       </template>
@@ -28,6 +28,9 @@
       <button v-for="q in quick" :key="q.ip" class="chip" @click="target = q.ip">{{ q.label }}</button>
     </div>
 
+    <div v-if="isMulti" class="pt-hint">{{ tab === 'batch' ? '批量 Ping：多个目标用逗号 / 空格 / 分号分隔，最多 256 个。' : '网段 Ping：填写 CIDR（如 192.168.0.0/24），自动展开网段内主机，最多 256 个。' }}</div>
+
+    <template v-if="!isMulti">
     <div class="pt-kpis">
       <div class="kpi"><span>发送</span><b>{{ st.sent }}</b></div>
       <div class="kpi"><span>接收</span><b class="ok">{{ st.received }}</b></div>
@@ -90,16 +93,37 @@
         <pre class="log">{{ (st.log || []).join('\n') || '等待…' }}</pre>
       </div>
     </div>
+    </template>
+
+    <template v-else>
+      <div v-if="loading2" class="muted">扫描中…</div>
+      <div v-else-if="multiResults.length" class="pt-multi">
+        <div class="pt-kpis">
+          <div class="kpi"><span>主机数</span><b>{{ multiResults.length }}</b></div>
+          <div class="kpi"><span>存活</span><b class="ok">{{ multiResults.filter(r => r.alive).length }}</b></div>
+          <div class="kpi"><span>平均丢包</span><b>{{ fmt(multiResults.reduce((a, r) => a + r.lossPct, 0) / multiResults.length, 1) }}%</b></div>
+        </div>
+        <table class="tbl">
+          <tr><th>目标</th><th>发送/接收</th><th>丢包%</th><th>平均ms</th><th>最小/最大</th><th>抖动</th><th>状态</th></tr>
+          <tr v-for="r in multiResults" :key="r.target">
+            <td>{{ r.target }}</td><td>{{ r.sent }}/{{ r.received }}</td><td>{{ fmt(r.lossPct, 0) }}</td><td>{{ fmt(r.avgMs, 0) }}</td><td>{{ fmt(r.minMs, 0) }}/{{ fmt(r.maxMs, 0) }}</td><td>{{ fmt(r.jitterMs, 0) }}</td><td :class="r.alive ? 'ok' : 'muted'">{{ r.alive ? '存活' : '离线' }}</td>
+          </tr>
+        </table>
+      </div>
+      <div v-else class="muted">输入目标后开始</div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
-import { NetopsPingStart, NetopsPingStatus, NetopsPingStop } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { NetopsPingStart, NetopsPingStatus, NetopsPingStop, NetopsPingMulti } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 const tabs = [
   { key: 'single', label: '单个 Ping' },
   { key: 'cont', label: '持续 Ping' },
+  { key: 'batch', label: '批量 Ping' },
+  { key: 'subnet', label: '网段 Ping' },
   { key: 'tcp', label: 'TCP Ping' },
 ]
 const quick = [
@@ -115,6 +139,9 @@ const timeout = ref(3000)
 const size = ref(32)
 const tcpPort = ref(443)
 const jobId = ref('')
+const multiResults = ref<any[]>([])
+const isMulti = computed(() => tab.value === 'batch' || tab.value === 'subnet')
+const targetHint = computed(() => (tab.value === 'batch' ? '192.168.0.1,192.168.0.10,192.168.0.20' : tab.value === 'subnet' ? '192.168.0.0/24' : tab.value === 'tcp' ? '192.168.0.1' : '223.5.5.5'))
 const st = ref<any>({ sent: 0, received: 0, lossPct: 0, minMs: 0, maxMs: 0, avgMs: 0, jitterMs: 0, running: false, samples: [], log: [] })
 let timer: any = null
 
@@ -155,6 +182,12 @@ async function poll() {
 }
 async function start() {
   clear()
+  if (isMulti.value) {
+    loading2.value = true
+    multiResults.value = await NetopsPingMulti(target.value.trim(), count.value, timeout.value, size.value)
+    loading2.value = false
+    return
+  }
   const c = tab.value === 'cont' ? 0 : count.value
   const port = tab.value === 'tcp' ? tcpPort.value : 0
   jobId.value = await NetopsPingStart(target.value.trim(), c, 1000, timeout.value, size.value, port)
@@ -162,11 +195,13 @@ async function start() {
   timer = setInterval(poll, 500)
   poll()
 }
+const loading2 = ref(false)
 function stop() { if (jobId.value) NetopsPingStop(jobId.value) }
 function clear() {
   if (timer) { clearInterval(timer); timer = null }
   if (jobId.value) NetopsPingStop(jobId.value)
   jobId.value = ''
+  multiResults.value = []
   st.value = { sent: 0, received: 0, lossPct: 0, minMs: 0, maxMs: 0, avgMs: 0, jitterMs: 0, running: false, samples: [], log: [] }
 }
 function exportCsv() {
@@ -183,6 +218,11 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 </script>
 
 <style scoped>
+.pt-multi { display: flex; flex-direction: column; gap: 12px; }
+.pt-hint { font-size: 11px; opacity: .65; margin-top: -4px; }
+.tbl { border-collapse: collapse; width: 100%; font-size: 12px; }
+.tbl th, .tbl td { padding: 4px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,.15)); text-align: left; }
+.ok { color: var(--el-color-success, #10b981); }
 .pt { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow-y: auto; }
 .pt-tabs { display: flex; gap: 6px; }
 .pt-tab { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--el-border-color, rgba(127,127,127,.3)); background: transparent; color: inherit; cursor: pointer; }

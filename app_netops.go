@@ -15,6 +15,16 @@ func (a *App) NetopsTracert(target string) netops.TracertResult {
 	return netopsSvc.Tracert(target)
 }
 
+// NetopsTracertEx traceroute with hop/timeout limits and optional 归属地 lookup.
+func (a *App) NetopsTracertEx(target string, maxHops, timeoutMs int, geo bool) netops.TracertResult {
+	return netopsSvc.TracertEx(target, maxHops, timeoutMs, geo)
+}
+
+// NetopsGeo resolves 归属地/ISP/AS for one IP (local IPs need no network).
+func (a *App) NetopsGeo(ip string) netops.GeoInfo {
+	return netopsSvc.Geo(ip)
+}
+
 func (a *App) NetopsIPCheck(ip string) netops.IPCheckResult {
 	return netopsSvc.IPCheck(ip)
 }
@@ -61,6 +71,11 @@ func (a *App) NetopsPingStatus(id string) netops.PingState {
 
 func (a *App) NetopsPingStop(id string) {
 	netopsSvc.PingStop(id)
+}
+
+// NetopsPingMulti batch/subnet ping summaries.
+func (a *App) NetopsPingMulti(targets string, count, timeoutMs, sizeBytes int) []netops.HostPingSummary {
+	return netopsSvc.PingMulti(targets, count, timeoutMs, sizeBytes)
 }
 
 // NetopsWakeOnLan sends a WOL magic packet (远程唤醒).

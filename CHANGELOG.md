@@ -4,11 +4,37 @@
 
 ## v1.5.19（2026-12-24）
 
-新增「网络工具箱」板块（替换原开发者工具箱），人工可操作 + 内置 AI 与外接 MCP 同源调用：
-- 后端 `backend/netops`：ICMP ping（丢包/时延/抖动）、tracert 路由追踪、IP 占用检测（Ping+SendARP）、本机 TCP/UDP 会话统计、WiFi 接口信息、HTTP 下载测速；附冒烟测试。
-- 前端「工具箱」改为网络工具箱（ToolsTabContent 重写），旧 JSON/哈希/JWT/Cron/正则/YAML/翻译组件已移除。
-- MCP 工具 `timdft_netops_ping/tracert/ipcheck/sessions/wifi/speedtest`，注册到 MCP Server 与内置 AI InternalToolServer，配置/排障时可由模型按描述自动调用（写操作走 gateExec）。
-- **0-10 全量能力**：内嵌 common-netops-toolbox 的 `netops.ps1`（随 exe 分发、释放到数据目录），覆盖 网络扫描、ping（含 TCP ping）、追路由（可 Geo）、环路启发式、IP 冲突/网关冒充、DHCP/私接小路由、网速（公网/内网）、会话与最大应用连接数、交换机端口 LLDP/CDP 定位、WiFi 分析、摄像头 ONVIF/品牌/快照，另有 MTU 与 MAC OUI 查询；前端对应面板、MCP 通用入口 `timdft_netops_run`（含 Confirm 的写操作按写级审批）。Npcap 依赖项（环路/DHCP/LLDP）在未装 Npcap 时按脚本提示安装。
+新增「网络工具箱」板块（替换原开发者工具箱），并对齐参考程序《网络测试工具箱》的界面与能力；人工可操作 + 内置 AI 与外接 MCP 同源调用。
+
+**结构**
+- 工具箱改为 **6 分组 23 功能**：诊断检测（Ping 测试 / 路由追踪 / 端口扫描 / 主机发现 / 终端端口）、故障检测（单独环路检测 / DHCP 检测 / IP 冲突检测）、速度测试（外网测速 / 内网测速 / 会话测试）、无线和监控（WiFi 分析 / 摄像头扫描）、实用工具（子网计算 / IP 信息检测 / MAC 地址 / WiFi 密码 / 路由表 / 连接测试 / 本机设置 / 运维百宝箱）、网络服务（网络服务 / 防火墙配置）；分组可折叠。
+- 删除原开发者工具箱全部组件（JSON/哈希/JWT/Cron/正则/YAML/翻译等）与侧栏「网络」菜单；IP 扫描由主机发现覆盖，端口扫描迁入工具箱。
+- 命名对齐参考程序：环路检测→单独环路检测、端口定位→终端端口、网络扫描→主机发现、网速测试拆为外网/内网测速。
+
+**逐页富界面**
+- **Ping 测试**：单个 / 持续 / **批量** / **网段** / TCP 五个页签；包大小预设（32B/1KB/4KB/8KB）、快捷目标、发送/接收/丢包/平均/最小最大/抖动 KPI、链路质量与成功率仪表、时延曲线、逐包色阶柱图、原始日志、导出 CSV。批量/网段页签并发探测（≤256 主机、32 并发），输出逐主机 发送/接收/丢包/平均/最小最大/抖动/存活 汇总表。
+- **主机发现**：扫描结果 / 局域网拓扑 / 远程唤醒（WOL）三页签；网段、方式（TCP/Ping/混合）、线程、超时；进度条与 进度/存活/网关/耗时 KPI、角色筛选、主机卡片（MAC/OUI 厂商/角色/开放端口）、角色环图、时延柱图、详情与实时日志。
+- **路由追踪**：最大跳数 / 超时 / 归属地开关 + 快捷目标；判定横幅（是否到达）、跳数/超时跳/全程 ms/逐跳平均 KPI、逐跳柱图（超时跳淡显）、明细表含 **时延 1/2/3 采样、平均、归属地、ISP/AS**、原始输出。归属地走 ip-api.com（zh-CN，结果缓存、6 并发），私网/环回/CGNAT 直接标注「局域网」不联网。
+- **外网/内网测速**：上下行**半环仪表盘**（自适应满量程）+ 节点/字节/耗时 KPI + **测速历史**（最近 10 次）；外网提供 CDN URL 预设（默认/阿里云/清华），内网支持对端 iperf3 或内置 TCP 打流（端口/时长/流数）。
+- **端口扫描**：端口预设（常用/Web/远程/数据库/监控）+ 超时；结果表含主机/端口/服务/状态。
+- **PS 类工具**（环路/DHCP/IP 冲突/终端端口/摄像头/会话/WiFi）：统一富结果面板——判定横幅 + 判定仪表 + KPI + 柱图 + 按 action 解析的结构化明细表（Top Talkers / Offer 表 / MAC 表 / 邻居表 / 设备表 / BSSID 表 / Top 远端与进程）+ 原始日志；各工具带参数预设 chip。
+- **实用工具 / 网络服务**：子网计算、IP 信息、MAC OUI、WiFi 密码、路由表、连接测试、本机设置、运维百宝箱逐项面板；网络服务与防火墙配置复用原有对话框。
+
+**后端与 MCP**
+- `backend/netops`：Ping（IcmpSendEcho，含包大小）、**PingMulti**（批量/网段）、Tracert/**TracertEx**（逐跳 RTT 采样 + 超时标记 + 归属地）、**Geo**（归属地/ISP/AS，缓存）、IPCheck（Ping+SendARP）、HostScan（并发发现 + OUI + 角色 + 进度）、PortScan、WakeOnLan、Sessions、Wifi、Speedtest，以及实用工具 Extras；内嵌 `assets/netops.ps1`（120KB，覆盖 0-10 全部能力，随 exe 分发）。
+- MCP 工具：`timdft_netops_ping/pingmulti/tracert/geo/ipcheck/sessions/wifi/speedtest/hostscan/run`，同时注册到 MCP Server 与内置 AI InternalToolServer，配置/排障时可按描述自动调用（写操作走 gateExec 审批）。
+- 冒烟测试补充：PingMulti 列表/CIDR 展开、tracert RTT 采样解析、私网归属地免联网标注。
+- Npcap 为系统级抓包驱动，不内置；缺失时内嵌脚本提示安装步骤（环路/DHCP/LLDP 依赖）。
+
+**修复**
+- **启动即退出（exit 1）**：新增 MCP 工具 `timdft_netops_pingmulti` 的处理函数返回裸切片 `[]HostPingSummary`，MCP SDK 要求输出 schema 为 object，`AddTool` 在 ServiceStartup 阶段 panic 导致 GUI 直接退出；改为对象包装 `{total, alive, hosts}`，并补回归测试 `TestRegisterNetopsToolsOutputSchemas`（注册全部 netops 工具，防止同类 panic 再次发生）。
+- **PS 结果 key=value 解析错位**：原解析把整行第一个 `=` 之前的内容当键，`[speed] down_mbps=72.1 up_mbps=… download_node=…` 只得到一个假键 `[speed] down_mbps`，导致测速 KPI/仪表盘与所有 PS 面板的结构化字段全部取不到值；改为剥离 `[action]` 前缀后按 `key=` 词法切分（值取到下一个键之前，末键去掉尾随括号说明），补 `TestParsePSKVSpeedLine` 回归。
+- **归属地查询在系统代理环境下失败**：Go 的 HTTP 客户端只读 `HTTP(S)_PROXY` 环境变量、不读 Windows 系统代理，ip-api.com 直连超时；新增 PowerShell 回退（继承系统代理）并统一 JSON 解析，实测可返回 中国·浙江·杭州 / ISP / AS37963。
+- `openTools` 新建标签后漏 `setActiveTab` 导致内容区空白；模板把 computed `isPS` 当函数调用导致切换分类 TypeError；`PingTest.start` 漏 `await` 使 jobId 为 Promise → 422 反序列化错误。
+- NSIS `SetCompressorDictSize` 128MB 字典导致 `deflateInit failed`，降为 64MB。
+
+**其它**
+- 参考程序逆向报告落盘 `reverse-network-toolkit/REPORT.md`（界面文案、模块划分、依赖与 0-10 核心逻辑）。
 
 ## v1.5.18（2026-12-22）
 

@@ -45,24 +45,41 @@
       <!-- tracert -->
       <div v-else-if="active === 'tracert'" class="pane">
         <div class="form-row">
-          <input v-model="host" class="inp" placeholder="主机或 IP" @keydown.enter="run" />
+          <input v-model="host" class="inp" placeholder="主机或 IP，如 223.5.5.5" @keydown.enter="run" />
+          <label class="fld">最大跳数<input v-model.number="trHops" type="number" class="inp num" /></label>
+          <label class="fld">超时<input v-model.number="trTimeout" type="number" class="inp num" /><span class="unit">ms</span></label>
+          <label class="chk"><input v-model="trGeo" type="checkbox" />归属地</label>
           <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
+        </div>
+        <div class="form-row">
+          <button v-for="q in traceQuick" :key="q.ip" class="chip" :class="{ active: host === q.ip }" @click="host = q.ip">{{ q.label }}</button>
         </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
+            <div class="verdict" :class="result.reached ? 'good' : 'warn'">{{ result.reached ? '已到达目标' : '未到达目标（中途超时或达到最大跳数）' }}</div>
             <div class="kpi-row">
               <div class="kpi"><b>{{ (result.hops || []).length }}</b><span>跳数</span></div>
-              <div class="kpi"><b>{{ traceAvg }}</b><span>平均 ms</span></div>
+              <div class="kpi"><b :class="result.lossHops ? 'warn' : 'ok'">{{ result.lossHops || 0 }}</b><span>超时跳</span></div>
+              <div class="kpi"><b>{{ fmt(result.endMs, 1) }}</b><span>全程 ms</span></div>
+              <div class="kpi"><b>{{ traceAvg }}</b><span>逐跳平均 ms</span></div>
             </div>
             <svg viewBox="0 0 300 90" class="bars" v-if="traceBars.length">
               <line x1="20" y1="80" x2="295" y2="80" stroke="currentColor" stroke-opacity=".3" />
               <g v-for="(b, i) in traceBars" :key="i">
-                <rect :x="24 + i * 14" :y="80 - b.h" width="9" :height="b.h" fill="currentColor" fill-opacity=".65" />
+                <rect :x="24 + i * 14" :y="80 - b.h" width="9" :height="b.h" fill="currentColor" :fill-opacity="b.timeout ? '.2' : '.65'" />
                 <text :x="28 + i * 14" y="88" font-size="6" text-anchor="middle" fill="currentColor" fill-opacity=".5">{{ b.ttl }}</text>
               </g>
             </svg>
-            <table class="tbl"><tr><th>TTL</th><th>IP</th><th>说明</th></tr>
-              <tr v-for="h in result.hops" :key="h.ttl"><td>{{ h.ttl }}</td><td>{{ h.ip || '*' }}</td><td class="muted">{{ h.text }}</td></tr>
+            <table class="tbl">
+              <tr><th>TTL</th><th>IP</th><th>时延 1/2/3</th><th>平均 ms</th><th>归属地</th><th>ISP / AS</th></tr>
+              <tr v-for="h in result.hops" :key="h.ttl" :class="{ dim: h.timeout }">
+                <td>{{ h.ttl }}</td>
+                <td>{{ h.ip || '*' }}</td>
+                <td>{{ rttText(h) }}</td>
+                <td>{{ h.timeout ? '超时' : fmt(h.avgMs, 1) }}</td>
+                <td>{{ h.geo || (trGeo ? '—' : '未查询') }}</td>
+                <td class="muted">{{ [h.isp, h.as].filter(Boolean).join(' · ') || '—' }}</td>
+              </tr>
             </table>
             <details><summary>原始输出</summary><pre class="raw">{{ result.output }}</pre></details>
           </template>
@@ -90,13 +107,21 @@
           <input v-model="wanUrl" class="inp grow" placeholder="测速 URL（留空=国内镜像 CDN）" @keydown.enter="run" />
           <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
         </div>
+        <div class="form-row">
+          <button v-for="p in wanPresets" :key="p.label" class="chip" :class="{ active: wanUrl === p.url }" @click="wanUrl = p.url">{{ p.label }}</button>
+        </div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
-            <div class="kpi-row">
-              <div class="kpi"><b class="ok">{{ kvNum('down_mbps') }}</b><span>下载 Mbps</span></div>
-              <div class="kpi"><b>{{ kvNum('up_mbps') }}</b><span>上传 Mbps</span></div>
-              <div class="kpi"><b>{{ result.kv?.download_node || '—' }}</b><span>节点</span></div>
+            <div class="gauges">
+              <SpeedGauge :value="num(result.kv?.down_mbps)" label="下载" unit="Mbps" />
+              <SpeedGauge :value="num(result.kv?.up_mbps)" label="上传" unit="Mbps" />
+              <div class="kpi-row">
+                <div class="kpi"><b>{{ result.kv?.download_node || '—' }}</b><span>节点</span></div>
+                <div class="kpi"><b>{{ kvNum('bytes') }}</b><span>下载字节</span></div>
+                <div class="kpi"><b>{{ kvNum('time') }}</b><span>耗时</span></div>
+              </div>
             </div>
+            <SpeedHistory :rows="speedHistory" kind="外网" />
             <PsResult :action="'speed'" :result="result" />
           </template>
         </ResultPane>
@@ -114,10 +139,16 @@
         <div class="muted">对端先运行：netops.ps1 lanserver（或 iperf3 -s）；本机再测。</div>
         <ResultPane :loading="loading" :error="error" :empty="!result">
           <template v-if="result">
-            <div class="kpi-row">
-              <div class="kpi"><b class="ok">{{ kvNum('down_mbps') }}</b><span>下载 Mbps</span></div>
-              <div class="kpi"><b>{{ kvNum('up_mbps') }}</b><span>上传 Mbps</span></div>
+            <div class="gauges">
+              <SpeedGauge :value="num(result.kv?.down_mbps)" label="下载" unit="Mbps" />
+              <SpeedGauge :value="num(result.kv?.up_mbps)" label="上传" unit="Mbps" />
+              <div class="kpi-row">
+                <div class="kpi"><b>{{ lanServer || '—' }}</b><span>对端</span></div>
+                <div class="kpi"><b>{{ lanStreams }}</b><span>并发流</span></div>
+                <div class="kpi"><b>{{ lanDuration }}</b><span>时长 s</span></div>
+              </div>
             </div>
+            <SpeedHistory :rows="speedHistory" kind="内网" />
             <PsResult :action="'speed'" :result="result" />
           </template>
         </ResultPane>
@@ -144,7 +175,7 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsTracert, NetopsPSRun, NetopsPortScan,
+  NetopsTracertEx, NetopsPSRun, NetopsPortScan,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
@@ -224,11 +255,42 @@ const lanPort = ref(9527)
 const lanDuration = ref(8)
 const lanStreams = ref(4)
 const kvNum = (k: string) => { const v = result.value?.kv?.[k]; return v === undefined || v === '' || v === 'skipped' ? '—' : v }
+const num = (v: any) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
+
+const trHops = ref(30)
+const trTimeout = ref(800)
+const trGeo = ref(true)
+const traceQuick = [
+  { label: '阿里 DNS', ip: '223.5.5.5' },
+  { label: '腾讯 DNS', ip: '119.29.29.29' },
+  { label: '百度', ip: 'www.baidu.com' },
+  { label: '网关', ip: '192.168.0.1' },
+]
+const wanPresets = [
+  { label: '默认 CDN', url: '' },
+  { label: '阿里云镜像', url: 'https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso' },
+  { label: '清华镜像', url: 'https://mirrors.tuna.tsinghua.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso' },
+]
+const speedHistory = ref<any[]>([])
+function pushSpeed(kind: string) {
+  const r = result.value
+  if (!r) return
+  speedHistory.value.unshift({
+    kind, at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+    down: r.kv?.down_mbps ?? '—', up: r.kv?.up_mbps ?? '—', node: r.kv?.download_node || lanServer.value || '—',
+  })
+  if (speedHistory.value.length > 10) speedHistory.value.pop()
+}
+const rttText = (h: any) => {
+  const rs = h.rtts || []
+  if (!rs.length) return h.timeout ? '* * *' : '—'
+  return rs.map((v: number) => (v < 1 ? '<1' : Math.round(v))).join(' / ')
+}
 
 const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
-const traceRtts = computed(() => (result.value?.hops || []).map((h: any) => { const m = (h.text || '').match(/(\d+)\s*ms/); return m ? parseInt(m[1]) : null }).filter((x: any) => x !== null))
-const traceAvg = computed(() => traceRtts.value.length ? Math.round(traceRtts.value.reduce((a: number, b: number) => a + b, 0) / traceRtts.value.length) : '-')
-const traceBars = computed(() => { const hs = (result.value?.hops || []).slice(0, 20); const max = Math.max(1, ...traceRtts.value); return hs.map((h: any, i: number) => { const m = (h.text || '').match(/(\d+)\s*ms/); const v = m ? parseInt(m[1]) : 0; return { ttl: h.ttl, h: Math.max(2, Math.round(70 * v / max)) } }) })
+const traceRtts = computed(() => (result.value?.hops || []).map((h: any) => h.avgMs).filter((x: any) => Number(x) > 0))
+const traceAvg = computed(() => traceRtts.value.length ? (traceRtts.value.reduce((a: number, b: number) => a + b, 0) / traceRtts.value.length).toFixed(1) : '-')
+const traceBars = computed(() => { const hs = (result.value?.hops || []).slice(0, 20); const max = Math.max(1, ...traceRtts.value); return hs.map((h: any) => ({ ttl: h.ttl, timeout: !!h.timeout, h: Math.max(2, Math.round(70 * (Number(h.avgMs) || 0) / max)) })) })
 
 async function run() {
   loading.value = true
@@ -241,9 +303,9 @@ async function run() {
     }
     switch (active.value) {
       case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), psTimeout.value); result.value = psResults.value; break
-      case 'speedwan': result.value = await NetopsPSRun('speed', '', wanUrl.value.trim() ? '-SpeedUrl ' + wanUrl.value.trim() : ''); break
-      case 'speedlan': result.value = await NetopsPSRun('speed', lanServer.value.trim(), `-Duration ${lanDuration.value} -Streams ${lanStreams.value} -LanPort ${lanPort.value}`); break
-      case 'tracert': result.value = await NetopsTracert(host.value.trim()); break
+      case 'speedwan': result.value = await NetopsPSRun('speed', '', wanUrl.value.trim() ? '-SpeedUrl ' + wanUrl.value.trim() : ''); pushSpeed('外网'); break
+      case 'speedlan': result.value = await NetopsPSRun('speed', lanServer.value.trim(), `-Duration ${lanDuration.value} -Streams ${lanStreams.value} -LanPort ${lanPort.value}`); pushSpeed('内网'); break
+      case 'tracert': result.value = await NetopsTracertEx(host.value.trim(), trHops.value, trTimeout.value, trGeo.value); break
     }
   } catch (e: any) {
     error.value = e?.message || String(e)
@@ -258,6 +320,41 @@ const ResultPane = (props: any, { slots }: any) => {
   if (props.error) return h('div', { class: 'err' }, props.error)
   if (props.empty) return h('div', { class: 'muted' }, '输入目标后点击执行')
   return h('div', slots.default?.())
+}
+
+// Semicircle throughput gauge (上下行速率仪表).
+const gaugeMax = (v: number) => (v <= 100 ? 100 : v <= 300 ? 300 : v <= 1000 ? 1000 : Math.ceil(v / 1000) * 1000)
+const SpeedGauge = (props: any) => {
+  const v = Number(props.value) || 0
+  const max = gaugeMax(v)
+  const pct = Math.max(0, Math.min(1, v / max))
+  const r = 46, cx = 60, cy = 58
+  const a = Math.PI * (1 - pct)
+  const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a)
+  const d = pct <= 0 ? '' : `M ${cx - r} ${cy} A ${r} ${r} 0 ${pct > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`
+  const kids: any[] = [
+    h('path', { d: `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.18', 'stroke-width': '9', 'stroke-linecap': 'round' }),
+  ]
+  if (d) kids.push(h('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.75', 'stroke-width': '9', 'stroke-linecap': 'round' }))
+  kids.push(h('text', { x: cx, y: cy - 8, 'text-anchor': 'middle', 'font-size': '17', 'font-weight': '700', fill: 'currentColor' }, v > 0 ? v.toFixed(1) : '—'))
+  kids.push(h('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', 'font-size': '8', fill: 'currentColor', 'fill-opacity': '.6' }, `${props.unit || 'Mbps'} · 满量程 ${max}`))
+  return h('div', { class: 'gauge' }, [
+    h('svg', { viewBox: '0 0 120 70', width: '150', height: '88' }, kids),
+    h('span', { class: 'gauge-label' }, props.label),
+  ])
+}
+
+// Recent speedtest runs (测速历史).
+const SpeedHistory = (props: any) => {
+  const rows = (props.rows || []).filter((r: any) => r.kind === props.kind)
+  if (!rows.length) return null
+  return h('details', { class: 'hist' }, [
+    h('summary', `测速历史（${rows.length}）`),
+    h('table', { class: 'tbl' }, [
+      h('tr', [h('th', '时间'), h('th', '下载 Mbps'), h('th', '上传 Mbps'), h('th', '节点/对端')]),
+      ...rows.map((r: any) => h('tr', [h('td', r.at), h('td', String(r.down)), h('td', String(r.up)), h('td', r.node)])),
+    ]),
+  ])
 }
 </script>
 
@@ -290,4 +387,20 @@ const ResultPane = (props: any, { slots }: any) => {
 .muted { opacity: .65; font-size: 12px; }
 .err { color: var(--el-color-danger, #f56c6c); font-size: 12px; }
 .raw { max-height: 260px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
+.fld { display: flex; align-items: center; gap: 4px; font-size: 12px; opacity: .8; white-space: nowrap; }
+.inp.num { max-width: 74px; flex: 0 0 auto; }
+.unit { font-size: 11px; opacity: .6; }
+.chk { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.verdict { padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-bottom: 12px; border: 1px solid currentColor; }
+.verdict.good { color: var(--el-color-success, #10b981); }
+.verdict.warn { color: var(--el-color-warning, #e6a23c); }
+.ok { color: var(--el-color-success, #10b981); }
+.warn { color: var(--el-color-warning, #e6a23c); }
+.tbl tr.dim td { opacity: .5; }
+.bars { width: 100%; max-width: 460px; height: 96px; margin-bottom: 10px; }
+.gauges { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; margin-bottom: 12px; }
+.gauge { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gauge-label { font-size: 12px; opacity: .7; }
+.hist { margin-bottom: 12px; font-size: 12px; }
+.hist summary { cursor: pointer; opacity: .75; margin-bottom: 6px; }
 </style>

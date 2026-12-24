@@ -39,6 +39,65 @@ func TestTracertParse(t *testing.T) {
 	}
 }
 
+func TestPingMultiListAndCIDR(t *testing.T) {
+	s := &Service{}
+	r := s.PingMulti("127.0.0.1, 127.0.0.2", 2, 800, 32)
+	if len(r) != 2 {
+		t.Fatalf("expected 2 summaries, got %d", len(r))
+	}
+	if r[0].Sent != 2 || !r[0].Alive || r[0].Received < 1 {
+		t.Fatalf("localhost should reply: %+v", r[0])
+	}
+	c := s.PingMulti("127.0.0.0/30", 1, 800, 32)
+	if len(c) != 2 {
+		t.Fatalf("cidr /30 should expand to 2 hosts, got %d", len(c))
+	}
+}
+
+func TestTracertRTTParse(t *testing.T) {
+	m := hopRe.FindStringSubmatch("  3     5 ms     4 ms    <1 ms  10.0.0.1")
+	if m == nil {
+		t.Fatal("hop line not parsed")
+	}
+	rs := rttRe.FindAllStringSubmatch(m[2], -1)
+	if len(rs) != 3 {
+		t.Fatalf("expected 3 RTT samples, got %d", len(rs))
+	}
+	if ipRe.FindString(m[2]) != "10.0.0.1" {
+		t.Fatalf("ip parse: %s", m[2])
+	}
+}
+
+func TestGeoLocalNoNetwork(t *testing.T) {
+	g := (&Service{}).Geo("192.168.1.1")
+	if !g.Local || g.Label != "局域网" {
+		t.Fatalf("private IP must be labelled locally: %+v", g)
+	}
+}
+
+func TestGeoPublicOnline(t *testing.T) {
+	g := (&Service{}).Geo("223.5.5.5")
+	if g.Label == "" {
+		t.Skipf("public geo lookup unavailable (offline/blocked): %+v", g)
+	}
+	t.Logf("public geo: %+v", g)
+}
+
+func TestParsePSKVSpeedLine(t *testing.T) {
+	text := "[speed] mode=domestic_public (下载：国内镜像 CDN 5MB Range)\r\n" +
+		"[speed] download node=tencent-mirror url=https://mirrors.cloud.tencent.com/ubuntu/ls-lR.gz bytes=5000000 time=0.55s mbps=72.1\r\n" +
+		"[speed] down_mbps=72.1 up_mbps=skipped download_node=tencent-mirror (国内镜像 CDN 口径，仅供参考)\r\n"
+	kv := parsePSKV(text)
+	for k, want := range map[string]string{
+		"down_mbps": "72.1", "up_mbps": "skipped", "download_node": "tencent-mirror",
+		"bytes": "5000000", "mode": "domestic_public",
+	} {
+		if kv[k] != want {
+			t.Fatalf("kv[%s]=%q want %q (all=%v)", k, kv[k], want, kv)
+		}
+	}
+}
+
 func TestRunPSSelfCheck(t *testing.T) {
 	dir := t.TempDir()
 	r := (&Service{}).RunPS(dir, "check", "", "")

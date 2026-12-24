@@ -33,15 +33,25 @@ type PingResult struct {
 }
 
 type TracertHop struct {
-	TTL  int    `json:"ttl"`
-	IP   string `json:"ip,omitempty"`
-	Text string `json:"text"`
+	TTL     int       `json:"ttl"`
+	IP      string    `json:"ip,omitempty"`
+	Text    string    `json:"text"`
+	RTTs    []float64 `json:"rtts"`
+	AvgMs   float64   `json:"avgMs"`
+	Timeout bool      `json:"timeout"`
+	Geo     string    `json:"geo,omitempty"`
+	ISP     string    `json:"isp,omitempty"`
+	AS      string    `json:"as,omitempty"`
 }
 
 type TracertResult struct {
-	Target string       `json:"target"`
-	Hops   []TracertHop `json:"hops"`
-	Output string       `json:"output"`
+	Target   string       `json:"target"`
+	Hops     []TracertHop `json:"hops"`
+	Output   string       `json:"output"`
+	Reached  bool         `json:"reached"`
+	EndMs    float64      `json:"endMs"`
+	LossHops int          `json:"lossHops"`
+	GeoOn    bool         `json:"geoOn"`
 }
 
 type IPCheckResult struct {
@@ -132,35 +142,83 @@ func (s *Service) Ping(target string, count int) PingResult {
 
 var ipRe = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
 var hopRe = regexp.MustCompile(`^\s*(\d+)\s+(.*)$`)
+var rttRe = regexp.MustCompile(`(<\s*1|\d+)\s*(?:ms|毫秒)`)
 
-// Tracert runs the OS traceroute (`tracert -d`) and parses hops.
+// Tracert runs the OS traceroute with default limits and 归属地 enrichment.
 func (s *Service) Tracert(target string) TracertResult {
+	return s.TracertEx(target, 30, 800, true)
+}
+
+// TracertEx runs `tracert -d` with caller limits, parses per-hop RTT samples
+// and (optionally) enriches each public hop with 归属地/ISP/AS.
+func (s *Service) TracertEx(target string, maxHops, timeoutMs int, geo bool) TracertResult {
 	target = strings.TrimSpace(target)
-	out := TracertResult{Target: target, Hops: []TracertHop{}}
+	out := TracertResult{Target: target, Hops: []TracertHop{}, GeoOn: geo}
 	if target == "" {
 		return out
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
+	if maxHops <= 0 || maxHops > 64 {
+		maxHops = 30
+	}
+	if timeoutMs < 100 || timeoutMs > 10000 {
+		timeoutMs = 800
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(maxHops*3+15)*time.Second)
 	defer cancel()
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "tracert", "-d", "-h", "30", "-w", "800", target)
+		cmd = exec.CommandContext(ctx, "tracert", "-d", "-h", strconv.Itoa(maxHops), "-w", strconv.Itoa(timeoutMs), target)
 	} else {
-		cmd = exec.CommandContext(ctx, "traceroute", "-n", "-m", "30", "-w", "1", target)
+		cmd = exec.CommandContext(ctx, "traceroute", "-n", "-m", strconv.Itoa(maxHops), "-w", "1", target)
 	}
 	hideConsole(cmd)
 	b, _ := cmd.CombinedOutput()
 	text := decodeBytes(b)
 	out.Output = text
 	for _, line := range strings.Split(text, "\n") {
-		m := hopRe.FindStringSubmatch(strings.TrimRight(line, "\r"))
+		line = strings.TrimRight(line, "\r")
+		m := hopRe.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
 		ttl, _ := strconv.Atoi(m[1])
 		rest := m[2]
-		ip := ipRe.FindString(rest)
-		out.Hops = append(out.Hops, TracertHop{TTL: ttl, IP: ip, Text: strings.TrimSpace(rest)})
+		h := TracertHop{TTL: ttl, IP: ipRe.FindString(rest), Text: strings.TrimSpace(rest), RTTs: []float64{}}
+		for _, sm := range rttRe.FindAllStringSubmatch(rest, -1) {
+			v := strings.ReplaceAll(sm[1], " ", "")
+			if v == "<1" {
+				h.RTTs = append(h.RTTs, 0.5)
+				continue
+			}
+			if f, err := strconv.ParseFloat(v, 64); err == nil {
+				h.RTTs = append(h.RTTs, f)
+			}
+		}
+		if len(h.RTTs) > 0 {
+			tot := 0.0
+			for _, v := range h.RTTs {
+				tot += v
+			}
+			h.AvgMs = tot / float64(len(h.RTTs))
+		}
+		h.Timeout = h.IP == "" && strings.Contains(rest, "*")
+		if h.Timeout {
+			out.LossHops++
+		}
+		out.Hops = append(out.Hops, h)
+	}
+	if n := len(out.Hops); n > 0 {
+		last := out.Hops[n-1]
+		out.Reached = last.IP != "" && !last.Timeout
+		for i := n - 1; i >= 0; i-- {
+			if out.Hops[i].AvgMs > 0 {
+				out.EndMs = out.Hops[i].AvgMs
+				break
+			}
+		}
+	}
+	if geo {
+		s.enrichHopsGeo(out.Hops)
 	}
 	return out
 }

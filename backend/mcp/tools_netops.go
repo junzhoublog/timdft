@@ -23,8 +23,19 @@ func (s *Server) registerNetopsTools(srv *sdkmcp.Server) {
 	}, s.toolNetopsPing)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name: "timdft_netops_tracert",
-		Description: "Run a traceroute (tracert -d) to a host/IP and return hop list (TTL, IP). Read-only.",
+		Description: "Run a traceroute (tracert -d) to a host/IP and return per-hop TTL, IP, RTT samples/avg, " +
+			"timeout flags and 归属地 (geo/ISP/AS via ip-api, cached; private hops labelled 局域网). Read-only.",
 	}, s.toolNetopsTracert)
+	addTool(s, srv, &sdkmcp.Tool{
+		Name: "timdft_netops_pingmulti",
+		Description: "Batch / subnet ping (批量 Ping、网段 Ping): targets is a comma/space separated host list or a CIDR " +
+			"(e.g. 192.168.0.0/24, capped at 256 hosts). Returns per-host sent/received/loss/min/max/avg/jitter/alive. Read-only.",
+	}, s.toolNetopsPingMulti)
+	addTool(s, srv, &sdkmcp.Tool{
+		Name: "timdft_netops_geo",
+		Description: "Resolve 归属地 (country/region/city), ISP and AS for one IP. Private/loopback addresses are labelled " +
+			"局域网 without network access; public IPs use ip-api.com (zh-CN) and are cached. Read-only.",
+	}, s.toolNetopsGeo)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name: "timdft_netops_ipcheck",
 		Description: "Probe an IP with ping + ARP (SendARP) on the local subnet: online? MAC address? " +
@@ -118,6 +129,20 @@ type netopsTargetIn struct {
 type netopsIPIn struct {
 	IP string `json:"ip" jsonschema:"IP address to probe"`
 }
+type netopsPingMultiIn struct {
+	Targets   string `json:"targets" jsonschema:"comma/space separated hosts, or a CIDR such as 192.168.0.0/24"`
+	Count     int    `json:"count,omitempty" jsonschema:"echo count per host (default 4)"`
+	TimeoutMs int    `json:"timeoutMs,omitempty" jsonschema:"per-echo timeout in ms (default 1000)"`
+	SizeBytes int    `json:"sizeBytes,omitempty" jsonschema:"ICMP payload bytes (default 32)"`
+}
+
+// netopsPingMultiOut wraps the per-host slice: the MCP SDK requires every tool
+// output schema to be an object, so a bare []HostPingSummary panics AddTool.
+type netopsPingMultiOut struct {
+	Total int                      `json:"total"`
+	Alive int                      `json:"alive"`
+	Hosts []netops.HostPingSummary `json:"hosts"`
+}
 type netopsEmptyIn struct{}
 type netopsSpeedIn struct {
 	URL string `json:"url" jsonschema:"http(s) URL of a large file to download for throughput"`
@@ -147,6 +172,30 @@ func (s *Server) toolNetopsIPCheck(ctx context.Context, req *sdkmcp.CallToolRequ
 	}
 	out := s.env.Netops.IPCheck(in.IP)
 	s.audit(ctx, req, "timdft_netops_ipcheck", "", in.IP, nil, nil)
+	return nil, out, nil
+}
+
+func (s *Server) toolNetopsPingMulti(ctx context.Context, req *sdkmcp.CallToolRequest, in netopsPingMultiIn) (*sdkmcp.CallToolResult, netopsPingMultiOut, error) {
+	if err := s.gateExec(ctx, req, "", "timdft_netops_pingmulti "+in.Targets, RiskRead); err != nil {
+		return nil, netopsPingMultiOut{}, err
+	}
+	hosts := s.env.Netops.PingMulti(in.Targets, in.Count, in.TimeoutMs, in.SizeBytes)
+	out := netopsPingMultiOut{Total: len(hosts), Hosts: hosts}
+	for _, h := range hosts {
+		if h.Alive {
+			out.Alive++
+		}
+	}
+	s.audit(ctx, req, "timdft_netops_pingmulti", "", in.Targets, nil, nil)
+	return nil, out, nil
+}
+
+func (s *Server) toolNetopsGeo(ctx context.Context, req *sdkmcp.CallToolRequest, in netopsIPIn) (*sdkmcp.CallToolResult, netops.GeoInfo, error) {
+	if err := s.gateExec(ctx, req, "", "timdft_netops_geo "+in.IP, RiskRead); err != nil {
+		return nil, netops.GeoInfo{}, err
+	}
+	out := s.env.Netops.Geo(in.IP)
+	s.audit(ctx, req, "timdft_netops_geo", "", in.IP, nil, nil)
 	return nil, out, nil
 }
 
