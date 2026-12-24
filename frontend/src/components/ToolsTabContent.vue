@@ -12,25 +12,11 @@
         <span class="desc">{{ current.desc }}</span>
       </div>
 
-      <!-- ping -->
-      <div v-if="active === 'ping'" class="pane">
-        <div class="form-row">
-          <input v-model="host" class="inp" placeholder="主机或 IP，如 223.5.5.5" @keydown.enter="run" />
-          <input v-model.number="count" type="number" min="1" max="60" class="inp small" title="次数" />
-          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
-        </div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <div class="kpi-row">
-              <div class="kpi"><b>{{ fmt(result.lossPct, 1) }}%</b><span>丢包</span></div>
-              <div class="kpi"><b>{{ fmt(result.avgMs, 1) }}</b><span>平均 ms</span></div>
-              <div class="kpi"><b>{{ fmt(result.minMs, 0) }}/{{ fmt(result.maxMs, 0) }}</b><span>最小/最大</span></div>
-              <div class="kpi"><b>{{ fmt(result.jitterMs, 1) }}</b><span>抖动 ms</span></div>
-            </div>
-            <div class="muted">发送 {{ result.sent }} / 收到 {{ result.received }}；RTT：{{ result.rtts?.join(', ') }} ms</div>
-          </template>
-        </ResultPane>
-      </div>
+      <!-- ping (rich live UI) -->
+      <div v-if="active === 'ping'" class="pane pane-flush"><PingTest /></div>
+
+      <!-- host discovery (rich live UI) -->
+      <div v-else-if="active === 'scan'" class="pane pane-flush"><HostDiscovery /></div>
 
       <!-- tracert -->
       <div v-else-if="active === 'tracert'" class="pane">
@@ -88,25 +74,27 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import {
-  NetopsPing, NetopsTracert, NetopsWifi, NetopsSpeedtest, NetopsPSRun,
+  NetopsTracert, NetopsWifi, NetopsSpeedtest, NetopsPSRun,
 } from '../../bindings/github.com/junzhoublog/timdft/app'
+import PingTest from './PingTest.vue'
+import HostDiscovery from './HostDiscovery.vue'
 
 const TOOLS = [
-  { key: 'scan', label: '网络扫描', icon: '⌕', desc: '主机/端口/HTTP 指纹', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
+  { key: 'scan', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
   { key: 'ping', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
   { key: 'tracert', label: '路由追踪', icon: '⇢', desc: '逐跳 IP 与路径', btn: '开始追踪' },
-  { key: 'loop', label: '环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
+  { key: 'loop', label: '单独环路检测', icon: '∞', desc: '广播/重复帧启发式', action: 'loop', btn: '开始检测', targetHint: '（留空）', extraHint: '-Duration 6' },
   { key: 'conflict', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + 快照 / 网关冒充', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
   { key: 'dhcp', label: 'DHCP 检测', icon: '⌘', desc: 'Offer / 私接小路由', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
   { key: 'speedtest', label: '网速测试', icon: '↓', desc: 'HTTP 下载吞吐', btn: '开始测速' },
   { key: 'session', label: '会话测试', icon: '≣', desc: '会话统计 / 最大应用连接数', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
-  { key: 'port', label: '端口定位', icon: '⤴', desc: 'LLDP/CDP 邻居与交换机端口', action: 'port', btn: '开始定位', targetHint: '（留空）', extraHint: '-Wait 40' },
+  { key: 'port', label: '终端端口', icon: '⤴', desc: 'LLDP/CDP 邻居与交换机端口', action: 'port', btn: '开始定位', targetHint: '（留空）', extraHint: '-Wait 40' },
   { key: 'wifi', label: 'WiFi 分析', icon: '⌁', desc: 'SSID / BSSID / 信号 / 信道', btn: '读取 WiFi' },
   { key: 'camera', label: '摄像头扫描', icon: '◉', desc: 'ONVIF / 品牌 / 快照', action: 'camera', btn: '开始摄像头扫描', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
 ]
 const active = ref('ping')
 const isPS = computed(() => PS_ACTIONS.has(active.value))
-const PS_ACTIONS = new Set(['scan', 'loop', 'conflict', 'dhcp', 'port', 'camera', 'session'])
+const PS_ACTIONS = new Set(['loop', 'conflict', 'dhcp', 'port', 'camera', 'session'])
 const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
 
 const host = ref('223.5.5.5')
@@ -131,7 +119,6 @@ async function run() {
       return
     }
     switch (active.value) {
-      case 'ping': result.value = await NetopsPing(host.value.trim(), count.value); break
       case 'tracert': result.value = await NetopsTracert(host.value.trim()); break
       case 'wifi': result.value = await NetopsWifi(); break
       case 'speedtest': result.value = await NetopsSpeedtest(url.value.trim()); break
@@ -172,6 +159,7 @@ const ResultPane = (props: any, { slots }: any) => {
 .kpi span { font-size: 11px; opacity: .6; }
 .tbl { border-collapse: collapse; width: 100%; font-size: 12px; }
 .tbl th, .tbl td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,.15)); }
+.pane-flush { padding: 0; }
 .muted { opacity: .65; font-size: 12px; }
 .err { color: var(--el-color-danger, #f56c6c); font-size: 12px; }
 .raw { max-height: 260px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
