@@ -98,6 +98,161 @@ func (a *App) NetopsWakeOnLan(mac, broadcast string) error {
 	return netopsSvc.WakeOnLan(mac, broadcast)
 }
 
+// NetopsSubnetDetail full IPv4/IPv6 subnet breakdown.
+func (a *App) NetopsSubnetDetail(cidr string) netops.SubnetDetail {
+	return netopsSvc.SubnetDetail(cidr)
+}
+
+// NetopsSubnetSplit divides a base CIDR into blocks of newPrefix.
+func (a *App) NetopsSubnetSplit(base string, newPrefix int) []netops.SubnetDetail {
+	return netopsSvc.SubnetSplit(base, newPrefix)
+}
+
+// NetopsVLSMAlloc allocates variable-length subnets for named host requirements.
+func (a *App) NetopsVLSMAlloc(base string, reqs []netops.VLSMReq) []map[string]string {
+	return netopsSvc.VLSMAlloc(base, reqs)
+}
+
+// NetopsRouteSummarize aggregates IPv4 CIDRs into supernets.
+func (a *App) NetopsRouteSummarize(cidrs []string) []netops.RouteSummary {
+	return netopsSvc.RouteSummarize(cidrs)
+}
+
+// NetopsMaskConvert converts between prefix / mask / wildcard.
+func (a *App) NetopsMaskConvert(input string) netops.KV {
+	return netopsSvc.MaskConvert(input)
+}
+
+// NetopsIPInfoDetail hostname + local addresses + public egress + geo.
+func (a *App) NetopsIPInfoDetail() map[string]any {
+	return netopsSvc.IPInfoDetail()
+}
+
+// NetopsIPQuery resolves 归属地 for an arbitrary IP.
+func (a *App) NetopsIPQuery(ip string) map[string]any {
+	return netopsSvc.IPQuery(ip)
+}
+
+// NetopsMacQuery vendor + four MAC formats.
+func (a *App) NetopsMacQuery(mac string) netops.KV {
+	return netopsSvc.MacQuery(mac)
+}
+
+// NetopsMacArp local ARP table with vendor lookup.
+func (a *App) NetopsMacArp() []map[string]string {
+	return netopsSvc.MacArp()
+}
+
+// NetopsWifiAllProfiles every saved WiFi profile with auth and key.
+func (a *App) NetopsWifiAllProfiles() []netops.WifiProfileRow {
+	return netopsSvc.WifiAllProfiles()
+}
+
+// NetopsRouteTableFull IPv4 + IPv6 routing tables.
+func (a *App) NetopsRouteTableFull() map[string]any {
+	return netopsSvc.RouteTableFull()
+}
+
+// NetopsDnsLookup system-resolver DNS lookup.
+func (a *App) NetopsDnsLookup(domain string) map[string]any {
+	return netopsSvc.DnsLookup(domain)
+}
+
+// NetopsSiteTest TCP probes a fixed site list plus an optional custom host.
+func (a *App) NetopsSiteTest(custom string) []map[string]any {
+	return netopsSvc.SiteTest(custom)
+}
+
+// NetopsMtuProbe path-MTU discovery via don't-fragment pings.
+func (a *App) NetopsMtuProbe(host string) map[string]any {
+	return netopsSvc.MtuProbe(host)
+}
+
+// NetopsSslCheck inspects a host's TLS certificate.
+func (a *App) NetopsSslCheck(host string) map[string]any {
+	return netopsSvc.SslCheck(host)
+}
+
+// NetopsConnStats connection statistics by state / remote / service.
+func (a *App) NetopsConnStats() map[string]any {
+	return netopsSvc.ConnStats()
+}
+
+// NetopsPortProcess ports with owning process and service/risk classification.
+func (a *App) NetopsPortProcess() []map[string]any {
+	return netopsSvc.PortProcess()
+}
+
+// NetopsSpeedNodes lists selectable WAN speed-test nodes.
+func (a *App) NetopsSpeedNodes() []netops.SpeedNode {
+	return netopsSvc.SpeedNodes()
+}
+
+// NetopsSpeedStart launches a WAN speed test (latency/jitter + multi-stream download + optional upload).
+func (a *App) NetopsSpeedStart(nodeKey, uploadURL string, streams int) string {
+	return netopsSvc.SpeedStart(nodeKey, uploadURL, streams)
+}
+
+// NetopsSpeedStatus polls the live WAN speed test state.
+func (a *App) NetopsSpeedStatus(id string) netops.SpeedState {
+	return netopsSvc.SpeedStatus(id)
+}
+
+// NetopsSpeedStop cancels a running WAN speed test.
+func (a *App) NetopsSpeedStop(id string) {
+	netopsSvc.SpeedStop(id)
+}
+
+// NetopsLanEngineReport reports built-in engines and whether iperf3 is installed.
+func (a *App) NetopsLanEngineReport() map[string]string {
+	return netopsSvc.LanEngineReport()
+}
+
+// NetopsLanServerStart starts the built-in LAN test server.
+func (a *App) NetopsLanServerStart(bind string, port int, engine string) string {
+	return netopsSvc.LanServerStart(bind, port, engine)
+}
+
+// NetopsLanServerStatus polls the LAN server state.
+func (a *App) NetopsLanServerStatus(id string) netops.LanServerState {
+	return netopsSvc.LanServerStatus(id)
+}
+
+// NetopsLanServerStop stops the LAN test server.
+func (a *App) NetopsLanServerStop(id string) {
+	netopsSvc.LanServerStop(id)
+}
+
+// NetopsLanSpeedStart runs the LAN speed test client (mode: down/up/both).
+func (a *App) NetopsLanSpeedStart(target string, port, durationS, streams int, mode, engine string) string {
+	return netopsSvc.LanSpeedStart(target, port, durationS, streams, mode, engine)
+}
+
+// NetopsLanSpeedStatus polls the live LAN speed test state.
+func (a *App) NetopsLanSpeedStatus(id string) netops.LanState {
+	return netopsSvc.LanSpeedStatus(id)
+}
+
+// NetopsLanSpeedStop cancels a running LAN speed test.
+func (a *App) NetopsLanSpeedStop(id string) {
+	netopsSvc.LanSpeedStop(id)
+}
+
+// NetopsPortScanStart launches a streaming port scan with service/banner/risk identification.
+func (a *App) NetopsPortScanStart(target, rangeSpec string, threads, timeoutMs int) string {
+	return netopsSvc.PortScanStart(target, rangeSpec, threads, timeoutMs)
+}
+
+// NetopsPortScanStatus polls the live port scan state.
+func (a *App) NetopsPortScanStatus(id string) netops.PortScanState {
+	return netopsSvc.PortScanStatus(id)
+}
+
+// NetopsPortScanStop cancels a running port scan.
+func (a *App) NetopsPortScanStop(id string) {
+	netopsSvc.PortScanStop(id)
+}
+
 // NetopsPortScan TCP port scan (migrated from 网络扫描).
 func (a *App) NetopsPortScan(host, portsCsv string, timeoutMs int) []netops.PortResult {
 	return netopsSvc.PortScan(host, portsCsv, timeoutMs)

@@ -99,14 +99,48 @@
       <div v-if="loading2" class="muted">扫描中…</div>
       <div v-else-if="multiResults.length" class="pt-multi">
         <div class="pt-kpis">
-          <div class="kpi"><span>主机数</span><b>{{ multiResults.length }}</b></div>
-          <div class="kpi"><span>存活</span><b class="ok">{{ multiResults.filter(r => r.alive).length }}</b></div>
-          <div class="kpi"><span>平均丢包</span><b>{{ fmt(multiResults.reduce((a, r) => a + r.lossPct, 0) / multiResults.length, 1) }}%</b></div>
+          <div class="kpi"><span>总数</span><b>{{ multiResults.length }}</b></div>
+          <div class="kpi"><span>在线</span><b class="ok">{{ onlineCount }}</b></div>
+          <div class="kpi"><span>离线</span><b class="bad">{{ multiResults.length - onlineCount }}</b></div>
+          <div class="kpi"><span>成功率</span><b>{{ fmt(100 * onlineCount / multiResults.length, 0) }}%</b></div>
+          <div class="kpi"><span>平均延迟</span><b>{{ fmt(avgOnline, 0) }}<i>ms</i></b></div>
+        </div>
+        <div class="pt-grid">
+          <div class="panel">
+            <div class="panel-title">在线分布</div>
+            <svg viewBox="0 0 120 120" class="donut">
+              <circle cx="60" cy="60" r="48" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="14" />
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#10b981" stroke-width="14" :stroke-dasharray="`${301.6 * onlineCount / multiResults.length} 301.6`" transform="rotate(-90 60 60)" />
+              <text x="60" y="58" text-anchor="middle" font-size="18" font-weight="700" fill="currentColor">{{ onlineCount }}</text>
+              <text x="60" y="74" text-anchor="middle" font-size="9" fill="currentColor" fill-opacity=".6">/ {{ multiResults.length }} 在线</text>
+            </svg>
+          </div>
+          <div class="panel">
+            <div class="panel-title">在线主机时延</div>
+            <svg viewBox="0 0 300 110" class="bars">
+              <line x1="20" y1="90" x2="295" y2="90" stroke="currentColor" stroke-opacity=".3" />
+              <g v-for="(b, i) in multiBars" :key="i">
+                <rect :x="24 + i * 18" :y="90 - b.h" width="12" :height="b.h" fill="#10b981" fill-opacity=".7" />
+                <text :x="30 + i * 18" y="100" font-size="6" text-anchor="middle" fill="currentColor" fill-opacity=".5">{{ b.label }}</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div v-if="tab === 'subnet'" class="panel">
+          <div class="panel-title">主机地图 · 绿=在线 · 红=离线 · 点击查看详情</div>
+          <div class="hostmap">
+            <button v-for="h in hostMap" :key="h.n" class="hm" :class="h.alive ? 'on' : 'off'" :title="h.ip + ' · ' + (h.alive ? h.avg + ' ms' : '离线')" @click="selHost = h.ip">{{ h.n }}</button>
+          </div>
+          <div v-if="selHost" class="muted" style="margin-top:6px">{{ selHost }} · {{ selHostInfo }}</div>
         </div>
         <table class="tbl">
-          <tr><th>目标</th><th>发送/接收</th><th>丢包%</th><th>平均ms</th><th>最小/最大</th><th>抖动</th><th>状态</th></tr>
-          <tr v-for="r in multiResults" :key="r.target">
-            <td>{{ r.target }}</td><td>{{ r.sent }}/{{ r.received }}</td><td>{{ fmt(r.lossPct, 0) }}</td><td>{{ fmt(r.avgMs, 0) }}</td><td>{{ fmt(r.minMs, 0) }}/{{ fmt(r.maxMs, 0) }}</td><td>{{ fmt(r.jitterMs, 0) }}</td><td :class="r.alive ? 'ok' : 'muted'">{{ r.alive ? '存活' : '离线' }}</td>
+          <tr><th>序号</th><th>主机</th><th>在线</th><th>平均ms</th><th>最小ms</th><th>最大ms</th><th>丢失%</th><th>状态</th></tr>
+          <tr v-for="(r, i) in multiResults" :key="r.target">
+            <td>{{ i + 1 }}</td><td>{{ r.target }}</td>
+            <td :class="r.alive ? 'ok' : 'bad'">{{ r.alive ? '是' : '否' }}</td>
+            <td>{{ fmt(r.avgMs, 0) }}</td><td>{{ fmt(r.minMs, 0) }}</td><td>{{ fmt(r.maxMs, 0) }}</td>
+            <td>{{ fmt(r.lossPct, 0) }}</td>
+            <td :class="r.alive ? 'ok' : 'muted'">{{ r.alive ? '在线' : '离线' }}</td>
           </tr>
         </table>
       </div>
@@ -196,6 +230,24 @@ async function start() {
   poll()
 }
 const loading2 = ref(false)
+const selHost = ref('')
+const onlineCount = computed(() => multiResults.value.filter((r: any) => r.alive).length)
+const avgOnline = computed(() => {
+  const on = multiResults.value.filter((r: any) => r.alive)
+  return on.length ? on.reduce((a: number, r: any) => a + r.avgMs, 0) / on.length : 0
+})
+const multiBars = computed(() => {
+  const on = multiResults.value.filter((r: any) => r.alive).slice(0, 15)
+  const max = Math.max(1, ...on.map((r: any) => r.avgMs))
+  return on.map((r: any) => ({ label: String(r.target).split('.').pop(), h: Math.max(2, Math.round(70 * r.avgMs / max)) }))
+})
+const hostMap = computed(() => multiResults.value.map((r: any) => ({
+  n: String(r.target).split('.').pop(), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs),
+})))
+const selHostInfo = computed(() => {
+  const r = multiResults.value.find((x: any) => x.target === selHost.value)
+  return r ? (r.alive ? `在线 · 平均 ${Math.round(r.avgMs)} ms · 丢包 ${Math.round(r.lossPct)}%` : '离线') : ''
+})
 function stop() { if (jobId.value) NetopsPingStop(jobId.value) }
 function clear() {
   if (timer) { clearInterval(timer); timer = null }
@@ -219,6 +271,12 @@ onUnmounted(() => { if (timer) clearInterval(timer) })
 
 <style scoped>
 .pt-multi { display: flex; flex-direction: column; gap: 12px; }
+.donut { width: 130px; height: 130px; display: block; margin: 0 auto; }
+.hostmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 3px; }
+.hm { padding: 3px 0; font-size: 10px; border: none; border-radius: 3px; cursor: pointer; color: #fff; }
+.hm.on { background: #10b981; }
+.hm.off { background: #ef4444; opacity: .55; }
+.kpi b.bad { color: var(--el-color-danger, #ef4444); }
 .pt-hint { font-size: 11px; opacity: .65; margin-top: -4px; }
 .tbl { border-collapse: collapse; width: 100%; font-size: 12px; }
 .tbl th, .tbl td { padding: 4px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,.15)); text-align: left; }

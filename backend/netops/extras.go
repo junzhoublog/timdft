@@ -3,7 +3,6 @@ package netops
 import (
 	"fmt"
 	"net"
-	"net/http"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -34,7 +33,7 @@ func (s *Service) IPInfo() KV {
 }
 
 func httpGetTimeout(url string, to time.Duration) string {
-	c := &http.Client{Timeout: to}
+	c := proxyClient(to)
 	resp, err := c.Get(url)
 	if err != nil {
 		return ""
@@ -89,6 +88,9 @@ func (s *Service) WifiPassword(name string) KV {
 			}
 			if strings.Contains(k, "SSID 名称") || strings.Contains(strings.ToLower(k), "ssid name") {
 				m["ssid"] = v
+			}
+			if strings.Contains(k, "身份验证") || strings.Contains(strings.ToLower(k), "authentication") {
+				m["auth"] = v
 			}
 		}
 	}

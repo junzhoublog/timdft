@@ -17,108 +17,38 @@
         <span class="desc">{{ current.desc }}</span>
       </div>
 
-      <!-- ping (rich live UI) -->
       <div v-if="active === 'ping'" class="pane pane-flush"><PingTest /></div>
-
-      <!-- host discovery (rich live UI) -->
-      <div v-else-if="active === 'scan'" class="pane pane-flush"><HostDiscovery /></div>
-
-      <!-- port scan (migrated from 网络扫描) -->
-      <div v-else-if="active === 'portscan'" class="pane">
-        <div class="form-row">
-          <input v-model="psHost" class="inp" placeholder="主机 IP，如 192.168.0.1" @keydown.enter="run" />
-          <input v-model="psPorts" class="inp" placeholder="端口（留空=常用），如 22,80,443,3389" @keydown.enter="run" />
-          <input v-model.number="psTimeout" type="number" class="inp small" title="超时ms" />
-          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
-        </div>
-        <div class="form-row">
-          <button v-for="p in portPresets" :key="p.label" class="chip" :class="{ active: psPorts === p.ports }" @click="psPorts = p.ports">{{ p.label }}</button>
-        </div>
-        <ResultPane :loading="loading" :error="error" :empty="!psResults.length">
-          <table class="tbl">
-            <tr><th>主机</th><th>端口</th><th>服务</th><th>状态</th></tr>
-            <tr v-for="r in psResults" :key="r.port"><td>{{ r.host }}</td><td>{{ r.port }}</td><td>{{ r.service }}</td><td :class="r.state === 'open' ? 'ok' : 'muted'">{{ r.state }}</td></tr>
-          </table>
-        </ResultPane>
-      </div>
-
-      <!-- tracert (dedicated live view) -->
       <div v-else-if="active === 'tracert'" class="pane pane-flush"><TracertView /></div>
-
-      <!-- 0-10 dedicated views (aligned with the reference toolkit pages) -->
-      <div v-else-if="active === 'loop'" class="pane pane-flush"><LoopDetect /></div>
-      <div v-else-if="active === 'conflict'" class="pane pane-flush"><IpConflict /></div>
-      <div v-else-if="active === 'dhcp'" class="pane pane-flush"><DhcpDetect /></div>
+      <div v-else-if="active === 'portscan'" class="pane pane-flush"><PortScanView /></div>
+      <div v-else-if="active === 'scan'" class="pane pane-flush"><HostDiscovery /></div>
       <div v-else-if="active === 'port'" class="pane pane-flush"><LldpPort /></div>
+
+      <div v-else-if="active === 'loop'" class="pane pane-flush"><LoopDetect /></div>
+      <div v-else-if="active === 'dhcp'" class="pane pane-flush"><DhcpDetect /></div>
+      <div v-else-if="active === 'conflict'" class="pane pane-flush"><IpConflict /></div>
+
+      <div v-else-if="active === 'speedwan'" class="pane pane-flush"><SpeedWanView /></div>
+      <div v-else-if="active === 'speedlan'" class="pane pane-flush"><SpeedLanView /></div>
       <div v-else-if="active === 'session'" class="pane pane-flush"><SessionTest /></div>
+
       <div v-else-if="active === 'wifi'" class="pane pane-flush"><WifiAnalyze /></div>
       <div v-else-if="active === 'camera'" class="pane pane-flush"><CameraScan /></div>
 
-      <!-- 外网测速 -->
-      <div v-else-if="active === 'speedwan'" class="pane">
-        <div class="form-row">
-          <input v-model="wanUrl" class="inp grow" placeholder="测速 URL（留空=国内镜像 CDN）" @keydown.enter="run" />
-          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
-        </div>
-        <div class="form-row">
-          <button v-for="p in wanPresets" :key="p.label" class="chip" :class="{ active: wanUrl === p.url }" @click="wanUrl = p.url">{{ p.label }}</button>
-        </div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <div class="gauges">
-              <SpeedGauge :value="num(result.kv?.down_mbps)" label="下载" unit="Mbps" />
-              <SpeedGauge :value="num(result.kv?.up_mbps)" label="上传" unit="Mbps" />
-              <div class="kpi-row">
-                <div class="kpi"><b>{{ result.kv?.download_node || '—' }}</b><span>节点</span></div>
-                <div class="kpi"><b>{{ kvNum('bytes') }}</b><span>下载字节</span></div>
-                <div class="kpi"><b>{{ kvNum('time') }}</b><span>耗时</span></div>
-              </div>
-            </div>
-            <SpeedHistory :rows="speedHistory" kind="外网" />
-            <PsResult :action="'speed'" :result="result" />
-          </template>
-        </ResultPane>
-      </div>
+      <div v-else-if="active === 'subnet'" class="pane pane-flush"><SubnetCalc /></div>
+      <div v-else-if="active === 'ipinfo'" class="pane pane-flush"><IpInfoView /></div>
+      <div v-else-if="active === 'mac'" class="pane pane-flush"><MacLookup /></div>
+      <div v-else-if="active === 'wifipass'" class="pane pane-flush"><WifiPassword /></div>
+      <div v-else-if="active === 'route'" class="pane pane-flush"><RouteTable /></div>
+      <div v-else-if="active === 'conntest'" class="pane pane-flush"><ConnTest /></div>
+      <div v-else-if="active === 'localset'" class="pane pane-flush"><LocalSettings /></div>
+      <div v-else-if="active === 'toolbox'" class="pane pane-flush"><ToolboxView /></div>
 
-      <!-- 内网测速 -->
-      <div v-else-if="active === 'speedlan'" class="pane">
-        <div class="form-row">
-          <input v-model="lanServer" class="inp" placeholder="对端 IP（需先运行 lanserver/iperf3 -s）" @keydown.enter="run" />
-          <input v-model.number="lanPort" type="number" class="inp small" title="端口" />
-          <input v-model.number="lanDuration" type="number" class="inp small" title="秒" />
-          <input v-model.number="lanStreams" type="number" class="inp small" title="流数" />
-          <button class="btn" :disabled="loading" @click="run">{{ current.btn }}</button>
-        </div>
-        <div class="muted">对端先运行：netops.ps1 lanserver（或 iperf3 -s）；本机再测。</div>
-        <ResultPane :loading="loading" :error="error" :empty="!result">
-          <template v-if="result">
-            <div class="gauges">
-              <SpeedGauge :value="num(result.kv?.down_mbps)" label="下载" unit="Mbps" />
-              <SpeedGauge :value="num(result.kv?.up_mbps)" label="上传" unit="Mbps" />
-              <div class="kpi-row">
-                <div class="kpi"><b>{{ lanServer || '—' }}</b><span>对端</span></div>
-                <div class="kpi"><b>{{ lanStreams }}</b><span>并发流</span></div>
-                <div class="kpi"><b>{{ lanDuration }}</b><span>时长 s</span></div>
-              </div>
-            </div>
-            <SpeedHistory :rows="speedHistory" kind="内网" />
-            <PsResult :action="'speed'" :result="result" />
-          </template>
-        </ResultPane>
-      </div>
-
-      <!-- 实用工具 group -->
-      <div v-else-if="UTILITY.has(active)" class="pane pane-flush"><UtilityTools :tool="active" /></div>
-
-      <!-- 网络服务 group -->
       <div v-else-if="active === 'localsrv'" class="pane">
-        <div class="form-row"><button class="btn" @click="lsVisible = true">打开网络服务</button></div>
-        <div class="muted">HTTP/FTP/TFTP/SSH/Telnet/S3/NFS 本地服务启停与配置。</div>
+        <div class="muted" style="margin-bottom:10px">HTTP/FTP/TFTP/Syslog/DHCP/RADIUS 本地服务启停与配置。</div>
         <LocalServices v-model:visible="lsVisible" />
       </div>
       <div v-else-if="active === 'firewall'" class="pane">
-        <div class="form-row"><button class="btn" @click="fwVisible = true">打开防火墙配置</button></div>
-        <div class="muted">防火墙规则管理/开关/开机自启（需管理员）。</div>
+        <div class="muted" style="margin-bottom:10px">防火墙规则管理/开关/快捷模板（需管理员）。</div>
         <FirewallTabContent v-model:visible="fwVisible" />
       </div>
     </div>
@@ -126,14 +56,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, ref } from 'vue'
-import {
-  NetopsPSRun, NetopsPortScan,
-} from '../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, ref, watch } from 'vue'
 import PingTest from './PingTest.vue'
 import HostDiscovery from './HostDiscovery.vue'
-import PsResult from './PsResult.vue'
-import UtilityTools from './UtilityTools.vue'
 import LoopDetect from './netops/LoopDetect.vue'
 import IpConflict from './netops/IpConflict.vue'
 import DhcpDetect from './netops/DhcpDetect.vue'
@@ -142,140 +67,57 @@ import SessionTest from './netops/SessionTest.vue'
 import WifiAnalyze from './netops/WifiAnalyze.vue'
 import CameraScan from './netops/CameraScan.vue'
 import TracertView from './netops/TracertView.vue'
+import PortScanView from './netops/PortScanView.vue'
+import SpeedWanView from './netops/SpeedWanView.vue'
+import SpeedLanView from './netops/SpeedLanView.vue'
+import SubnetCalc from './netops/SubnetCalc.vue'
+import IpInfoView from './netops/IpInfoView.vue'
+import MacLookup from './netops/MacLookup.vue'
+import WifiPassword from './netops/WifiPassword.vue'
+import RouteTable from './netops/RouteTable.vue'
+import ConnTest from './netops/ConnTest.vue'
+import LocalSettings from './netops/LocalSettings.vue'
+import ToolboxView from './netops/ToolboxView.vue'
 import LocalServices from './localsrv/LocalServices.vue'
 import FirewallTabContent from './firewall/FirewallTabContent.vue'
 
 const TOOLS = [
-  { key: 'ping', group: '诊断检测', label: 'Ping 测试', icon: '⇄', desc: '丢包 / 时延 / 抖动', btn: '开始 Ping' },
-  { key: 'tracert', group: '诊断检测', label: '路由追踪', icon: '⇢', desc: '逐跳时延 · IP 归属地/运营商定位 · 快速模式等同 tracert -d', btn: '开始追踪' },
-  { key: 'portscan', group: '诊断检测', label: '端口扫描', icon: '⌗', desc: 'TCP 端口/服务/状态', btn: '开始扫描' },
-  { key: 'scan', group: '诊断检测', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合 · MAC/厂商 · 角色', action: 'scan', btn: '开始扫描', targetHint: 'CIDR 如 192.168.0.0/24', extraHint: '-Ports 80,443,554' },
-  { key: 'port', group: '诊断检测', label: '终端端口', icon: '⤴', desc: '看清本机接到哪台交换机的哪个口', action: 'port', btn: '开始扫描', targetHint: '（留空）', extraHint: '-Wait 40' },
-  { key: 'loop', group: '故障检测', label: '单独环路检测', icon: '∞', desc: '评分 · 分项结果 · 广播风暴启发式', action: 'loop', btn: '开始环路检测', targetHint: '（留空）', extraHint: '-Duration 6' },
-  { key: 'dhcp', group: '故障检测', label: 'DHCP 检测', icon: '⌘', desc: '指定网卡广播 Discover · 多 DHCP 服务器告警', action: 'dhcp', btn: '开始检测', targetHint: '（留空）', extraHint: '（留空）' },
-  { key: 'conflict', group: '故障检测', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + Ping 联合探测 · 同 IP 多 MAC / 网关冒充告警', action: 'conflict', btn: '开始检测', targetHint: 'CIDR 或网关 IP', extraHint: '（留空）' },
-  { key: 'speedwan', group: '速度测试', label: '外网测速', icon: '↓', desc: '公网 CDN 下载/上传', action: 'speed', btn: '开始测速' },
-  { key: 'speedlan', group: '速度测试', label: '内网测速', icon: '⇄', desc: 'iperf3/内置打流 对端', action: 'speed', btn: '开始测速' },
-  { key: 'session', group: '速度测试', label: '会话测试', icon: '≣', desc: '最大并发 TCP 连接数压测 · Top 远端/进程', action: 'session', btn: '开始测试', targetHint: '网关:80（可空）', extraHint: '-Step 10 -MaxConnections 20000 -ConfirmLoad' },
-  { key: 'wifi', group: '无线和监控', label: 'WiFi 分析', icon: '⌁', desc: '2.4G/5G 热点扫描 · 信号排行 · 信道拥挤度', btn: '开始扫描' },
-  { key: 'camera', group: '无线和监控', label: '摄像头扫描', icon: '◉', desc: '多品牌指纹识别 · 设备卡片 · 品牌分布', action: 'camera', btn: '开始扫描', targetHint: 'IP 或 CIDR（可空）', extraHint: '-Auth admin:pass（可选）' },
-  { key: 'subnet', group: '实用工具', label: '子网计算', icon: '⌗', desc: 'CIDR/掩码/广播/主机数' },
-  { key: 'ipinfo', group: '实用工具', label: 'IP 信息检测', icon: '⌕', desc: '本机网卡 + 公网 IP' },
-  { key: 'mac', group: '实用工具', label: 'MAC 地址', icon: '⌗', desc: 'OUI 厂商 + 本机 MAC' },
-  { key: 'wifipass', group: '实用工具', label: 'WiFi 密码', icon: '⚿', desc: '已保存配置密钥（本机）' },
-  { key: 'route', group: '实用工具', label: '路由表', icon: '⤳', desc: 'IPv4 路由表' },
-  { key: 'conntest', group: '实用工具', label: '连接测试', icon: '⇄', desc: 'TCP 端口连通/时延' },
-  { key: 'localset', group: '实用工具', label: '本机设置', icon: '⚙', desc: '网卡/IP/DNS + 维护动作' },
-  { key: 'toolbox', group: '实用工具', label: '运维百宝箱', icon: '⚒', desc: '常用系统管理台' },
-  { key: 'localsrv', group: '网络服务', label: '网络服务', icon: '⛁', desc: 'HTTP/FTP/TFTP/SSH/Telnet/S3/NFS 服务' },
-  { key: 'firewall', group: '网络服务', label: '防火墙配置', icon: '⚿', desc: '防火墙规则/开关/自启' },
+  { key: 'ping', group: '诊断检测', label: 'Ping 测试', icon: '⇄', desc: '单个/持续/批量/网段/TCP · 丢包 · 时延 · 抖动' },
+  { key: 'tracert', group: '诊断检测', label: '路由追踪', icon: '⇢', desc: '逐跳时延 · IP 归属地/运营商定位 · 快速模式等同 tracert -d' },
+  { key: 'portscan', group: '诊断检测', label: '端口扫描', icon: '⌗', desc: 'TCP 端口探测 · Banner 服务识别 · 风险分级可视化' },
+  { key: 'scan', group: '诊断检测', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合探测 · MAC 与厂商识别 · 拓扑视图 · 网络唤醒(WOL)' },
+  { key: 'port', group: '诊断检测', label: '终端端口', icon: '⤴', desc: '看清本机接到哪台交换机的哪个口' },
+  { key: 'loop', group: '故障检测', label: '单独环路检测', icon: '∞', desc: '评分 · 分项结果 · 广播风暴启发式' },
+  { key: 'dhcp', group: '故障检测', label: 'DHCP 检测', icon: '⌘', desc: '指定网卡广播 Discover · 多 DHCP 服务器告警' },
+  { key: 'conflict', group: '故障检测', label: 'IP 冲突检测', icon: '⚠', desc: 'SendARP + Ping 联合探测 · 同 IP 多 MAC / 网关冒充告警' },
+  { key: 'speedwan', group: '速度测试', label: '外网测速', icon: '↓', desc: 'HTTP 下载/上传采样 · 带宽评估 · TCP 延迟与抖动' },
+  { key: 'speedlan', group: '速度测试', label: '内网测速', icon: '⇄', desc: '内置 TCP/UDP 打流 · 兼容 iPerf3 · 服务端/客户端' },
+  { key: 'session', group: '速度测试', label: '会话测试', icon: '≣', desc: '最大并发 TCP 连接数压测 · Top 远端/进程' },
+  { key: 'wifi', group: '无线和监控', label: 'WiFi 分析', icon: '⌁', desc: '2.4G/5G 热点扫描 · 信号排行 · 信道拥挤度' },
+  { key: 'camera', group: '无线和监控', label: '摄像头扫描', icon: '◉', desc: '多品牌指纹识别 · 设备卡片 · 品牌分布' },
+  { key: 'subnet', group: '实用工具', label: '子网计算', icon: '⌗', desc: 'IPv4/IPv6 子网划分 · VLSM · 路由汇总 · 掩码/反掩码换算' },
+  { key: 'ipinfo', group: '实用工具', label: 'IP 信息检测', icon: '⌕', desc: '本机地址 · 公网出口 IP · 归属地与运营商定位' },
+  { key: 'mac', group: '实用工具', label: 'MAC 地址', icon: '⌗', desc: '厂商 OUI 查询 · 格式转换 · 本机 ARP 表可视化' },
+  { key: 'wifipass', group: '实用工具', label: 'WiFi 密码', icon: '⚿', desc: '读取本机已保存 WiFi 密钥 · 认证方式分布统计' },
+  { key: 'route', group: '实用工具', label: '路由表', icon: '⤳', desc: '活动 IPv4 / IPv6 路由 · 默认路由高亮 · 接口与跃点可视化' },
+  { key: 'conntest', group: '实用工具', label: '连接测试', icon: '⇄', desc: 'DNS 解析 · 站点连通 · 证书检查 · 端口探测 一站式排障' },
+  { key: 'localset', group: '实用工具', label: '本机设置', icon: '⚙', desc: '网卡/IP/DNS 查看与维护动作' },
+  { key: 'toolbox', group: '实用工具', label: '运维百宝箱', icon: '⚒', desc: '常用系统管理台与运维速查' },
+  { key: 'localsrv', group: '网络服务', label: '网络服务', icon: '⛁', desc: 'HTTP/FTP/TFTP/Syslog/DHCP/RADIUS 服务' },
+  { key: 'firewall', group: '网络服务', label: '防火墙配置', icon: '⚿', desc: '防火墙规则/开关/快捷模板' },
 ]
-const UTILITY = new Set(['subnet', 'ipinfo', 'mac', 'wifipass', 'route', 'conntest', 'localset', 'toolbox'])
 const GROUP_ORDER = ['诊断检测', '故障检测', '速度测试', '无线和监控', '实用工具', '网络服务']
 const groups = computed(() => GROUP_ORDER.map(name => ({ name, items: TOOLS.filter(t => t.group === name) })))
 const collapsed = ref<Record<string, boolean>>({})
+const active = ref('ping')
+const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
 const lsVisible = ref(false)
 const fwVisible = ref(false)
-const active = ref('ping')
-const portPresets = [
-  { label: '常用', ports: '' },
-  { label: 'Web', ports: '80,443,8080,8443' },
-  { label: '远程', ports: '22,23,3389,5900' },
-  { label: '数据库', ports: '1433,1521,3306,5432,6379,27017' },
-  { label: '监控', ports: '554,8000,8080,3702' },
-]
-const psTimeout = ref(1500)
-const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
-
-const loading = ref(false)
-const error = ref('')
-const result = ref<any>(null)
-const psHost = ref('192.168.0.1')
-const psPorts = ref('')
-const psResults = ref<any[]>([])
-const wanUrl = ref('')
-const lanServer = ref('')
-const lanPort = ref(9527)
-const lanDuration = ref(8)
-const lanStreams = ref(4)
-const kvNum = (k: string) => { const v = result.value?.kv?.[k]; return v === undefined || v === '' || v === 'skipped' ? '—' : v }
-const num = (v: any) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
-
-const wanPresets = [
-  { label: '默认 CDN', url: '' },
-  { label: '阿里云镜像', url: 'https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso' },
-  { label: '清华镜像', url: 'https://mirrors.tuna.tsinghua.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso' },
-]
-const speedHistory = ref<any[]>([])
-function pushSpeed(kind: string) {
-  const r = result.value
-  if (!r) return
-  speedHistory.value.unshift({
-    kind, at: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
-    down: r.kv?.down_mbps ?? '—', up: r.kv?.up_mbps ?? '—', node: r.kv?.download_node || lanServer.value || '—',
-  })
-  if (speedHistory.value.length > 10) speedHistory.value.pop()
-}
-
-async function run() {
-  loading.value = true
-  error.value = ''
-  result.value = null
-  try {
-    switch (active.value) {
-      case 'portscan': psResults.value = await NetopsPortScan(psHost.value.trim(), psPorts.value.trim(), psTimeout.value); result.value = psResults.value; break
-      case 'speedwan': result.value = await NetopsPSRun('speed', '', wanUrl.value.trim() ? '-SpeedUrl ' + wanUrl.value.trim() : ''); pushSpeed('外网'); break
-      case 'speedlan': result.value = await NetopsPSRun('speed', lanServer.value.trim(), `-Duration ${lanDuration.value} -Streams ${lanStreams.value} -LanPort ${lanPort.value}`); pushSpeed('内网'); break
-    }
-  } catch (e: any) {
-    error.value = e?.message || String(e)
-  } finally {
-    loading.value = false
-  }
-}
-
-// Small presentational wrapper for result area (loading / error / empty).
-const ResultPane = (props: any, { slots }: any) => {
-  if (props.loading) return h('div', { class: 'muted' }, '执行中…')
-  if (props.error) return h('div', { class: 'err' }, props.error)
-  if (props.empty) return h('div', { class: 'muted' }, '输入目标后点击执行')
-  return h('div', slots.default?.())
-}
-
-// Semicircle throughput gauge (上下行速率仪表).
-const gaugeMax = (v: number) => (v <= 100 ? 100 : v <= 300 ? 300 : v <= 1000 ? 1000 : Math.ceil(v / 1000) * 1000)
-const SpeedGauge = (props: any) => {
-  const v = Number(props.value) || 0
-  const max = gaugeMax(v)
-  const pct = Math.max(0, Math.min(1, v / max))
-  const r = 46, cx = 60, cy = 58
-  const a = Math.PI * (1 - pct)
-  const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a)
-  const d = pct <= 0 ? '' : `M ${cx - r} ${cy} A ${r} ${r} 0 ${pct > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`
-  const kids: any[] = [
-    h('path', { d: `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.18', 'stroke-width': '9', 'stroke-linecap': 'round' }),
-  ]
-  if (d) kids.push(h('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.75', 'stroke-width': '9', 'stroke-linecap': 'round' }))
-  kids.push(h('text', { x: cx, y: cy - 8, 'text-anchor': 'middle', 'font-size': '17', 'font-weight': '700', fill: 'currentColor' }, v > 0 ? v.toFixed(1) : '—'))
-  kids.push(h('text', { x: cx, y: cy + 6, 'text-anchor': 'middle', 'font-size': '8', fill: 'currentColor', 'fill-opacity': '.6' }, `${props.unit || 'Mbps'} · 满量程 ${max}`))
-  return h('div', { class: 'gauge' }, [
-    h('svg', { viewBox: '0 0 120 70', width: '150', height: '88' }, kids),
-    h('span', { class: 'gauge-label' }, props.label),
-  ])
-}
-
-// Recent speedtest runs (测速历史).
-const SpeedHistory = (props: any) => {
-  const rows = (props.rows || []).filter((r: any) => r.kind === props.kind)
-  if (!rows.length) return null
-  return h('details', { class: 'hist' }, [
-    h('summary', `测速历史（${rows.length}）`),
-    h('table', { class: 'tbl' }, [
-      h('tr', [h('th', '时间'), h('th', '下载 Mbps'), h('th', '上传 Mbps'), h('th', '节点/对端')]),
-      ...rows.map((r: any) => h('tr', [h('td', r.at), h('td', String(r.down)), h('td', String(r.up)), h('td', r.node)])),
-    ]),
-  ])
-}
+// 网络服务/防火墙沿用既有对话框组件：选中分类即展开，避免再点一次按钮。
+watch(active, (v) => {
+  if (v === 'localsrv') lsVisible.value = true
+  if (v === 'firewall') fwVisible.value = true
+})
 </script>
 
 <style scoped>
@@ -290,37 +132,6 @@ const SpeedHistory = (props: any) => {
 .netops-main { flex: 1; min-width: 0; padding: 14px 18px; overflow-y: auto; }
 .netops-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
 .netops-head .desc { font-size: 12px; opacity: .6; }
-.form-row { display: flex; gap: 8px; margin-bottom: 14px; }
-.inp { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--el-border-color, rgba(127,127,127,.35)); border-radius: 6px; background: var(--el-fill-color-blank, transparent); color: inherit; }
-.inp.small { max-width: 90px; }
-.btn { padding: 6px 16px; border: 1px solid var(--el-color-primary, #409eff); background: var(--el-color-primary, #409eff); color: #fff; border-radius: 6px; cursor: pointer; }
-.btn:disabled { opacity: .6; cursor: default; }
-.kpi-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 12px; }
-.kpi { display: flex; flex-direction: column; }
-.kpi b { font-size: 18px; }
-.kpi span { font-size: 11px; opacity: .6; }
-.tbl { border-collapse: collapse; width: 100%; font-size: 12px; }
-.tbl th, .tbl td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,.15)); }
 .pane-flush { padding: 0; }
-.chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--el-border-color, rgba(127,127,127,.3)); background: transparent; color: inherit; cursor: pointer; font-size: 11px; }
-.chip.active { border-color: var(--el-color-primary, #10b981); }
 .muted { opacity: .65; font-size: 12px; }
-.err { color: var(--el-color-danger, #f56c6c); font-size: 12px; }
-.raw { max-height: 260px; overflow: auto; font-size: 11px; white-space: pre-wrap; }
-.fld { display: flex; align-items: center; gap: 4px; font-size: 12px; opacity: .8; white-space: nowrap; }
-.inp.num { max-width: 74px; flex: 0 0 auto; }
-.unit { font-size: 11px; opacity: .6; }
-.chk { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; cursor: pointer; }
-.verdict { padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; margin-bottom: 12px; border: 1px solid currentColor; }
-.verdict.good { color: var(--el-color-success, #10b981); }
-.verdict.warn { color: var(--el-color-warning, #e6a23c); }
-.ok { color: var(--el-color-success, #10b981); }
-.warn { color: var(--el-color-warning, #e6a23c); }
-.tbl tr.dim td { opacity: .5; }
-.bars { width: 100%; max-width: 460px; height: 96px; margin-bottom: 10px; }
-.gauges { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; margin-bottom: 12px; }
-.gauge { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.gauge-label { font-size: 12px; opacity: .7; }
-.hist { margin-bottom: 12px; font-size: 12px; }
-.hist summary { cursor: pointer; opacity: .75; margin-bottom: 6px; }
 </style>

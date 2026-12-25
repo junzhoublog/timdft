@@ -149,6 +149,32 @@ func TestParsePSKVSpeedLine(t *testing.T) {
 	}
 }
 
+func TestWifiProfilesDiag(t *testing.T) {
+	s := &Service{}
+	p := s.WifiProfiles()
+	t.Logf("profiles=%d %v", len(p), p)
+	all := s.WifiAllProfiles()
+	t.Logf("all=%d", len(all))
+	for _, r := range all {
+		t.Logf("ssid=%s auth=%q hasKey=%v", r.SSID, r.Auth, r.Password != "")
+	}
+}
+
+func TestWifiAllProfilesBatch(t *testing.T) {
+	s := &Service{}
+	rows := s.WifiAllProfiles()
+	t.Logf("batch rows=%d", len(rows))
+	for i, r := range rows {
+		if i >= 3 {
+			break
+		}
+		t.Logf("ssid=%s auth=%q hasKey=%v", r.SSID, r.Auth, r.Password != "")
+	}
+	if len(rows) == 0 {
+		t.Fatal("batch read returned no profiles")
+	}
+}
+
 func TestRunPSSelfCheck(t *testing.T) {
 	dir := t.TempDir()
 	r := (&Service{}).RunPS(dir, "check", "", "")
