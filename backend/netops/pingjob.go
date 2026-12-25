@@ -46,6 +46,10 @@ var (
 	pingSeq    int
 )
 
+const finishedJobRetention = 10 * time.Minute
+
+func scheduleJobCleanup(fn func()) { time.AfterFunc(finishedJobRetention, fn) }
+
 // StartPing launches a live ping job. count<=0 means continuous until stopped.
 // tcpPort>0 switches to TCP-connect ping. sizeBytes sets ICMP payload size.
 func (s *Service) StartPing(target string, count, intervalMs, timeoutMs, sizeBytes, tcpPort int) string {
@@ -184,6 +188,14 @@ func (j *pingJob) finish(start time.Time) {
 	j.state.ElapsedMs = time.Since(start).Milliseconds()
 	j.mu.Unlock()
 	j.logf("Ping 结束: 发送=%d 接收=%d 丢包=%.1f%%", j.state.Sent, j.state.Received, j.state.LossPct)
+	id := j.state.ID
+	scheduleJobCleanup(func() {
+		pingJobsMu.Lock()
+		if pingJobs[id] == j {
+			delete(pingJobs, id)
+		}
+		pingJobsMu.Unlock()
+	})
 }
 
 func (j *pingJob) logf(format string, a ...any) {

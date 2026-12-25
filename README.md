@@ -28,7 +28,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 |---|---|---|
 | **全协议终端底座**（继承 uniTerm） | 串口 / SSH / Telnet / Mosh / Raw TCP、SFTP/SCP/FTP、RDP/VNC、30+ 数据库、K8s/容器；xterm.js 真终端、分屏工作区、GB 串口编码；原生 WebView2 内嵌浏览器 | — |
 | **装维知识库层** | 274 页主库 + 83 手册 + 375 图数据；`survey-delivery-fault-kb` 技能（用法指导 + build_kb 重建/脱敏流水线） | 数据 `backend/kb/kb.go` `kb_data.json`；技能 `skills_seed.go` `all:skills` |
-| **生成规范层** | `netcfg-studio` 技能（NetCfg 脚本生成口径：纯命令、无包裹、不编造） | `skills_seed.go` `all:skills` |
+| **生成规范层** | `netcfg-studio` 技能（NetCfg Studio V2：七厂商×六设备类型，真实示例库、知识库检索、六层预检；纯命令、无包裹、不编造） | `skills_seed.go` `all:skills` |
 | **纪律执行层** | `backend/mcp` 纪律引擎代码（dry_run/回显核对/save 闸门/首登备份/config_diff/审计/gateExec）+ `serial-console-ops` 技能（操作规程：五步法、回退不等于复原） | 引擎为 Go 代码（非内嵌资源）；规程 `skills_seed.go` `all:skills` |
 
 > 技能=提示词方法论，知识库=数据，纪律引擎=执行代码；技能引用后两者而非复制。串口/SSH/浏览器均可调知识库（会话类型无关）；save/read gate 仅终端类会话。拓智图 drawio 由 `drawio_seed.go` 单独内嵌（serial 技能自带工具），以 `timdft_topology_*`/`timdft_drawio_*` 工具暴露，非技能条目。
@@ -80,6 +80,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | 文件 | `list_remote_dir` `download` `upload` | SFTP/SCP 传输 |
 | 浏览器 | `browser_open` `browser_snapshot` `browser_click` `browser_fill` `browser_press` `browser_screenshot` | 内嵌 WebView2 设备 Web UI 驱动（CDP）；select 支持按显示文本选值 |
 | 全量 Playwright | `playwright_*`（桥接内部 client） | 导航/点击/填表/evaluate/网络/控制台等全量 Playwright 工具，内外 AI 同源 |
+| Wireshark 抓包分析 | `wireshark_*`（默认 12 工具） | 安装检测、镜像/TAP 接线引导、实时抓包、pcap/pcapng 统计与协议/错误分析；内外 AI 同源，无需 Python |
 | 拓扑 | `timdft_topology*` `timdft_drawio*` | Draw.io 拓扑生成/编辑/导出 |
 
 ## 交付能力：AI 改配置，纪律兜底
@@ -106,6 +107,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 ## AI 接入：内置 + MCP 双通道
 
 - **内置 AI 面板**：TIMDFT 自带 AI Agent，装维技能作为系统提示词自动生效，单机开箱即用
+- **独立 Wireshark MCP 进程**：`status / capture_guide / list_interfaces / capture_live / analyze_pcap / get_packet_statistics / io_stat / conversation_stats / extract_fields / analyze_protocols / analyze_errors / get_protocols` 由单独 `wireshark-mcp.exe` 以 stdio 提供，无需 Python。内置 AI 使用 `mcp__wireshark__*`，外接智能体经桥接使用 `wireshark_*`。安装提示仅在设置→MCP 或 AI 实际调用抓包/分析且依赖缺失时显示；实时抓包先引导用户接交换机镜像目的端口或以太网 TAP、选择网卡并复现故障。
 - **MCP Server**（25+ 工具）：连接/执行/文件 + 装维纪律 5 工具（script/backup/config_diff/audit/save_gate）+ 知识库 5 工具（search/show/query/docs/images）+ 技能读取 2 工具——TeleAgent 等 AI 客户端经 HTTP 61207 + Bearer 令牌接入，凭据不出应用
 - **一键对接**：生成令牌弹窗内置 TeleAgent / Claude Code / Codex 等客户端配置模板，复制粘贴即接入
 
@@ -124,7 +126,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 
 | 技能 | 用途 |
 |---|---|
-| **netcfg-studio** | 华为/H3C/锐捷配置脚本生成规范（NetCfg 口径：纯命令、无包裹、不编造命令） |
+| **netcfg-studio** | NetCfg Studio V2 配置脚本生成规范（华为/H3C/锐捷/中兴/迈普/TP-Link/电信专属；交换机/路由器/防火墙/WLAN/OLT/BRAS-SR） |
 | **serial-console-ops** | 串口运维纪律（五步法、回显核对、全量比对与回退取原值、备份翻页实测经验） |
 | **survey-delivery-fault-kb** | 装维知识库使用与数据重建流程 |
 
@@ -158,6 +160,21 @@ wails3 build
 ```
 
 Windows 产物在 `bin/TIMDFT.exe`；知识库/技能数据更新见 `update_kb.ps1`。
+
+**工作区本地构建入口**：`build-local.ps1` 固定使用 `.temp/build-tools` 中的 Go 1.26.12、Wails3 3.1.0、NSIS 3.13 及本地缓存，不依赖全局环境，也不会自动下载工具。新任务可直接调用：
+
+```powershell
+# 自检本地工具链，不执行构建
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-local.ps1 -Check
+# 只构建主程序 EXE
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-local.ps1 -Target exe
+# 使用现有 EXE 制作安装包
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-local.ps1 -Target installer
+# 完整构建 EXE + 安装包（默认）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-local.ps1 -Target all
+```
+
+版本默认读取 `build/windows/info.json`，也可通过 `-Version 1.5.19` 指定。工具链若被清理，脚本会列出缺失路径并停止，需重新准备后再构建。
 
 **发布打包**（`package.ps1 <版本>`）：构建 → 装配内嵌离线 **Node.exe + npm** → UPX → NSIS installer（自动补 WebView2）。`@playwright/mcp` 与 Chromium 不打包，首次使用时后台静默拉取。**最终用户机器不需装 Node/Playwright**；WebView2 Runtime 由安装包补齐。
 

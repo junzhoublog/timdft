@@ -17,7 +17,7 @@ import (
 
 // SpeedSample is one throughput observation (Mbps) at a point in time.
 type SpeedSample struct {
-	AtMs    int64   `json:"atMs"`
+	AtMs     int64   `json:"atMs"`
 	DownMbps float64 `json:"downMbps"`
 	UpMbps   float64 `json:"upMbps"`
 }
@@ -418,4 +418,12 @@ func (j *speedJob) finish(start time.Time, stopped bool) {
 	d, g := j.st.DownloadMbps, j.st.Grade
 	j.mu.Unlock()
 	j.logf("完成 · %.1f Mbps · %s", d, g)
+	id := j.st.ID
+	scheduleJobCleanup(func() {
+		speedJobsMu.Lock()
+		if speedJobs[id] == j {
+			delete(speedJobs, id)
+		}
+		speedJobsMu.Unlock()
+	})
 }

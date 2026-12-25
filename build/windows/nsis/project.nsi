@@ -128,6 +128,7 @@ SectionEnd
 
 Section "Uninstall"
   Delete "$INSTDIR\${BINARY}"
+  Delete "$INSTDIR\wireshark-mcp.exe"
   Delete "$INSTDIR\uninstall.exe"
   RMDir /r "$INSTDIR\plugins"
   RMDir "$INSTDIR"

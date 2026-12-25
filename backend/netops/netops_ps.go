@@ -1,6 +1,7 @@
 package netops
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"os"
@@ -52,7 +53,7 @@ func (s *Service) RunPS(dataDir, action, target, extra string) PSResult {
 		return out
 	}
 	script := filepath.Join(dir, "netops.ps1")
-	if b, err := os.ReadFile(script); err != nil || len(b) != len(psScript) {
+	if b, err := os.ReadFile(script); err != nil || !bytes.Equal(b, psScript) {
 		_ = os.WriteFile(script, psScript, 0o644)
 	}
 
@@ -61,7 +62,7 @@ func (s *Service) RunPS(dataDir, action, target, extra string) PSResult {
 		args = append(args, target)
 	}
 	if strings.TrimSpace(extra) != "" {
-		args = append(args, strings.Fields(extra)...)
+		args = append(args, splitPSArgs(extra)...)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 	defer cancel()
@@ -75,6 +76,39 @@ func (s *Service) RunPS(dataDir, action, target, extra string) PSResult {
 	if err != nil {
 		out.Error = err.Error()
 	}
+	return out
+}
+
+// splitPSArgs splits optional PowerShell arguments while preserving quoted
+// interface names and paths that contain spaces. Backslashes are left intact.
+func splitPSArgs(text string) []string {
+	var out []string
+	var b strings.Builder
+	var quote rune
+	flush := func() {
+		if b.Len() > 0 {
+			out = append(out, b.String())
+			b.Reset()
+		}
+	}
+	for _, r := range text {
+		if r == '\'' || r == '"' {
+			if quote == 0 {
+				quote = r
+				continue
+			}
+			if quote == r {
+				quote = 0
+				continue
+			}
+		}
+		if (r == ' ' || r == '\t' || r == '\r' || r == '\n') && quote == 0 {
+			flush()
+			continue
+		}
+		b.WriteRune(r)
+	}
+	flush()
 	return out
 }
 

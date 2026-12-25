@@ -72,13 +72,13 @@ const error = ref('')
 const result = ref<any>(null)
 const filter = ref('全部')
 const filters = ['全部', '冲突', '正常', '仅存活']
-const d = computed(() => (result.value ? parseConflict(result.value) : null))
+const d = computed(() => (result.value && !result.value.error ? parseConflict(result.value) : null))
 const aliveCount = computed(() => (d.value?.rows || []).filter(r => /true|yes|1/i.test(r.alive)).length)
 const shown = computed(() => {
   const rows = d.value?.rows || []
   if (filter.value === '冲突') return rows.filter(r => r.macs.length > 1 || /冲突/.test(r.state))
   if (filter.value === '正常') return rows.filter(r => r.macs.length === 1)
-  if (filter.value === '仅存活') return rows.filter(r => /true|yes|1/i.test(r.alive) && r.macs.length === 0)
+  if (filter.value === '仅存活') return rows.filter(r => /true|yes|1/i.test(r.alive))
   return rows
 })
 
@@ -87,8 +87,13 @@ async function run() {
   error.value = ''
   result.value = null
   try {
-    const extra = `-Concurrency ${concurrency.value} -TimeoutMs ${timeout.value}` + (iface.value.trim() ? ` -Iface ${iface.value.trim()}` : '')
-    result.value = await NetopsPSRun('conflict', range.value.trim(), extra)
+    const name = iface.value.trim().replace(/"/g, '')
+    const workers = Math.max(1, Math.min(256, concurrency.value || 50))
+    const timeoutMs = Math.max(50, Math.min(10000, timeout.value || 1000))
+    const extra = `-Concurrency ${workers} -TimeoutMs ${timeoutMs}` + (name ? ` -Iface "${name}"` : '')
+    const r = await NetopsPSRun('conflict', range.value.trim(), extra)
+    result.value = r
+    if (r.error) error.value = r.error
   } catch (e: any) {
     error.value = e?.message || String(e)
   } finally {

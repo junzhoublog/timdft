@@ -264,8 +264,14 @@ func (j *portJob) run(target string, ports []int, threads, timeoutMs int) {
 			return
 		default:
 		}
+		select {
+		case sem <- struct{}{}:
+		case <-j.stop:
+			wg.Wait()
+			j.finish(start, true)
+			return
+		}
 		wg.Add(1)
-		sem <- struct{}{}
 		go func(p int) {
 			defer wg.Done()
 			defer func() { <-sem }()
@@ -316,6 +322,14 @@ func (j *portJob) finish(start time.Time, stopped bool) {
 	open, high, mid := j.st.OpenCount, j.st.HighRisk, j.st.MidRisk
 	j.mu.Unlock()
 	j.logf("扫描结束 · 开放 %d · 高风险 %d · 中风险 %d%s", open, high, mid, map[bool]string{true: " · 已停止", false: ""}[stopped])
+	id := j.st.ID
+	scheduleJobCleanup(func() {
+		portJobsMu.Lock()
+		if portJobs[id] == j {
+			delete(portJobs, id)
+		}
+		portJobsMu.Unlock()
+	})
 }
 
 func (j *portJob) logf(format string, a ...any) {

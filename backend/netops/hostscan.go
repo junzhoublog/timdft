@@ -39,10 +39,10 @@ type HostScanState struct {
 }
 
 type hostJob struct {
-	mu     sync.Mutex
-	state  HostScanState
-	stop   chan struct{}
-	oui    map[string]string
+	mu    sync.Mutex
+	state HostScanState
+	stop  chan struct{}
+	oui   map[string]string
 }
 
 var (
@@ -134,8 +134,14 @@ func (j *hostJob) run(ips []string, mode string, threads, timeoutMs int) {
 			return
 		default:
 		}
+		select {
+		case sem <- struct{}{}:
+		case <-j.stop:
+			wg.Wait()
+			j.finish(start)
+			return
+		}
 		wg.Add(1)
-		sem <- struct{}{}
 		go func(ip string) {
 			defer wg.Done()
 			defer func() { <-sem }()
@@ -162,6 +168,14 @@ func (j *hostJob) finish(start time.Time) {
 	j.state.ElapsedMs = time.Since(start).Milliseconds()
 	j.mu.Unlock()
 	j.logf("扫描完成 · 存活 %d · 耗时 %dms", j.state.Alive, j.state.ElapsedMs)
+	id := j.state.ID
+	scheduleJobCleanup(func() {
+		hostJobsMu.Lock()
+		if hostJobs[id] == j {
+			delete(hostJobs, id)
+		}
+		hostJobsMu.Unlock()
+	})
 }
 
 func probeHost(ip, mode string, timeoutMs int, gateway string, oui map[string]string) (HostInfo, bool) {

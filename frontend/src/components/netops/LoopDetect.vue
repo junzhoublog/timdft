@@ -91,7 +91,7 @@ const duration = ref(6)
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
-const d = computed(() => (result.value ? parseLoop(result.value) : null))
+const d = computed(() => (result.value && !result.value.error ? parseLoop(result.value) : null))
 const kv = computed(() => result.value?.kv || {})
 
 async function run() {
@@ -99,8 +99,12 @@ async function run() {
   error.value = ''
   result.value = null
   try {
-    const extra = `-Duration ${duration.value}` + (iface.value.trim() ? ` -Iface ${iface.value.trim()}` : '')
-    result.value = await NetopsPSRun('loop', '', extra)
+    const name = iface.value.trim().replace(/"/g, '')
+    const seconds = Math.max(2, Math.min(120, duration.value || 6))
+    const extra = `-Duration ${seconds}` + (name ? ` -Iface "${name}"` : '')
+    const r = await NetopsPSRun('loop', '', extra)
+    result.value = r
+    if (r.error) error.value = r.error
   } catch (e: any) {
     error.value = e?.message || String(e)
   } finally {

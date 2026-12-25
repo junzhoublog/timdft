@@ -34,7 +34,7 @@ const collapsed = ref(false)
 
 const SCOPE_KEYS: Record<string, string[]> = {
   browser: ['webview2', 'browser', 'playwright', 'node'],
-  mcp: ['node', 'playwright'],
+  mcp: ['node', 'playwright', 'wireshark'],
 }
 const missing = computed(() => items.value.filter(i => !i.ok && SCOPE_KEYS[props.scope].includes(i.key)))
 
@@ -66,6 +66,11 @@ function linksFor(key: string): { url: string; label: string }[] {
       ]
     case 'webview2':
       return [{ url: 'https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/', label: t('deps.linkWebView2') }]
+    case 'wireshark':
+      return [
+        { url: 'https://www.wireshark.org/download.html', label: t('deps.linkWireshark') },
+        { url: 'https://npcap.com/#download', label: t('deps.linkNpcap') },
+      ]
     default:
       return []
   }

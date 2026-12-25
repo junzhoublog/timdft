@@ -4,10 +4,10 @@
       <div v-for="g in groups" :key="g.name" class="netops-group">
         <button class="group-head" @click="collapsed[g.name] = !collapsed[g.name]">{{ g.name }}<span class="caret">{{ collapsed[g.name] ? '▸' : '▾' }}</span></button>
         <template v-if="!collapsed[g.name]">
-          <div v-for="t in g.items" :key="t.key" class="netops-cat" :class="{ active: active === t.key }" @click="active = t.key">
+          <button v-for="t in g.items" :key="t.key" class="netops-cat" :class="{ active: active === t.key }" @click="active = t.key">
             <span class="cat-ic">{{ t.icon }}</span>
             <span class="cat-label">{{ t.label }}</span>
-          </div>
+          </button>
         </template>
       </div>
     </aside>
@@ -122,16 +122,22 @@ watch(active, (v) => {
 
 <style scoped>
 .netops { display: flex; height: 100%; min-height: 0; }
-.netops-side { width: 148px; border-right: 1px solid var(--el-border-color, rgba(127,127,127,.25)); padding: 8px 4px; overflow-y: auto; flex: 0 0 auto; }
-.netops-group { margin-bottom: 6px; }
-.group-head { display: flex; justify-content: space-between; width: 100%; padding: 6px 10px; background: transparent; border: none; color: inherit; font-size: 12px; font-weight: 700; opacity: .8; cursor: pointer; }
+.netops-side { width: 220px; border-right: 1px solid var(--el-border-color, rgba(127,127,127,.25)); padding: 10px 8px; overflow-y: auto; flex: 0 0 auto; background: var(--el-bg-color-page, transparent); }
+.netops-group { margin-bottom: 8px; }
+.group-head { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; background: transparent; border: none; border-radius: 8px; color: inherit; font-size: 13px; font-weight: 700; opacity: .85; cursor: pointer; }
+.group-head:hover { background: var(--el-fill-color-light, rgba(127,127,127,.08)); }
 .caret { opacity: .6; }
-.netops-cat { display: flex; align-items: center; gap: 8px; padding: 7px 10px 7px 18px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-.netops-cat.active { background: var(--el-color-primary-light-9, rgba(64,158,255,.12)); color: var(--el-color-primary, #409eff); font-weight: 600; }
-.cat-ic { width: 16px; text-align: center; opacity: .8; }
-.netops-main { flex: 1; min-width: 0; padding: 14px 18px; overflow-y: auto; }
-.netops-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
-.netops-head .desc { font-size: 12px; opacity: .6; }
+.netops-cat { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 9px 12px 9px 20px; border: none; border-left: 3px solid transparent; border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: 13px; transition: background-color .16s ease, border-color .16s ease; }
+.netops-cat:hover { background: var(--el-fill-color-light, rgba(127,127,127,.08)); }
+.netops-cat.active { background: color-mix(in srgb, var(--el-color-primary, #10b981) 14%, transparent); border-left-color: var(--el-color-primary, #10b981); color: var(--el-color-primary, #10b981); font-weight: 600; }
+.cat-ic { width: 18px; text-align: center; opacity: .85; }
+.netops-main { flex: 1; min-width: 0; padding: 18px 24px; overflow-y: auto; }
+.netops-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.netops-head strong { font-size: 24px; letter-spacing: .01em; }
+.netops-head .desc { font-size: 12px; opacity: .65; }
 .pane-flush { padding: 0; }
 .muted { opacity: .65; font-size: 12px; }
+.group-head:focus-visible, .netops-cat:focus-visible { outline: 2px solid var(--el-color-primary, #10b981); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .netops-cat { transition: none; } }
+@media (max-width: 900px) { .netops-side { width: 184px; } .netops-main { padding: 14px; } .netops-head { flex-direction: column; gap: 4px; } }
 </style>

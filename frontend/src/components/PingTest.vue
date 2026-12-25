@@ -1,158 +1,416 @@
 <template>
   <div class="pt">
-    <div class="pt-tabs">
-      <button v-for="t in tabs" :key="t.key" class="pt-tab" :class="{ active: tab === t.key }" @click="tab = t.key">{{ t.label }}</button>
+    <!-- tab 条 -->
+    <div class="pt-tabs" role="tablist" aria-label="Ping 模式">
+      <button
+        v-for="t in tabs"
+        :key="t.key"
+        class="pt-tab"
+        :class="{ active: tab === t.key }"
+        role="tab"
+        :aria-selected="tab === t.key"
+        @click="tab = t.key"
+      >{{ t.label }}</button>
     </div>
 
-    <div class="pt-form">
-      <label>目标</label>
-      <input v-model="target" class="inp grow" :placeholder="targetHint" />
-      <template v-if="tab !== 'tcp'">
-        <label>次数</label><input v-model.number="count" type="number" class="inp num" :disabled="tab === 'cont'" />
-      </template>
-      <template v-else>
-        <label>端口</label><input v-model.number="tcpPort" type="number" class="inp num" />
-      </template>
-      <label>超时</label><input v-model.number="timeout" type="number" class="inp num" /><span class="unit">ms</span>
-      <button class="btn ghost" @click="clear">清空</button>
-      <button class="btn ghost" @click="exportCsv">导出</button>
-      <button v-if="!st.running" class="btn" @click="start">{{ tab === 'cont' ? '开始持续' : '开始 Ping' }}</button>
-      <button v-else class="btn danger" @click="stop">停止</button>
-    </div>
-    <div class="pt-form2">
-      <template v-if="tab !== 'tcp'">
-        <label>包大小</label><input v-model.number="size" type="number" class="inp num" /><span class="unit">B</span>
-        <button v-for="p in [32, 1024, 4096, 8192]" :key="p" class="chip" :class="{ active: size === p }" @click="size = p">{{ p >= 1024 ? (p / 1024) + 'KB' : p + 'B' }}</button>
-      </template>
-      <span class="spacer"></span>
-      <button v-for="q in quick" :key="q.ip" class="chip" @click="target = q.ip">{{ q.label }}</button>
+    <!-- 参数卡 -->
+    <div class="pt-ctrl card">
+      <div class="row">
+        <label for="pt-target">目标</label>
+        <textarea
+          v-if="tab === 'batch'"
+          id="pt-target"
+          v-model="target"
+          class="inp area"
+          :placeholder="targetHint"
+          :disabled="loading2"
+          spellcheck="false"
+        ></textarea>
+        <input
+          v-else
+          id="pt-target"
+          v-model="target"
+          class="inp grow"
+          :placeholder="targetHint"
+          :disabled="st.running || loading2"
+          @keyup.enter="start"
+        />
+        <template v-if="tab === 'tcp'">
+          <label for="pt-port">端口</label>
+          <input id="pt-port" v-model.number="tcpPort" type="number" min="1" max="65535" class="inp num" :disabled="st.running" />
+        </template>
+        <template v-if="tab !== 'tcp'">
+          <label for="pt-count">次数</label>
+          <input id="pt-count" v-model.number="count" type="number" min="1" max="100" class="inp num" :disabled="tab === 'cont' || st.running || loading2" />
+        </template>
+        <label for="pt-timeout">超时</label>
+        <input id="pt-timeout" v-model.number="timeout" type="number" min="100" class="inp num" :disabled="st.running || loading2" />
+        <span class="unit">ms</span>
+        <div class="actions">
+          <button class="btn ghost" :disabled="st.running || loading2" @click="clear">清空</button>
+          <button class="btn ghost" @click="exportCsv">导出</button>
+          <button v-if="!st.running" class="btn" :disabled="loading2" @click="start">{{ loading2 ? '扫描中…' : startLabel }}</button>
+          <button v-else class="btn danger" @click="stop">停止</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <template v-if="tab !== 'tcp'">
+          <label for="pt-size">包大小</label>
+          <input id="pt-size" v-model.number="size" type="number" min="0" class="inp num" :disabled="st.running || loading2" />
+          <span class="unit">B</span>
+          <button v-for="p in [32, 1024, 4096, 8192]" :key="p" class="chip" :class="{ on: size === p }" :disabled="st.running || loading2" @click="size = p">{{ p >= 1024 ? (p / 1024) + 'KB' : p + 'B' }}</button>
+        </template>
+        <span class="spacer"></span>
+        <button v-for="q in quick" :key="q.ip" class="chip" :disabled="st.running || loading2" @click="target = q.ip">{{ q.label }}</button>
+      </div>
+
+      <p v-if="error" class="err" role="alert">{{ error }}</p>
+      <p v-if="isMulti" class="hint">{{ multiHint }}</p>
+      <p v-if="statusNote" class="hint">{{ statusNote }}</p>
     </div>
 
-    <div v-if="isMulti" class="pt-hint">{{ tab === 'batch' ? '批量 Ping：多个目标用逗号 / 空格 / 分号分隔，最多 256 个。' : '网段 Ping：填写 CIDR（如 192.168.0.0/24），自动展开网段内主机，最多 256 个。' }}</div>
-
+    <!-- 单个 / 持续 / TCP：实时探测 -->
     <template v-if="!isMulti">
-    <div class="pt-kpis">
-      <div class="kpi"><span>发送</span><b>{{ st.sent }}</b></div>
-      <div class="kpi"><span>接收</span><b class="ok">{{ st.received }}</b></div>
-      <div class="kpi"><span>丢包</span><b class="ok">{{ fmt(st.lossPct, 0) }}%</b></div>
-      <div class="kpi"><span>平均</span><b>{{ fmt(st.avgMs, 0) }}<i>ms</i></b></div>
-      <div class="kpi"><span>最小 / 最大</span><b>{{ fmt(st.minMs, 0) }} / {{ fmt(st.maxMs, 0) }}<i>ms</i></b></div>
-      <div class="kpi"><span>抖动</span><b>{{ fmt(st.jitterMs, 0) }}<i>ms</i></b></div>
-    </div>
-
-    <div class="pt-grid">
-      <div class="panel gauge-panel">
-        <div class="panel-title">链路质量</div>
-        <svg viewBox="0 0 100 60" class="gauge">
-          <path d="M10 55 A40 40 0 0 1 90 55" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="8" stroke-linecap="round" />
-          <path d="M10 55 A40 40 0 0 1 90 55" fill="none" :stroke="qualityColor" stroke-width="8" stroke-linecap="round" :stroke-dasharray="`${quality * 1.256} 200`" />
-        </svg>
-        <div class="gauge-num">{{ quality }}</div>
-        <div class="gauge-label" :style="{ color: qualityColor }">{{ qualityText }}</div>
-        <div class="gauge-note">{{ qualityNote }}</div>
+      <div class="metrics" :class="{ cont: tab === 'cont' }">
+        <div v-for="k in kpis" :key="k.label" class="metric">
+          <span>{{ k.label }}</span>
+          <b :class="k.cls">{{ k.value }}<small v-if="k.unit">{{ k.unit }}</small></b>
+        </div>
       </div>
 
-      <div class="panel chart-panel">
-        <div class="panel-title">时延曲线 <span class="legend"><i style="background:#10b981"></i>&lt;30 <i style="background:#34d399"></i>&lt;80 <i style="background:#f59e0b"></i>&lt;150 <i style="background:#ef4444"></i>超时</span></div>
-        <svg viewBox="0 0 300 120" class="line">
-          <g v-for="(gy, i) in [0, 30, 60, 90]" :key="i">
-            <line x1="20" :x2="295" :y1="110 - gy" :y2="110 - gy" stroke="currentColor" stroke-opacity=".12" />
-            <text x="4" :y="113 - gy" font-size="7" fill="currentColor" fill-opacity=".5">{{ Math.round(maxY * gy / 90) }}</text>
-          </g>
-          <polyline :points="linePoints" fill="none" stroke="#38bdf8" stroke-width="1.5" />
-          <circle v-for="(p, i) in lineDots" :key="i" :cx="p.x" :cy="p.y" r="2" :fill="p.color" />
-          <line x1="20" x2="295" :y1="avgY" :y2="avgY" stroke="#38bdf8" stroke-opacity=".5" stroke-dasharray="3 3" />
-        </svg>
+      <!-- 单个 Ping -->
+      <div v-if="tab === 'single'" class="viz-single">
+        <div class="viz-top">
+          <section class="card quality">
+            <div class="sec">链路质量</div>
+            <div class="gauge-wrap">
+              <RingGauge :value="quality" :center="st.sent ? String(quality) : '—'" :label="qualityGrade" :color="st.sent ? qualityColor : '#64748b'" :size="150" />
+            </div>
+            <p class="tip">{{ qualityNote }}</p>
+          </section>
+          <section class="card latency">
+            <div class="sec-row">
+              <div class="sec">时延曲线</div>
+              <div class="legend">
+                <i class="lg green"></i>&lt;30 <i class="lg cyan"></i>&lt;80 <i class="lg amber"></i>&lt;150 <i class="lg rose"></i>超时
+              </div>
+            </div>
+            <RttCurve v-if="samples.length" :samples="samples" :avg-ms="st.avgMs" :max-points="60" />
+            <div v-else class="empty">开始后实时绘制 RTT 曲线，虚线为平均值</div>
+          </section>
+          <section class="card success">
+            <div class="sec">成功率</div>
+            <div class="ring-wrap">
+              <RingGauge :value="successPct" :center="fmt(successPct, 0) + '%'" :label="successLabel" :sub="`${st.received}/${st.sent}`" color="#34d399" :size="130" />
+            </div>
+            <div class="pulse" :class="{ on: st.running }"><span class="dot"></span>{{ st.running ? '探测中' : samples.length ? '已完成' : '待机' }}</div>
+          </section>
+        </div>
+        <div class="viz-bottom">
+          <section class="card bars">
+            <div class="sec">逐包时延 · 色阶质量</div>
+            <template v-if="samples.length">
+              <Bars :bars="perPacketBars" />
+              <PulseStrip :samples="samples" />
+            </template>
+            <div v-else class="empty">每跳一柱，颜色随 RTT 变化</div>
+          </section>
+          <section class="card log">
+            <div class="sec-row">
+              <div class="sec">原始输出</div>
+              <div v-if="okCount >= 2" class="sec-sub">抖动趋势</div>
+            </div>
+            <RttCurve v-if="okCount >= 2" class="jitter-mini" jitter compact :samples="samples" :max-points="60" />
+            <pre ref="logEl" class="log-body">{{ (st.log || []).join('\n') || '等待开始…' }}</pre>
+          </section>
+        </div>
       </div>
 
-      <div class="panel gauge-panel">
-        <div class="panel-title">成功率</div>
-        <svg viewBox="0 0 100 60" class="gauge">
-          <path d="M10 55 A40 40 0 0 1 90 55" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="8" stroke-linecap="round" />
-          <path d="M10 55 A40 40 0 0 1 90 55" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round" :stroke-dasharray="`${successPct * 1.256} 200`" />
-        </svg>
-        <div class="gauge-num">{{ fmt(successPct, 0) }}%</div>
-        <div class="gauge-label">{{ st.received ? '可达' : '—' }}</div>
-        <div class="gauge-note">{{ st.received }}/{{ st.sent }}</div>
+      <!-- 持续 Ping -->
+      <div v-else-if="tab === 'cont'" class="viz-cont">
+        <section class="card main">
+          <div class="sec">实时时延（最近 120 点）</div>
+          <template v-if="samples.length">
+            <RttCurve :samples="samples" :avg-ms="st.avgMs" :max-points="120" />
+            <PulseStrip :samples="samples" :max-points="120" />
+          </template>
+          <div v-else class="empty">开始后滚动绘制</div>
+        </section>
+        <section class="card side">
+          <div class="sec">成功率</div>
+          <RingGauge :value="successPct" :center="fmt(successPct, 0) + '%'" label="可达" :sub="st.running ? '监测中' : '—'" color="#34d399" :size="120" />
+          <div v-if="okCount >= 2" class="jitter-block">
+            <div class="sec jitter-sec">抖动趋势</div>
+            <RttCurve jitter compact :samples="samples" :max-points="120" />
+          </div>
+          <pre class="log-body small">{{ (st.log || []).slice(-12).join('\n') || '等待…' }}</pre>
+        </section>
       </div>
-    </div>
 
-    <div class="pt-grid2">
-      <div class="panel">
-        <div class="panel-title">逐包时延 · 色阶质量</div>
-        <svg viewBox="0 0 300 90" class="bars">
-          <line x1="20" y1="80" x2="295" y2="80" stroke="currentColor" stroke-opacity=".3" />
-          <g v-for="(b, i) in bars" :key="i">
-            <rect :x="24 + i * 12" :y="80 - b.h" width="8" :height="b.h" :fill="b.color" fill-opacity=".8" />
-            <text :x="28 + i * 12" y="88" font-size="6" text-anchor="middle" fill="currentColor" fill-opacity=".5">#{{ b.seq }}</text>
-          </g>
-        </svg>
+      <!-- TCP Ping -->
+      <div v-else-if="tab === 'tcp'" class="viz-tcp">
+        <section class="card quality">
+          <div class="sec">连接质量</div>
+          <div class="gauge-wrap">
+            <RingGauge :value="quality" :center="st.sent ? String(quality) : '—'" :label="tcpGrade" :color="st.sent ? qualityColor : '#64748b'" :size="140" />
+          </div>
+        </section>
+        <section class="card main">
+          <div class="sec">握手时延曲线</div>
+          <RttCurve v-if="samples.length" :samples="samples" :avg-ms="st.avgMs" :max-points="60" />
+          <div v-else class="empty">TCP connect 时延将实时绘制</div>
+        </section>
+        <section class="card side">
+          <div class="sec">成功率</div>
+          <RingGauge :value="successPct" :center="fmt(successPct, 0) + '%'" label="连通" :sub="`${target}:${tcpPort}`" color="#34d399" :size="130" />
+          <pre class="log-body small">{{ (st.log || []).join('\n') || '等待…' }}</pre>
+        </section>
       </div>
-      <div class="panel">
-        <div class="panel-title">原始输出</div>
-        <pre class="log">{{ (st.log || []).join('\n') || '等待…' }}</pre>
-      </div>
-    </div>
     </template>
 
+    <!-- 批量 / 网段：多主机结果 -->
     <template v-else>
-      <div v-if="loading2" class="muted">扫描中…</div>
+      <div v-if="loading2" class="state-loading"><span class="spinner"></span>扫描中…</div>
       <div v-else-if="multiResults.length" class="pt-multi">
-        <div class="pt-kpis">
-          <div class="kpi"><span>总数</span><b>{{ multiResults.length }}</b></div>
-          <div class="kpi"><span>在线</span><b class="ok">{{ onlineCount }}</b></div>
-          <div class="kpi"><span>离线</span><b class="bad">{{ multiResults.length - onlineCount }}</b></div>
-          <div class="kpi"><span>成功率</span><b>{{ fmt(100 * onlineCount / multiResults.length, 0) }}%</b></div>
-          <div class="kpi"><span>平均延迟</span><b>{{ fmt(avgOnline, 0) }}<i>ms</i></b></div>
-        </div>
-        <div class="pt-grid">
-          <div class="panel">
-            <div class="panel-title">在线分布</div>
-            <svg viewBox="0 0 120 120" class="donut">
-              <circle cx="60" cy="60" r="48" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="14" />
-              <circle cx="60" cy="60" r="48" fill="none" stroke="#10b981" stroke-width="14" :stroke-dasharray="`${301.6 * onlineCount / multiResults.length} 301.6`" transform="rotate(-90 60 60)" />
-              <text x="60" y="58" text-anchor="middle" font-size="18" font-weight="700" fill="currentColor">{{ onlineCount }}</text>
-              <text x="60" y="74" text-anchor="middle" font-size="9" fill="currentColor" fill-opacity=".6">/ {{ multiResults.length }} 在线</text>
-            </svg>
-          </div>
-          <div class="panel">
-            <div class="panel-title">在线主机时延</div>
-            <svg viewBox="0 0 300 110" class="bars">
-              <line x1="20" y1="90" x2="295" y2="90" stroke="currentColor" stroke-opacity=".3" />
-              <g v-for="(b, i) in multiBars" :key="i">
-                <rect :x="24 + i * 18" :y="90 - b.h" width="12" :height="b.h" fill="#10b981" fill-opacity=".7" />
-                <text :x="30 + i * 18" y="100" font-size="6" text-anchor="middle" fill="currentColor" fill-opacity=".5">{{ b.label }}</text>
-              </g>
-            </svg>
+        <div class="metrics">
+          <div v-for="k in multiKpis" :key="k.label" class="metric">
+            <span>{{ k.label }}</span>
+            <b :class="k.cls">{{ k.value }}<small v-if="k.unit">{{ k.unit }}</small></b>
           </div>
         </div>
-        <div v-if="tab === 'subnet'" class="panel">
-          <div class="panel-title">主机地图 · 绿=在线 · 红=离线 · 点击查看详情</div>
-          <div class="hostmap">
-            <button v-for="h in hostMap" :key="h.n" class="hm" :class="h.alive ? 'on' : 'off'" :title="h.ip + ' · ' + (h.alive ? h.avg + ' ms' : '离线')" @click="selHost = h.ip">{{ h.n }}</button>
+
+        <div v-if="tab === 'subnet'" class="card grid-card">
+          <div class="sec-row">
+            <div class="sec">主机地图</div>
+            <div class="legend"><i class="lg green"></i>在线 <i class="lg rose"></i>离线 · 点击查看详情</div>
+            <div v-if="selHost" class="cell-detail">{{ selHost }} · {{ selHostInfo }}</div>
           </div>
-          <div v-if="selHost" class="muted" style="margin-top:6px">{{ selHost }} · {{ selHostInfo }}</div>
+          <div class="grid-255">
+            <button
+              v-for="h in hostMap"
+              :key="h.ip"
+              class="cell"
+              :class="[h.alive ? 'alive' : 'dead', { sel: selHost === h.ip }]"
+              :title="h.ip + ' · ' + (h.alive ? h.avg + ' ms' : '离线')"
+              :aria-label="h.ip + (h.alive ? ' 在线' : ' 离线')"
+              @click="selHost = h.ip"
+            >{{ h.n }}</button>
+          </div>
         </div>
-        <table class="tbl">
-          <tr><th>序号</th><th>主机</th><th>在线</th><th>平均ms</th><th>最小ms</th><th>最大ms</th><th>丢失%</th><th>状态</th></tr>
-          <tr v-for="(r, i) in multiResults" :key="r.target">
-            <td>{{ i + 1 }}</td><td>{{ r.target }}</td>
-            <td :class="r.alive ? 'ok' : 'bad'">{{ r.alive ? '是' : '否' }}</td>
-            <td>{{ fmt(r.avgMs, 0) }}</td><td>{{ fmt(r.minMs, 0) }}</td><td>{{ fmt(r.maxMs, 0) }}</td>
-            <td>{{ fmt(r.lossPct, 0) }}</td>
-            <td :class="r.alive ? 'ok' : 'muted'">{{ r.alive ? '在线' : '离线' }}</td>
-          </tr>
-        </table>
+
+        <div class="viz" :class="{ batch: tab === 'batch' }">
+          <div class="card charts">
+            <div class="chart-block">
+              <div class="sec">在线分布</div>
+              <div class="ring-wrap">
+                <RingGauge :value="onlinePct" :center="String(onlineCount)" :label="`/ ${multiResults.length} 在线`" color="#34d399" :size="130" />
+              </div>
+            </div>
+            <div class="chart-block">
+              <div class="sec">在线主机时延</div>
+              <Bars v-if="multiBars.length" :bars="multiBars" />
+              <div v-else class="empty">无在线主机</div>
+            </div>
+          </div>
+          <div class="card side">
+            <div class="sec">在线率</div>
+            <RingGauge :value="onlinePct" :center="fmt(onlinePct, 0) + '%'" :label="onlineCount ? '可达' : '离线'" :sub="`${onlineCount}/${multiResults.length}`" color="#2dd4bf" :size="150" />
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="sec">主机结果 · {{ multiResults.length }}</div>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead>
+                <tr><th>序号</th><th>主机</th><th>在线</th><th>平均ms</th><th>最小ms</th><th>最大ms</th><th>丢失%</th><th>状态</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="(r, i) in multiResults" :key="r.target" :class="r.alive ? 'online' : 'offline'">
+                  <td>{{ i + 1 }}</td>
+                  <td>{{ r.target }}</td>
+                  <td>{{ r.alive ? '是' : '否' }}</td>
+                  <td>{{ fmt(r.avgMs, 0) }}</td>
+                  <td>{{ fmt(r.minMs, 0) }}</td>
+                  <td>{{ fmt(r.maxMs, 0) }}</td>
+                  <td>{{ fmt(r.lossPct, 0) }}</td>
+                  <td>{{ r.alive ? '在线' : '离线' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
-      <div v-else class="muted">输入目标后开始</div>
+      <div v-else class="state-empty">{{ tab === 'batch' ? '输入主机列表后开始批量 Ping' : '输入网段后开始扫描' }}</div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, defineComponent, h, onUnmounted, ref, type PropType } from 'vue'
 import { NetopsPingStart, NetopsPingStatus, NetopsPingStop, NetopsPingMulti } from '../../bindings/github.com/junzhoublog/timdft/app'
 
+interface Sample { seq: number; rttMs: number; ok: boolean }
+interface PingState {
+  id?: string; target?: string; mode?: string; count: number
+  sent: number; received: number; lossPct: number
+  minMs: number; maxMs: number; avgMs: number; jitterMs: number
+  running: boolean; elapsedMs?: number; samples: Sample[]; log: string[]
+}
+interface HostSummary {
+  target: string; sent: number; received: number; lossPct: number
+  minMs: number; maxMs: number; avgMs: number; jitterMs: number; alive: boolean
+}
+interface Bar { label: string | number; value: number; color: string; title?: string }
+
+const emptyState = (): PingState => ({
+  count: 0, sent: 0, received: 0, lossPct: 0, minMs: 0, maxMs: 0,
+  avgMs: 0, jitterMs: 0, running: false, samples: [], log: [],
+})
+
+/* ---- 共享色阶 / 工具 ---- */
+const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v))
+const rttColor = (ms: number, ok: boolean) => !ok ? '#fb7185' : ms < 30 ? '#34d399' : ms < 80 ? '#2dd4bf' : ms < 150 ? '#fbbf24' : '#fb7185'
+const ringColor = (v: number) => v >= 90 ? '#34d399' : v >= 75 ? '#2dd4bf' : v >= 60 ? '#fbbf24' : v >= 40 ? '#fb923c' : '#fb7185'
+const lastOctet = (t: string) => String(t).split('.').pop() || t
+
+/* ---- 全圆环仪表 ---- */
+const RingGauge = defineComponent({
+  name: 'RingGauge',
+  props: {
+    value: { type: Number, default: 0 },
+    center: { type: String, default: '' },
+    label: { type: String, default: '' },
+    sub: { type: String, default: '' },
+    color: { type: String, default: '' },
+    size: { type: Number, default: 140 },
+  },
+  setup(p) {
+    return () => {
+      const v = clamp(p.value || 0)
+      const r = 50
+      const c = 2 * Math.PI * r
+      const dash = (c * v) / 100
+      const col = p.color || ringColor(v)
+      const centerTxt = p.center || String(Math.round(v))
+      const s = p.size
+      return h('div', { class: 'pt-ring', style: { width: s + 'px' } }, [
+        h('svg', { width: s, height: s, viewBox: '0 0 120 120', class: 'pt-ring-svg', role: 'img', 'aria-label': `${centerTxt} ${p.label}`.trim() }, [
+          h('circle', { cx: 60, cy: 60, r, fill: 'none', stroke: 'currentColor', 'stroke-opacity': 0.12, 'stroke-width': 9 }),
+          h('circle', { cx: 60, cy: 60, r, fill: 'none', stroke: col, 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-dasharray': `${dash.toFixed(2)} ${c.toFixed(2)}`, transform: 'rotate(-90 60 60)', class: 'pt-ring-arc' }),
+          h('text', { x: 60, y: p.label ? 54 : 60, 'text-anchor': 'middle', 'dominant-baseline': 'middle', class: 'pt-ring-num', fill: 'currentColor' }, centerTxt),
+          p.label ? h('text', { x: 60, y: 78, 'text-anchor': 'middle', class: 'pt-ring-label', fill: col }, p.label) : null,
+        ]),
+        p.sub ? h('div', { class: 'pt-ring-sub' }, p.sub) : null,
+      ])
+    }
+  },
+})
+
+/* ---- 宽曲线 / 抖动迷你曲线 ---- */
+const RttCurve = defineComponent({
+  name: 'RttCurve',
+  props: {
+    samples: { type: Array as PropType<Sample[]>, default: () => [] },
+    avgMs: { type: Number, default: 0 },
+    maxPoints: { type: Number, default: 60 },
+    compact: { type: Boolean, default: false },
+    jitter: { type: Boolean, default: false },
+  },
+  setup(p) {
+    return () => {
+      const W = 600
+      const H = p.compact ? 60 : 200
+      const padL = 34, padR = 10, padT = 12, padB = p.compact ? 8 : 22
+      const plotW = W - padL - padR
+      const plotH = H - padT - padB
+      const base = padT + plotH
+      let arr = p.samples.slice(-p.maxPoints)
+      if (p.jitter) {
+        const ok = arr.filter(s => s.ok)
+        const j: Sample[] = []
+        for (let i = 1; i < ok.length; i++) j.push({ seq: ok[i].seq, rttMs: Math.abs(ok[i].rttMs - ok[i - 1].rttMs), ok: true })
+        arr = j
+      }
+      const n = arr.length
+      const okRtt = arr.filter(s => s.ok).map(s => s.rttMs)
+      const maxY = Math.max(p.jitter ? 5 : 30, ...okRtt, p.jitter ? 0 : (p.avgMs || 0)) * 1.15
+      const x = (i: number) => padL + (n <= 1 ? plotW / 2 : (plotW * i) / (n - 1))
+      const y = (ms: number) => base - Math.min(plotH, (plotH * ms) / maxY)
+      const pts = arr.map((s, i) => ({ x: x(i), y: s.ok ? y(s.rttMs) : padT, color: rttColor(s.rttMs, s.ok), ok: s.ok, seq: s.seq, rtt: s.rttMs }))
+      const poly = pts.filter(pt => pt.ok).map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
+      const kids: any[] = []
+      ;[0, 0.33, 0.66, 1].forEach(f => {
+        const gy = base - plotH * f
+        kids.push(h('line', { x1: padL, x2: W - padR, y1: gy, y2: gy, stroke: 'currentColor', 'stroke-opacity': 0.1 }))
+        if (!p.compact) kids.push(h('text', { x: padL - 5, y: gy + 3, 'text-anchor': 'end', class: 'pt-axis', fill: 'currentColor' }, String(Math.round(maxY * f))))
+      })
+      if (!p.compact && !p.jitter && p.avgMs > 0) {
+        kids.push(h('line', { x1: padL, x2: W - padR, y1: y(p.avgMs), y2: y(p.avgMs), style: { stroke: 'var(--pt-cyan)' }, 'stroke-opacity': 0.55, 'stroke-dasharray': '4 4', 'stroke-width': 1 }))
+      }
+      if (poly) kids.push(h('polyline', { points: poly, fill: 'none', style: { stroke: 'var(--pt-cyan)' }, 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }))
+      pts.forEach(pt => kids.push(h('circle', { cx: pt.x, cy: pt.y, r: p.compact ? 1.5 : 2.6, fill: pt.color }, [h('title', {}, `#${pt.seq} · ${pt.ok ? pt.rtt + ' ms' : '超时'}`)])))
+      kids.push(h('line', { x1: padL, x2: W - padR, y1: base, y2: base, stroke: 'currentColor', 'stroke-opacity': 0.25 }))
+      return h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: ['pt-curve', p.compact ? 'compact' : ''], role: 'img', 'aria-label': p.jitter ? '抖动趋势' : '时延曲线' }, kids)
+    }
+  },
+})
+
+/* ---- 逐包脉冲条 ---- */
+const PulseStrip = defineComponent({
+  name: 'PulseStrip',
+  props: {
+    samples: { type: Array as PropType<Sample[]>, default: () => [] },
+    maxPoints: { type: Number, default: 60 },
+  },
+  setup(p) {
+    return () => {
+      const arr = p.samples.slice(-p.maxPoints)
+      if (!arr.length) return h('div', { class: 'pt-pulse' }, [h('span', { class: 'pt-pulse-empty' }, '等待数据…')])
+      const maxY = Math.max(30, ...arr.filter(s => s.ok).map(s => s.rttMs)) * 1.1
+      return h('div', { class: 'pt-pulse', role: 'img', 'aria-label': '逐包脉冲' },
+        arr.map(s => h('i', {
+          class: ['pt-pulse-cell', s.ok ? '' : 'fail'],
+          style: { height: (s.ok ? Math.max(12, Math.round(100 * s.rttMs / maxY)) : 100) + '%', background: rttColor(s.rttMs, s.ok) },
+          title: `#${s.seq} · ${s.ok ? s.rttMs + ' ms' : '超时'}`,
+        })))
+    }
+  },
+})
+
+/* ---- 柱状图（逐包 / 在线主机） ---- */
+const Bars = defineComponent({
+  name: 'Bars',
+  props: { bars: { type: Array as PropType<Bar[]>, default: () => [] } },
+  setup(p) {
+    return () => {
+      const arr = p.bars
+      const W = 600, H = 150, padL = 30, padR = 8, padT = 10, padB = 20
+      const plotW = W - padL - padR, plotH = H - padT - padB, base = padT + plotH
+      const max = Math.max(1, ...arr.map(b => b.value))
+      const n = Math.max(1, arr.length)
+      const slot = plotW / n
+      const bw = Math.min(26, slot * 0.62)
+      const kids: any[] = []
+      ;[0, 0.5, 1].forEach(f => {
+        const gy = base - plotH * f
+        kids.push(h('line', { x1: padL, x2: W - padR, y1: gy, y2: gy, stroke: 'currentColor', 'stroke-opacity': 0.1 }))
+        kids.push(h('text', { x: padL - 5, y: gy + 3, 'text-anchor': 'end', class: 'pt-axis', fill: 'currentColor' }, String(Math.round(max * f))))
+      })
+      arr.forEach((b, i) => {
+        const cx = padL + slot * i + slot / 2
+        const bh = Math.max(2, plotH * b.value / max)
+        kids.push(h('rect', { x: cx - bw / 2, y: base - bh, width: bw, height: bh, rx: 2, fill: b.color, 'fill-opacity': 0.85 }, [h('title', {}, b.title || `${b.label}: ${b.value}`)]))
+        kids.push(h('text', { x: cx, y: base + 13, 'text-anchor': 'middle', class: 'pt-axis', fill: 'currentColor' }, String(b.label)))
+      })
+      kids.push(h('line', { x1: padL, x2: W - padR, y1: base, y2: base, stroke: 'currentColor', 'stroke-opacity': 0.25 }))
+      return h('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', class: 'pt-bars', role: 'img', 'aria-label': '柱状图' }, kids)
+    }
+  },
+})
+
+/* ---- 状态 ---- */
 const tabs = [
   { key: 'single', label: '单个 Ping' },
   { key: 'cont', label: '持续 Ping' },
@@ -173,146 +431,397 @@ const timeout = ref(3000)
 const size = ref(32)
 const tcpPort = ref(443)
 const jobId = ref('')
-const multiResults = ref<any[]>([])
+const multiResults = ref<HostSummary[]>([])
+const st = ref<PingState>(emptyState())
+const error = ref('')
+const loading2 = ref(false)
+const selHost = ref('')
+const logEl = ref<HTMLPreElement | null>(null)
+let timer: ReturnType<typeof setInterval> | null = null
+
 const isMulti = computed(() => tab.value === 'batch' || tab.value === 'subnet')
-const targetHint = computed(() => (tab.value === 'batch' ? '192.168.0.1,192.168.0.10,192.168.0.20' : tab.value === 'subnet' ? '192.168.0.0/24' : tab.value === 'tcp' ? '192.168.0.1' : '223.5.5.5'))
-const st = ref<any>({ sent: 0, received: 0, lossPct: 0, minMs: 0, maxMs: 0, avgMs: 0, jitterMs: 0, running: false, samples: [], log: [] })
-let timer: any = null
+const targetHint = computed(() =>
+  tab.value === 'batch' ? '192.168.0.1\n192.168.0.10\n192.168.0.20'
+  : tab.value === 'subnet' ? '192.168.0.0/24'
+  : tab.value === 'tcp' ? '192.168.0.1'
+  : '223.5.5.5')
+const multiHint = computed(() =>
+  tab.value === 'batch' ? '每行一个主机，也可用逗号 / 空格 / 分号分隔，最多 256 个。'
+  : '填写 CIDR（如 192.168.0.0/24），自动展开网段内主机，最多 256 个。')
+const startLabel = computed(() =>
+  tab.value === 'cont' ? '开始持续 Ping'
+  : tab.value === 'tcp' ? '开始 TCP Ping'
+  : tab.value === 'batch' ? '开始批量 Ping'
+  : tab.value === 'subnet' ? '开始扫描'
+  : '开始 Ping')
 
 const fmt = (v: any, d = 1) => (v === undefined || v === null || Number.isNaN(Number(v)) ? '-' : Number(v).toFixed(d))
+const samples = computed<Sample[]>(() => st.value.samples || [])
+const okCount = computed(() => samples.value.filter(s => s.ok).length)
 const successPct = computed(() => st.value.sent ? 100 * st.value.received / st.value.sent : 0)
+const successLabel = computed(() => st.value.running ? '探测中' : st.value.received ? '可达' : st.value.sent ? '完成' : '待机')
+
+/* 链路质量评分（与原程序一致：丢包/时延/抖动加权，五档分级） */
 const quality = computed(() => {
   if (!st.value.sent) return 0
   let q = 100
-  q -= st.value.lossPct * 1.2
-  q -= Math.max(0, st.value.avgMs - 30) * 0.3
-  q -= Math.max(0, st.value.jitterMs - 10) * 0.5
-  return Math.max(0, Math.min(100, Math.round(q)))
+  q -= st.value.lossPct * 0.9
+  const a = st.value.avgMs
+  if (a >= 300) q -= 35; else if (a >= 150) q -= 22; else if (a >= 80) q -= 12; else if (a >= 40) q -= 5
+  const j = st.value.jitterMs
+  if (j >= 80) q -= 18; else if (j >= 40) q -= 10; else if (j >= 20) q -= 5
+  return clamp(Math.round(q))
 })
-const qualityColor = computed(() => quality.value >= 80 ? '#10b981' : quality.value >= 50 ? '#f59e0b' : '#ef4444')
-const qualityText = computed(() => quality.value >= 80 ? '优秀' : quality.value >= 50 ? '一般' : '较差')
-const qualityNote = computed(() => quality.value >= 80 ? '链路稳定，时延与丢包表现良好' : quality.value >= 50 ? '存在轻微异常，建议观察' : '丢包/时延偏高，建议排查')
+const qualityGrade = computed(() => {
+  if (!st.value.sent) return '待命'
+  const q = quality.value
+  return q < 40 ? '差' : q < 60 ? '较差' : q < 75 ? '一般' : q < 90 ? '良好' : '优秀'
+})
+const qualityNote = computed(() => {
+  if (!st.value.sent) return '填写目标后开始探测'
+  const q = quality.value
+  return q < 40 ? '丢包或时延严重，建议排查路由与链路质量'
+    : q < 60 ? '质量一般，注意抖动与丢包'
+    : q < 75 ? '可用但不够理想，可换节点对比'
+    : q < 90 ? '整体正常，偶发抖动可接受'
+    : '链路稳定，时延与丢包表现良好'
+})
+const qualityColor = computed(() => ringColor(quality.value))
+const tcpGrade = computed(() => st.value.sent ? qualityGrade.value : samples.value.length ? '探测中' : '待命')
 
-const samples = computed(() => st.value.samples || [])
-const maxY = computed(() => Math.max(30, ...samples.value.map((s: any) => s.ok ? s.rttMs : 0)) * 1.2)
-const rttColor = (ms: number, ok: boolean) => !ok ? '#ef4444' : ms < 30 ? '#10b981' : ms < 80 ? '#34d399' : ms < 150 ? '#f59e0b' : '#ef4444'
-const lineDots = computed(() => samples.value.slice(-60).map((s: any, i: number, arr: any[]) => ({
-  x: 20 + (275 * i / Math.max(1, arr.length - 1)),
-  y: 110 - Math.min(90, 90 * (s.ok ? s.rttMs : maxY.value) / maxY.value),
+const maxY = computed(() => Math.max(30, ...samples.value.map(s => s.ok ? s.rttMs : 0)) * 1.2)
+const perPacketBars = computed<Bar[]>(() => samples.value.slice(-24).map(s => ({
+  label: s.seq,
+  value: s.ok ? s.rttMs : maxY.value,
   color: rttColor(s.rttMs, s.ok),
-})))
-const linePoints = computed(() => lineDots.value.map(p => `${p.x},${p.y}`).join(' '))
-const avgY = computed(() => 110 - Math.min(90, 90 * st.value.avgMs / maxY.value))
-const bars = computed(() => samples.value.slice(-22).map((s: any) => ({
-  seq: s.seq,
-  h: s.ok ? Math.max(2, Math.round(70 * s.rttMs / maxY.value)) : 70,
-  color: rttColor(s.rttMs, s.ok),
+  title: `#${s.seq} · ${s.ok ? s.rttMs + ' ms' : '超时'}`,
 })))
 
+const statusNote = computed(() => {
+  if (isMulti.value || st.value.running || !st.value.sent) return ''
+  if (tab.value === 'cont') return `已停止：共探测 ${st.value.sent} 次`
+  if (st.value.count > 0 && st.value.sent < st.value.count) return `已提前停止：计划 ${st.value.count} 次，实际观测 ${st.value.sent} 次（丢包率按已观测包计算）`
+  return ''
+})
+
+/* KPI 行 */
+interface Kpi { label: string; value: string; unit?: string; cls?: string }
+const kpis = computed<Kpi[]>(() => {
+  const s = st.value
+  const fail = s.sent - s.received
+  const state = s.running ? '运行中' : s.sent ? '已停止' : '待命'
+  if (tab.value === 'cont') return [
+    { label: '已发送', value: String(s.sent) },
+    { label: '成功', value: String(s.received), cls: 'ok' },
+    { label: '失败', value: String(fail), cls: fail > 0 ? 'bad' : '' },
+    { label: '平均', value: fmt(s.avgMs, 0), unit: 'ms' },
+    { label: '最小 / 最大', value: `${fmt(s.minMs, 0)} / ${fmt(s.maxMs, 0)}`, unit: 'ms' },
+    { label: '抖动', value: fmt(s.jitterMs, 0), unit: 'ms', cls: s.jitterMs >= 40 ? 'warn' : '' },
+    { label: '状态', value: state, cls: s.running ? 'ok' : '' },
+  ]
+  if (tab.value === 'tcp') return [
+    { label: '发送', value: String(s.sent) },
+    { label: '成功', value: String(s.received), cls: 'ok' },
+    { label: '失败', value: String(fail), cls: fail > 0 ? 'bad' : '' },
+    { label: '平均', value: fmt(s.avgMs, 0), unit: 'ms' },
+    { label: '质量', value: s.sent ? qualityGrade.value : (s.running ? '测试中' : '—') },
+    { label: '状态', value: state, cls: s.running ? 'ok' : '' },
+  ]
+  const lossCls = s.lossPct >= 50 ? 'bad' : s.lossPct > 0 ? 'warn' : 'ok'
+  return [
+    { label: '发送', value: String(s.sent) },
+    { label: '接收', value: String(s.received), cls: 'ok' },
+    { label: '丢包', value: fmt(s.lossPct, 0), unit: '%', cls: lossCls },
+    { label: '平均', value: fmt(s.avgMs, 0), unit: 'ms' },
+    { label: '最小 / 最大', value: `${fmt(s.minMs, 0)} / ${fmt(s.maxMs, 0)}`, unit: 'ms' },
+    { label: '抖动', value: fmt(s.jitterMs, 0), unit: 'ms' },
+  ]
+})
+
+/* 多主机统计 */
+const onlineCount = computed(() => multiResults.value.filter(r => r.alive).length)
+const onlinePct = computed(() => multiResults.value.length ? 100 * onlineCount.value / multiResults.value.length : 0)
+const avgOnline = computed(() => {
+  const on = multiResults.value.filter(r => r.alive)
+  return on.length ? on.reduce((a, r) => a + r.avgMs, 0) / on.length : 0
+})
+const multiKpis = computed<Kpi[]>(() => [
+  { label: '总数', value: String(multiResults.value.length) },
+  { label: '在线', value: String(onlineCount.value), cls: 'ok' },
+  { label: '离线', value: String(multiResults.value.length - onlineCount.value), cls: 'bad' },
+  { label: '在线率', value: fmt(onlinePct.value, 0), unit: '%' },
+  { label: '平均延迟', value: fmt(avgOnline.value, 0), unit: 'ms' },
+])
+const multiBars = computed<Bar[]>(() => {
+  const on = multiResults.value.filter(r => r.alive).slice(0, 16)
+  return on.map(r => ({ label: lastOctet(r.target), value: r.avgMs, color: '#34d399', title: `${r.target} · ${fmt(r.avgMs, 0)} ms` }))
+})
+const hostMap = computed(() => multiResults.value.map(r => ({ n: lastOctet(r.target), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs) })))
+const selHostInfo = computed(() => {
+  const r = multiResults.value.find(x => x.target === selHost.value)
+  return r ? (r.alive ? `在线 · 平均 ${Math.round(r.avgMs)} ms · 丢包 ${Math.round(r.lossPct)}%` : '离线') : ''
+})
+
+/* ---- 探测控制（保留原有调用与清理逻辑） ---- */
 async function poll() {
   if (!jobId.value) return
-  st.value = await NetopsPingStatus(jobId.value)
-  if (!st.value.running && timer) { clearInterval(timer); timer = null }
+  try {
+    st.value = await NetopsPingStatus(jobId.value)
+    if (!st.value.running && timer) { clearInterval(timer); timer = null }
+    if (logEl.value) logEl.value.scrollTop = logEl.value.scrollHeight
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (timer) { clearInterval(timer); timer = null }
+    st.value.running = false
+  }
 }
 async function start() {
   clear()
-  if (isMulti.value) {
-    loading2.value = true
-    multiResults.value = await NetopsPingMulti(target.value.trim(), count.value, timeout.value, size.value)
+  if (!target.value.trim()) { error.value = '请输入目标'; return }
+  if (tab.value === 'tcp' && (!tcpPort.value || tcpPort.value < 1 || tcpPort.value > 65535)) { error.value = '端口无效（1–65535）'; return }
+  try {
+    if (isMulti.value) {
+      loading2.value = true
+      multiResults.value = await NetopsPingMulti(target.value.trim(), count.value, timeout.value, size.value)
+      return
+    }
+    const c = tab.value === 'cont' ? 0 : count.value
+    const port = tab.value === 'tcp' ? tcpPort.value : 0
+    jobId.value = await NetopsPingStart(target.value.trim(), c, 1000, timeout.value, size.value, port)
+    st.value.running = true
+    timer = setInterval(poll, 500)
+    await poll()
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    st.value.running = false
+  } finally {
     loading2.value = false
-    return
   }
-  const c = tab.value === 'cont' ? 0 : count.value
-  const port = tab.value === 'tcp' ? tcpPort.value : 0
-  jobId.value = await NetopsPingStart(target.value.trim(), c, 1000, timeout.value, size.value, port)
-  st.value.running = true
-  timer = setInterval(poll, 500)
-  poll()
 }
-const loading2 = ref(false)
-const selHost = ref('')
-const onlineCount = computed(() => multiResults.value.filter((r: any) => r.alive).length)
-const avgOnline = computed(() => {
-  const on = multiResults.value.filter((r: any) => r.alive)
-  return on.length ? on.reduce((a: number, r: any) => a + r.avgMs, 0) / on.length : 0
-})
-const multiBars = computed(() => {
-  const on = multiResults.value.filter((r: any) => r.alive).slice(0, 15)
-  const max = Math.max(1, ...on.map((r: any) => r.avgMs))
-  return on.map((r: any) => ({ label: String(r.target).split('.').pop(), h: Math.max(2, Math.round(70 * r.avgMs / max)) }))
-})
-const hostMap = computed(() => multiResults.value.map((r: any) => ({
-  n: String(r.target).split('.').pop(), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs),
-})))
-const selHostInfo = computed(() => {
-  const r = multiResults.value.find((x: any) => x.target === selHost.value)
-  return r ? (r.alive ? `在线 · 平均 ${Math.round(r.avgMs)} ms · 丢包 ${Math.round(r.lossPct)}%` : '离线') : ''
-})
-function stop() { if (jobId.value) NetopsPingStop(jobId.value) }
+function stop() {
+  if (jobId.value) NetopsPingStop(jobId.value).catch((e: any) => { error.value = e?.message || String(e) })
+}
 function clear() {
   if (timer) { clearInterval(timer); timer = null }
-  if (jobId.value) NetopsPingStop(jobId.value)
+  if (jobId.value) NetopsPingStop(jobId.value).catch(() => {})
   jobId.value = ''
+  error.value = ''
+  loading2.value = false
+  selHost.value = ''
   multiResults.value = []
-  st.value = { sent: 0, received: 0, lossPct: 0, minMs: 0, maxMs: 0, avgMs: 0, jitterMs: 0, running: false, samples: [], log: [] }
+  st.value = emptyState()
 }
 function exportCsv() {
-  const rows = [['seq', 'rttMs', 'ok']]
-  samples.value.forEach((s: any) => rows.push([String(s.seq), String(s.rttMs), String(s.ok)]))
-  const blob = new Blob(['﻿' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })
+  const rows: string[][] = isMulti.value
+    ? [['target', 'alive', 'sent', 'received', 'lossPct', 'avgMs', 'minMs', 'maxMs'], ...multiResults.value.map(r => [r.target, String(r.alive), String(r.sent), String(r.received), String(r.lossPct), String(r.avgMs), String(r.minMs), String(r.maxMs)])]
+    : [['seq', 'rttMs', 'ok'], ...samples.value.map(s => [String(s.seq), String(s.rttMs), String(s.ok)])]
+  const blob = new Blob(['\uFEFF' + rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = 'ping.csv'
   a.click()
   URL.revokeObjectURL(a.href)
 }
-onUnmounted(() => { if (timer) clearInterval(timer) })
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+  if (jobId.value) NetopsPingStop(jobId.value).catch(() => {})
+})
 </script>
 
 <style scoped>
-.pt-multi { display: flex; flex-direction: column; gap: 12px; }
-.donut { width: 130px; height: 130px; display: block; margin: 0 auto; }
-.hostmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 3px; }
-.hm { padding: 3px 0; font-size: 10px; border: none; border-radius: 3px; cursor: pointer; color: #fff; }
-.hm.on { background: #10b981; }
-.hm.off { background: #ef4444; opacity: .55; }
-.kpi b.bad { color: var(--el-color-danger, #ef4444); }
-.pt-hint { font-size: 11px; opacity: .65; margin-top: -4px; }
-.tbl { border-collapse: collapse; width: 100%; font-size: 12px; }
-.tbl th, .tbl td { padding: 4px 10px; border-bottom: 1px solid var(--el-border-color, rgba(127,127,127,.15)); text-align: left; }
-.ok { color: var(--el-color-success, #10b981); }
-.pt { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; overflow-y: auto; }
-.pt-tabs { display: flex; gap: 6px; }
-.pt-tab { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--el-border-color, rgba(127,127,127,.3)); background: transparent; color: inherit; cursor: pointer; }
-.pt-tab.active { background: var(--el-color-primary-light-9, rgba(16,185,129,.15)); border-color: var(--el-color-primary, #10b981); font-weight: 600; }
-.pt-form, .pt-form2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pt-form label, .pt-form2 label { font-size: 12px; opacity: .7; }
-.inp { padding: 6px 10px; border: 1px solid var(--el-border-color, rgba(127,127,127,.35)); border-radius: 6px; background: var(--el-fill-color-blank, transparent); color: inherit; }
-.inp.grow { flex: 1; min-width: 160px; }
-.inp.num { width: 76px; }
-.unit { font-size: 12px; opacity: .6; }
+/* 深色海军蓝 + 青绿色仪表配色；浅色主题自动适配 */
+.pt {
+  --pt-bg1: #0b1220;
+  --pt-panel: #111c30;
+  --pt-panel-2: #182741;
+  --pt-line: rgba(148, 163, 184, .18);
+  --pt-line-soft: rgba(148, 163, 184, .10);
+  --pt-text: #e6edf7;
+  --pt-muted: #8fa3bf;
+  --pt-cyan: #2dd4bf;
+  --pt-cyan-dim: rgba(45, 212, 191, .12);
+  --pt-green: #34d399;
+  --pt-amber: #fbbf24;
+  --pt-rose: #fb7185;
+  --pt-font: var(--font-mono, 'JetBrains Mono Variable', monospace);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+  color: var(--pt-text);
+}
+:root[data-theme="light"] .pt {
+  --pt-bg1: #f4f6fa;
+  --pt-panel: #ffffff;
+  --pt-panel-2: #eef2f7;
+  --pt-line: rgba(15, 23, 42, .14);
+  --pt-line-soft: rgba(15, 23, 42, .08);
+  --pt-text: #0f172a;
+  --pt-muted: #5b6b82;
+  --pt-cyan: #0d9488;
+  --pt-cyan-dim: rgba(13, 148, 136, .10);
+  --pt-green: #059669;
+  --pt-amber: #d97706;
+  --pt-rose: #e11d48;
+}
+
+/* tab 条 */
+.pt-tabs { display: flex; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; }
+.pt-tab {
+  padding: 6px 14px; border-radius: 8px; border: 1px solid var(--pt-line);
+  background: transparent; color: var(--pt-muted); cursor: pointer; font-size: 13px;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.pt-tab:hover { color: var(--pt-text); border-color: rgba(45, 212, 191, .4); }
+.pt-tab.active { background: var(--pt-cyan-dim); border-color: var(--pt-cyan); color: var(--pt-text); font-weight: 600; }
+
+/* 卡片 / 参数 */
+.card { border: 1px solid var(--pt-line); border-radius: 10px; background: var(--pt-panel); padding: 10px 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.pt-ctrl { gap: 8px; flex: 0 0 auto; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row label { font-size: 12px; color: var(--pt-muted); white-space: nowrap; }
+.inp { border: 1px solid var(--pt-line); background: var(--pt-panel-2); color: var(--pt-text); border-radius: 8px; padding: 6px 10px; font-size: 13px; outline: none; min-width: 0; }
+.inp:focus { border-color: var(--pt-cyan); }
+.inp.grow { flex: 1; min-width: 140px; }
+.inp.num { width: 72px; }
+.inp.area { width: 100%; min-height: 88px; resize: vertical; font-family: var(--pt-font); font-size: 12px; line-height: 1.45; }
+.inp:disabled { opacity: .55; cursor: not-allowed; }
+.unit { font-size: 11px; color: var(--pt-muted); }
 .spacer { flex: 1; }
-.btn { padding: 6px 16px; border-radius: 6px; border: 1px solid var(--el-color-primary, #10b981); background: var(--el-color-primary, #10b981); color: #fff; cursor: pointer; }
-.btn.ghost { background: transparent; color: inherit; border-color: var(--el-border-color, rgba(127,127,127,.35)); }
-.btn.danger { background: var(--el-color-danger, #ef4444); border-color: var(--el-color-danger, #ef4444); }
-.chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--el-border-color, rgba(127,127,127,.3)); background: transparent; color: inherit; cursor: pointer; font-size: 11px; }
-.chip.active { border-color: var(--el-color-primary, #10b981); }
-.pt-kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-.kpi { border: 1px solid var(--el-border-color, rgba(127,127,127,.2)); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; }
-.kpi span { font-size: 11px; opacity: .6; }
-.kpi b { font-size: 18px; }
-.kpi b.ok { color: var(--el-color-success, #10b981); }
-.kpi i { font-size: 11px; opacity: .6; font-style: normal; margin-left: 2px; }
-.pt-grid { display: grid; grid-template-columns: .7fr 1.6fr .7fr; gap: 12px; }
-.pt-grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
-.panel { border: 1px solid var(--el-border-color, rgba(127,127,127,.2)); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; min-height: 0; }
-.panel-title { font-size: 12px; font-weight: 600; opacity: .8; margin-bottom: 8px; display: flex; justify-content: space-between; }
-.legend { font-weight: 400; font-size: 10px; opacity: .7; display: flex; gap: 6px; align-items: center; }
-.legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
-.gauge { width: 120px; margin: 0 auto; color: var(--el-color-primary, #10b981); }
-.gauge-num { text-align: center; font-size: 26px; font-weight: 700; margin-top: -34px; }
-.gauge-label { text-align: center; font-size: 13px; font-weight: 600; }
-.gauge-note { text-align: center; font-size: 11px; opacity: .6; margin-top: 14px; }
-.line, .bars { width: 100%; color: var(--el-color-primary, #10b981); }
-.log { flex: 1; min-height: 120px; max-height: 220px; overflow-y: auto; font-size: 11px; opacity: .8; white-space: pre-wrap; background: var(--el-fill-color, rgba(127,127,127,.08)); border-radius: 6px; padding: 8px; }
+.actions { display: flex; gap: 8px; margin-left: auto; }
+.chip { border: 1px solid var(--pt-line); background: transparent; color: var(--pt-muted); border-radius: 999px; padding: 4px 10px; font-size: 11px; cursor: pointer; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
+.chip:hover:not(:disabled), .chip.on { color: var(--pt-text); border-color: rgba(45, 212, 191, .4); background: var(--pt-cyan-dim); }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.btn { padding: 6px 16px; border-radius: 8px; border: 1px solid var(--pt-cyan); background: var(--pt-cyan); color: #042f2e; font-weight: 600; cursor: pointer; white-space: nowrap; transition: box-shadow .15s ease, background-color .15s ease; }
+.btn:hover:not(:disabled) { box-shadow: 0 0 10px rgba(45, 212, 191, .35); }
+.btn.ghost { background: transparent; color: var(--pt-text); border-color: var(--pt-line); font-weight: 400; }
+.btn.ghost:hover:not(:disabled) { border-color: var(--pt-muted); box-shadow: none; }
+.btn.danger { background: var(--pt-rose); border-color: var(--pt-rose); color: #fff; }
+.btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.err { margin: 0; color: var(--pt-rose); font-size: 12px; }
+.hint { margin: 0; color: var(--pt-muted); font-size: 11px; word-break: break-all; }
+
+/* KPI 行 */
+.metrics { flex: 0 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.metrics.cont { grid-template-columns: repeat(7, 1fr); }
+.metric { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--pt-line); background: var(--pt-panel); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.metric span { font-size: 10px; color: var(--pt-muted); letter-spacing: .5px; text-transform: uppercase; }
+.metric b { font-size: 15px; font-family: var(--pt-font); white-space: nowrap; }
+.metric b small { margin-left: 2px; font-size: 11px; color: var(--pt-muted); font-weight: 500; }
+.metric b.ok { color: var(--pt-green); }
+.metric b.bad { color: var(--pt-rose); }
+.metric b.warn { color: var(--pt-amber); }
+
+/* 区块标题 / 图例 */
+.sec { flex: 0 0 auto; font-family: var(--pt-font); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--pt-muted); margin-bottom: 6px; }
+.sec-row { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.sec-row .sec { margin-bottom: 0; }
+.sec-sub { font-size: 10px; color: var(--pt-muted); font-family: var(--pt-font); letter-spacing: .5px; }
+.legend { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--pt-muted); font-family: var(--pt-font); }
+.lg { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 2px; }
+.lg.green { background: #34d399; }
+.lg.cyan { background: #2dd4bf; }
+.lg.amber { background: #fbbf24; }
+.lg.rose { background: #fb7185; }
+.tip { flex: 0 0 auto; margin: 0; text-align: center; font-size: 11px; color: var(--pt-muted); line-height: 1.4; }
+.empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--pt-muted); font-size: 12px; text-align: center; padding: 8px; }
+
+/* 可视化布局 */
+.viz-single { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.viz-top { display: grid; grid-template-columns: 180px 1fr 170px; gap: 8px; flex: 1.15; min-height: 180px; }
+.viz-bottom { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; flex: 1; min-height: 160px; }
+.viz-cont { display: grid; grid-template-columns: 1fr 200px; gap: 8px; flex: 1; min-height: 240px; }
+.viz-tcp { display: grid; grid-template-columns: 170px 1fr 200px; gap: 8px; flex: 1; min-height: 220px; }
+.gauge-wrap, .ring-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.latency .pt-curve, .viz-cont .main .pt-curve, .viz-tcp .main .pt-curve { flex: 1; min-height: 0; }
+.bars .pt-bars { flex: 1; min-height: 0; }
+.jitter-mini { flex: 0 0 64px; margin-bottom: 4px; }
+.jitter-block { flex: 0 0 76px; width: 100%; min-height: 0; display: flex; flex-direction: column; margin-top: 4px; }
+.jitter-sec { margin-bottom: 2px; }
+
+/* 运行指示 */
+.pulse { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; color: var(--pt-muted); font-family: var(--pt-font); }
+.pulse .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pt-muted); }
+.pulse.on { color: var(--pt-cyan); }
+.pulse.on .dot { background: var(--pt-cyan); box-shadow: 0 0 10px var(--pt-cyan); animation: pt-blink 1s ease infinite; }
+@keyframes pt-blink { 50% { opacity: .35; } }
+
+/* 原始输出 */
+.log-body { flex: 1; min-height: 80px; margin: 0; padding: 10px; overflow: auto; border-radius: 8px; border: 1px solid var(--pt-line); background: var(--pt-bg1); color: var(--pt-text); font-family: var(--pt-font); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+.log-body.small { font-size: 11px; min-height: 60px; max-height: 180px; }
+
+/* 多主机 */
+.pt-multi { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.viz { display: grid; grid-template-columns: 1fr 200px; gap: 8px; flex: 0 0 auto; min-height: 200px; }
+.viz.batch { grid-template-columns: 1.2fr 1fr; }
+.charts { display: grid; grid-template-rows: 1fr 1.2fr; gap: 8px; }
+.chart-block { display: flex; flex-direction: column; min-height: 0; }
+.chart-block .pt-bars { flex: 1; min-height: 0; }
+.viz .side { align-items: center; }
+.grid-card { flex: 0 0 auto; }
+.grid-255 { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); grid-auto-rows: 22px; gap: 2px; padding: 2px; max-height: 220px; overflow: auto; }
+.cell { min-height: 0; border-radius: 3px; border: 1px solid var(--pt-line-soft); background: var(--pt-panel-2); font-size: 9px; font-family: var(--pt-font); color: var(--pt-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: transform .12s ease, background-color .15s ease; }
+.cell.alive { background: linear-gradient(135deg, #34d399d9, #2dd4bfb3); color: #042f2e; border-color: transparent; font-weight: 700; }
+.cell.dead { background: rgba(251, 113, 133, .18); color: var(--pt-rose); }
+.cell:hover { transform: scale(1.12); z-index: 2; }
+.cell.sel { outline: 1px solid var(--pt-cyan); outline-offset: 1px; z-index: 3; }
+.cell-detail { padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(45, 212, 191, .35); background: var(--pt-cyan-dim); color: var(--pt-text); font-size: 11px; font-family: var(--pt-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+.table-card { flex: 1; min-height: 160px; }
+.table-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--pt-line); border-radius: 8px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tbl th, .tbl td { padding: 7px 10px; border-bottom: 1px solid var(--pt-line-soft); text-align: left; white-space: nowrap; }
+.tbl th { position: sticky; top: 0; background: var(--pt-panel-2); color: var(--pt-muted); font-weight: 600; font-size: 11px; z-index: 1; }
+.tbl tr.online td:nth-child(3) { color: var(--pt-green); font-weight: 700; }
+.tbl tr.offline td:nth-child(3) { color: var(--pt-rose); font-weight: 700; }
+.tbl tbody tr:hover td { background: var(--pt-cyan-dim); }
+
+/* 空 / 加载态 */
+.state-loading, .state-empty { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--pt-muted); font-size: 13px; padding: 40px 8px; }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--pt-line); border-top-color: var(--pt-cyan); animation: pt-spin .8s linear infinite; }
+@keyframes pt-spin { to { transform: rotate(360deg); } }
+
+/* 内联图表组件（:deep 穿透 scoped） */
+.pt :deep(.pt-ring) { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--pt-text); }
+.pt :deep(.pt-ring-svg) { display: block; overflow: visible; }
+.pt :deep(.pt-ring-arc) { transition: stroke-dasharray .3s ease; }
+.pt :deep(.pt-ring-num) { font-size: 26px; font-weight: 700; font-family: var(--pt-font); }
+.pt :deep(.pt-ring-label) { font-size: 13px; font-weight: 600; }
+.pt :deep(.pt-ring-sub) { font-size: 11px; color: var(--pt-muted); font-family: var(--pt-font); text-align: center; }
+.pt :deep(.pt-curve) { width: 100%; height: 100%; min-height: 0; color: var(--pt-muted); display: block; }
+.pt :deep(.pt-curve.compact) { min-height: 40px; }
+.pt :deep(.pt-bars) { width: 100%; height: 100%; min-height: 0; color: var(--pt-muted); display: block; }
+.pt :deep(.pt-axis) { font-size: 9px; font-family: var(--pt-font); fill-opacity: .6; }
+.pt :deep(.pt-pulse) { display: flex; align-items: flex-end; gap: 1px; width: 100%; height: 40px; min-height: 28px; padding: 4px 6px; border-radius: 8px; background: var(--pt-line-soft); border: 1px solid var(--pt-line-soft); box-sizing: border-box; margin-top: 4px; flex: 0 0 auto; }
+.pt :deep(.pt-pulse-cell) { flex: 1 1 0; min-width: 2px; max-width: 24px; border-radius: 3px 3px 1px 1px; transition: height .22s ease, background-color .15s ease; }
+.pt :deep(.pt-pulse-cell.fail) { opacity: .85; }
+.pt :deep(.pt-pulse-cell:hover) { filter: brightness(1.12); }
+.pt :deep(.pt-pulse-empty) { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--pt-muted); font-family: var(--pt-font); }
+
+/* 键盘焦点 */
+.pt :focus-visible { outline: 2px solid var(--pt-cyan); outline-offset: 2px; }
+.pt .inp:focus-visible { outline: none; border-color: var(--pt-cyan); box-shadow: 0 0 0 3px var(--pt-cyan-dim); }
+
+/* 响应式 */
+@media (max-width: 980px) {
+  .viz-top { grid-template-columns: 1fr 1fr; }
+  .viz-top .latency { grid-column: 1 / -1; order: -1; min-height: 180px; }
+  .viz-tcp { grid-template-columns: 1fr 1fr; }
+  .viz-tcp .main { grid-column: 1 / -1; order: -1; min-height: 180px; }
+  .metrics, .metrics.cont { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+}
+@media (max-width: 640px) {
+  .viz-top, .viz-bottom, .viz-cont, .viz-tcp, .viz, .viz.batch { grid-template-columns: 1fr; }
+  .viz-top .latency, .viz-tcp .main { order: 0; }
+  .grid-255 { grid-template-columns: repeat(16, minmax(0, 1fr)); }
+  .actions { margin-left: 0; width: 100%; }
+  .actions .btn { flex: 1; }
+}
+
+/* 减少动效 */
+@media (prefers-reduced-motion: reduce) {
+  .pt *, .pt :deep(*) { animation: none !important; transition: none !important; }
+}
 </style>

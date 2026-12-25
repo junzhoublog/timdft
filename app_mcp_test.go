@@ -121,6 +121,11 @@ func TestBuiltinBrowserToolsRegisteredForAI(t *testing.T) {
 			t.Errorf("builtin AI tool %s missing (got %v)", name, found)
 		}
 	}
+	for _, name := range []string{"mcp__timdft__wireshark_status", "mcp__timdft__wireshark_capture_guide"} {
+		if found[name] {
+			t.Errorf("native Wireshark tool still present on main in-process server: %s", name)
+		}
+	}
 	// The in-process conn survives a config reload of external MCP clients.
 	mgr := a.ensureMCPClient()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

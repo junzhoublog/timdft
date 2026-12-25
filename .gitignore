@@ -107,3 +107,6 @@ uniterm-data/
 # agent scratch
 .temp/
 
+# fixed local toolchain (Git, build tools)
+.tools/
+

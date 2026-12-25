@@ -70,6 +70,14 @@ func installBuiltinSkills(configDir string) []string {
 			continue
 		}
 		dst := filepath.Join(root, name)
+		rollback := filepath.Join(root, ".seed-rollback-"+name)
+		if _, err := os.Stat(dst); os.IsNotExist(err) {
+			if info, rollbackErr := os.Stat(rollback); rollbackErr == nil && info.IsDir() {
+				if renameErr := os.Rename(rollback, dst); renameErr == nil {
+					log.Printf("Recovered interrupted builtin skill update: %s", name)
+				}
+			}
+		}
 		if _, err := os.Stat(dst); err != nil {
 			if copySkillDir(src, dst) {
 				man.Skills[name] = want
@@ -85,6 +93,7 @@ func installBuiltinSkills(configDir string) []string {
 		}
 		if have == want {
 			man.Skills[name] = want // already current; adopt into the manifest
+			writeSeedComplete(root, name, want)
 			continue
 		}
 		recorded, tracked := man.Skills[name]
@@ -95,16 +104,13 @@ func installBuiltinSkills(configDir string) []string {
 			log.Printf("Builtin skill %s locally modified — keeping user copy", name)
 			continue
 		}
-		if !tracked {
+		if !tracked || recorded != have {
 			if err := backupSeedDir(configDir, name, dst); err != nil {
 				log.Printf("Builtin skill %s: backup failed (%v) — keeping existing copy", name, err)
 				continue
 			}
 		}
-		if err := os.RemoveAll(dst); err != nil {
-			continue
-		}
-		if copySkillDir(src, dst) {
+		if replaceEmbeddedSkillDir(src, dst, root, name, want) {
 			man.Skills[name] = want
 			writeSeedComplete(root, name, want)
 			changed = append(changed, name)
@@ -264,6 +270,51 @@ func hashDiskDir(root string) (string, error) {
 		h.Write([]byte{0})
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// replaceEmbeddedSkillDir stages and verifies a complete copy before replacing
+// the current one. A staging/copy/hash failure leaves the current copy intact.
+// The rollback directory is dot-prefixed so a crash remnant is never scanned as
+// a skill; on the next run an absent destination is handled as a fresh install.
+func replaceEmbeddedSkillDir(src, dst, root, name, want string) bool {
+	staging := filepath.Join(root, ".seed-staging-"+name)
+	rollback := filepath.Join(root, ".seed-rollback-"+name)
+	if info, err := os.Stat(staging); err == nil {
+		if !info.IsDir() {
+			log.Printf("Builtin skill %s: staging path is not a directory — keeping current copy", name)
+			return false
+		}
+		if err := os.RemoveAll(staging); err != nil {
+			return false
+		}
+	} else if !os.IsNotExist(err) {
+		return false
+	}
+	if !copySkillDir(src, staging) {
+		_ = os.RemoveAll(staging)
+		return false
+	}
+	got, err := hashDiskDir(staging)
+	if err != nil || got != want {
+		_ = os.RemoveAll(staging)
+		return false
+	}
+	if err := os.RemoveAll(rollback); err != nil {
+		_ = os.RemoveAll(staging)
+		return false
+	}
+	if err := os.Rename(dst, rollback); err != nil {
+		_ = os.RemoveAll(staging)
+		return false
+	}
+	if err := os.Rename(staging, dst); err != nil {
+		_ = os.Rename(rollback, dst)
+		return false
+	}
+	if err := os.RemoveAll(rollback); err != nil {
+		log.Printf("Builtin skill %s: rollback cleanup failed: %v", name, err)
+	}
+	return true
 }
 
 // copySkillDir recursively copies one embedded skill directory to dst.

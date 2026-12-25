@@ -89,7 +89,7 @@ const confirmLoad = ref(false)
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
-const d = computed(() => (result.value ? parseSession(result.value) : null))
+const d = computed(() => (result.value && !result.value.error ? parseSession(result.value) : null))
 const remoteBars = computed(() => {
   const list = (d.value?.remotes || []).slice(0, 8)
   const max = Math.max(1, ...list.map(r => r.established))
@@ -104,7 +104,9 @@ async function run() {
     let extra = `-MaxConnections ${maxConn.value} -Step ${step.value} -StepSeconds ${stepSeconds.value}`
     if (randomPool.value) extra += ' -RandomPool'
     if (confirmLoad.value) extra += ' -ConfirmLoad'
-    result.value = await NetopsPSRun('session', target.value.trim(), extra)
+    const r = await NetopsPSRun('session', target.value.trim(), extra)
+    result.value = r
+    if (r.error) error.value = r.error
   } catch (e: any) {
     error.value = e?.message || String(e)
   } finally {

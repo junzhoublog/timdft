@@ -79,15 +79,19 @@ const wait = ref(40)
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
-const d = computed(() => (result.value ? parsePort(result.value) : null))
+const d = computed(() => (result.value && !result.value.error ? parsePort(result.value) : null))
 
 async function run() {
   loading.value = true
   error.value = ''
   result.value = null
   try {
-    const extra = `-Wait ${wait.value}` + (iface.value.trim() ? ` -Iface ${iface.value.trim()}` : '')
-    result.value = await NetopsPSRun('port', '', extra)
+    const name = iface.value.trim().replace(/"/g, '')
+    const seconds = Math.max(1, Math.min(60, wait.value || 40))
+    const extra = `-Wait ${seconds}` + (name ? ` -Iface "${name}"` : '')
+    const r = await NetopsPSRun('port', '', extra)
+    result.value = r
+    if (r.error) error.value = r.error
   } catch (e: any) {
     error.value = e?.message || String(e)
   } finally {

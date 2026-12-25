@@ -24,11 +24,11 @@ import (
 	_ "image/jpeg" // registered for image.DecodeConfig
 	_ "image/png"  // registered for image.DecodeConfig
 
-	"github.com/mattn/go-ieproxy"
 	"github.com/junzhoublog/timdft/backend/log"
 	"github.com/junzhoublog/timdft/backend/mcpclient"
 	"github.com/junzhoublog/timdft/backend/session"
 	"github.com/junzhoublog/timdft/backend/store"
+	"github.com/mattn/go-ieproxy"
 )
 
 // llmProxy is the Proxy function for the shared LLM transport. It resolves
@@ -2753,6 +2753,7 @@ func (a *App) StartMCPClient() {
 	mgr := a.ensureMCPClient()
 	a.ensureBuiltinBrowserTools()
 	a.ensurePlaywrightClient()
+	a.ensureWiresharkClient()
 	// Connect in the background: Reload walks every enabled server with a 30s
 	// budget, and one unreachable address must not delay startup (the web
 	// gateway pays this cost on every cold worker start). The manager is
@@ -2844,9 +2845,11 @@ func (a *App) saveMCPClient(cfg store.MCPClientConfig, originalName string) erro
 		// gated, so a saved stdio server must not start here.
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	mgr.Reload(ctx)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		mgr.Reload(ctx)
+	}()
 	return nil
 }
 
@@ -2894,6 +2897,7 @@ func (a *App) ListMCPTools() ([]mcpclient.DiscoveredTool, error) {
 		return []mcpclient.DiscoveredTool{}, nil
 	}
 	a.ensureBuiltinBrowserTools()
+	a.ensureWiresharkClient()
 	return a.ensureMCPClient().ListTools(), nil
 }
 

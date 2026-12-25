@@ -83,7 +83,9 @@ func pingOnceSize(target string, timeout time.Duration, size int) (int64, bool) 
 	for i := range payload {
 		payload[i] = byte('a' + i%26)
 	}
-	reply := make([]byte, 256)
+	// IcmpSendEcho needs room for the reply struct, the echoed payload and
+	// padding. A fixed 256-byte buffer made the 1/4/8 KB UI presets fail.
+	reply := make([]byte, int(unsafe.Sizeof(icmpEchoReply{}))+len(payload)+8)
 	ms := uint32(timeout / time.Millisecond)
 	n, _, _ := pIcmpSendEcho.Call(h,
 		uintptr(ipv4ToU32(v4)),

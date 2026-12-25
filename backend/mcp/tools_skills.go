@@ -32,7 +32,7 @@ type skillListOut struct {
 
 type skillReadIn struct {
 	Name    string `json:"name" jsonschema:"skill name from timdft_skill_list"`
-	Path    string `json:"path,omitempty" jsonschema:"file inside the skill (default SKILL.md; e.g. references/examples-huawei.md)"`
+	Path    string `json:"path,omitempty" jsonschema:"file inside the skill (default SKILL.md; e.g. references/examples/huawei-switch.md)"`
 }
 
 type skillReadOut struct {

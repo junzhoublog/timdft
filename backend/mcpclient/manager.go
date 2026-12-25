@@ -9,12 +9,13 @@ import (
 	"io"
 	"net/http"
 	"os/exec"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/junzhoublog/timdft/backend/log"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Session is the subset of *mcp.ClientSession the Manager needs. Extracted as
@@ -63,10 +64,11 @@ type Conn struct {
 
 // Manager owns the set of live external MCP connections.
 type Manager struct {
-	store *store.MCPClientStore
-	dial  dialer
-	mu    sync.Mutex
-	conns map[string]*Conn
+	store    *store.MCPClientStore
+	dial     dialer
+	mu       sync.Mutex
+	reloadMu sync.Mutex
+	conns    map[string]*Conn
 }
 
 // NewManager builds a manager over the store with the default SDK dialer.
@@ -81,13 +83,23 @@ func (m *Manager) defaultDial(ctx context.Context, cfg store.MCPClientConfig) (S
 	client := mcp.NewClient(&mcp.Implementation{Name: "timdft-mcp-client", Version: "1.0.0"}, nil)
 
 	var transport mcp.Transport
+	var stopKill func() bool
 	switch cfg.Transport {
 	case store.MCPTransportStdio:
-		cmd := exec.CommandContext(ctx, cfg.Command, cfg.Args...)
+		// The process must outlive the connect timeout. CommandContext killed
+		// stdio helpers as soon as ensureConn returned, producing tools/list OK
+		// followed by tools/call EOF. Cancel only while connecting; a healthy
+		// session owns the process from then on.
+		cmd := exec.Command(cfg.Command, cfg.Args...)
 		hideConsole(cmd)
 		if len(cfg.Env) > 0 {
 			cmd.Env = append(cmd.Environ(), envPairs(cfg.Env)...)
 		}
+		stopKill = context.AfterFunc(ctx, func() {
+			if cmd.Process != nil {
+				_ = cmd.Process.Kill()
+			}
+		})
 		transport = &mcp.CommandTransport{Command: cmd}
 	case store.MCPTransportStreamableHTTP:
 		transport = &mcp.StreamableClientTransport{
@@ -105,6 +117,9 @@ func (m *Manager) defaultDial(ctx context.Context, cfg store.MCPClientConfig) (S
 	}
 
 	session, err := client.Connect(ctx, transport, nil)
+	if stopKill != nil {
+		stopKill()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +198,10 @@ func splitQualified(q string) (server, tool string, ok bool) {
 // Connect failures are recorded on the conn (surfaced in status) rather than
 // aborting the whole reload — one bad server must not block the others.
 func (m *Manager) Reload(ctx context.Context) {
+	// Serialize reloads: overlapping async saves must not replace a conn that
+	// is still being dialed by an earlier reload and strand its process.
+	m.reloadMu.Lock()
+	defer m.reloadMu.Unlock()
 	configs, err := m.store.Load()
 	if err != nil {
 		log.Writef("mcpclient: load config: %v", err)
@@ -241,8 +260,12 @@ func (m *Manager) RegisterSession(name string, session Session) error {
 func (m *Manager) ensureConn(ctx context.Context, cfg store.MCPClientConfig) {
 	m.mu.Lock()
 	if existing, ok := m.conns[cfg.Name]; ok && existing.session != nil && existing.err == nil {
-		m.mu.Unlock()
-		return
+		if reflect.DeepEqual(existing.cfg, cfg) {
+			m.mu.Unlock()
+			return
+		}
+		// Command/args/env/transport changed: close the old process before
+		// dialing the replacement instead of keeping the stale session forever.
 	}
 	// Drop a stale failed/closed slot before retrying.
 	if old, ok := m.conns[cfg.Name]; ok {
@@ -292,7 +315,11 @@ func (m *Manager) closeConn(name string) {
 func (m *Manager) closeLocked(c *Conn) {
 	c.closeOnce.Do(func() { close(c.closeCh) })
 	if c.session != nil {
-		_ = c.session.Close()
+		session := c.session
+		c.session = nil
+		// Session.Close may wait for an active RPC. Never hold the manager's
+		// global lock while that happens; stdio pipes still close promptly.
+		go func() { _ = session.Close() }()
 	}
 }
 
@@ -540,11 +567,12 @@ func (m *Manager) TestConnection(ctx context.Context, cfg store.MCPClientConfig)
 // CloseAll tears down every connection on app shutdown.
 func (m *Manager) CloseAll() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, c := range m.conns {
+	conns := m.conns
+	m.conns = map[string]*Conn{}
+	m.mu.Unlock()
+	for _, c := range conns {
 		m.closeLocked(c)
 	}
-	m.conns = map[string]*Conn{}
 }
 
 // extractText concatenates text content blocks; non-text blocks are rendered as

@@ -86,7 +86,7 @@ const band = ref('全部')
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
-const d = computed(() => (result.value ? parseWifi(result.value) : null))
+const d = computed(() => (result.value && !result.value.error ? parseWifi(result.value) : null))
 const shown = computed(() => {
   const aps = d.value?.aps || []
   if (band.value === '2.4G') return aps.filter(a => a.ch > 0 && a.ch <= 14)
@@ -107,8 +107,11 @@ async function run() {
   error.value = ''
   result.value = null
   try {
-    const extra = iface.value.trim() ? `-Iface ${iface.value.trim()}` : ''
-    result.value = await NetopsPSRun('wifi', '', extra)
+    const name = iface.value.trim().replace(/"/g, '')
+    const extra = name ? `-Iface "${name}"` : ''
+    const r = await NetopsPSRun('wifi', '', extra)
+    result.value = r
+    if (r.error) error.value = r.error
   } catch (e: any) {
     error.value = e?.message || String(e)
   } finally {

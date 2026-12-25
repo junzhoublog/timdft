@@ -86,7 +86,7 @@ const wait = ref(8)
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
-const d = computed(() => (result.value ? parseDhcp(result.value) : null))
+const d = computed(() => (result.value && !result.value.error ? parseDhcp(result.value) : null))
 const serverCounts = computed(() => {
   const m = new Map<string, number>()
   for (const o of d.value?.offers || []) {
@@ -120,8 +120,12 @@ async function run() {
   error.value = ''
   result.value = null
   try {
-    const extra = `-Wait ${wait.value}` + (iface.value.trim() ? ` -Iface ${iface.value.trim()}` : '')
-    result.value = await NetopsPSRun('dhcp', '', extra)
+    const name = iface.value.trim().replace(/"/g, '')
+    const seconds = Math.max(2, Math.min(60, wait.value || 8))
+    const extra = `-Wait ${seconds}` + (name ? ` -Iface "${name}"` : '')
+    const r = await NetopsPSRun('dhcp', '', extra)
+    result.value = r
+    if (r.error) error.value = r.error
   } catch (e: any) {
     error.value = e?.message || String(e)
   } finally {

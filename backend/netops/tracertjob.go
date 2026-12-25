@@ -149,6 +149,14 @@ func (j *tracertJob) run(s *Service, target string, maxHops, timeoutMs int, fast
 		j.logf("追踪进程结束：%v", err)
 	}
 	j.logf("追踪结束 · 跳数 %d · %s", hops, map[bool]string{true: "已到达", false: "未到达"}[reached])
+	id := j.state.ID
+	scheduleJobCleanup(func() {
+		tracertJobsMu.Lock()
+		if tracertJobs[id] == j {
+			delete(tracertJobs, id)
+		}
+		tracertJobsMu.Unlock()
+	})
 }
 
 // onLine parses one traceroute output line and publishes the hop immediately.

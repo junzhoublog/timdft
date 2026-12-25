@@ -15,6 +15,9 @@ const (
 	ServiceTelnet Service = "telnet"
 	ServiceNFS    Service = "nfs"
 	ServiceS3     Service = "s3"
+	ServiceSyslog Service = "syslog"
+	ServiceDHCP   Service = "dhcp"
+	ServiceRADIUS Service = "radius"
 )
 
 // S3Config holds the parameters for the S3-compatible server.

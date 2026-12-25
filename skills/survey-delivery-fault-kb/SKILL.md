@@ -24,7 +24,17 @@ TIMDFT 已把本知识库**内嵌进程序**，检索直接走原生 MCP 工具�
 
 **在 TIMDFT 里一律先用上表工具**；下方 CLI 口径用于独立部署、脚本自动化或原生工具不可用时的兜底。检索策略、章节结构与数据边界两者完全一致。
 
-## 快速开始（CLI 兜底）
+### 故障需要抓包时（内置 wireshark-mcp）
+
+TIMDFT 通过独立 `wireshark-mcp.exe` 提供工具；内置 AI 中的完整名称是 `mcp__wireshark__*`，外接智能体经桥接调用 `wireshark_*`，二者共用本机 Wireshark/TShark，无需 Python 或手工启动另一个 MCP 服务。
+
+1. 当断网、丢包、时延、DHCP、TCP 重传或协议交互问题经 CLI/统计仍无法定位时，先调用 `wireshark_capture_guide`，向用户说明授权、镜像/TAP 接线和复现步骤。
+2. 设备链路抓包必须让用户把电脑接到交换机**镜像目的端口**，或在设备与上联之间串入**以太网 TAP**。普通直连网卡只见本机及广播/组播流量；串口/SSH 会话不等于已抓到设备报文。需要改镜像配置时，先给用户确认源/目的端口与方向，并走正常变更审批。
+3. 用 `wireshark_status` 检查依赖；缺失时引导用户安装完整 Wireshark（含 TShark，Windows 还需 Npcap），不要自动安装。然后 `wireshark_list_interfaces` 让用户选网卡，用户开始复现后再 `wireshark_capture_live`。
+4. 离线 pcap/pcapng 先用 `wireshark_get_packet_statistics`、`wireshark_io_stat`、`wireshark_conversation_stats` 看全局，再用精确显示过滤器和 20–50 个样本调用 `wireshark_analyze_pcap` / `wireshark_analyze_errors`，不要把整份原始报文塞入上下文。
+5. 抓包可能含个人数据、会话标识或业务载荷，只按授权范围采集和分析；完成后停止抓包，并按用户要求恢复临时镜像配置。
+
+## 快速开始（CLI 兜底）"}
 
 Windows PowerShell 下先设编码再调用（必须）：
 

@@ -64,7 +64,12 @@ async function load() {
 async function act(a: string) {
   busy.value = true
   msg.value = ''
-  try { const r = await NetopsNetAction(a); msg.value = r.result || r.error || '' } catch (e: any) { error.value = e?.message || String(e) }
+  error.value = ''
+  try {
+    const r = await NetopsNetAction(a)
+    if (r.error) error.value = r.error
+    else msg.value = r.result || ''
+  } catch (e: any) { error.value = e?.message || String(e) }
   busy.value = false
 }
 function exportReport() {

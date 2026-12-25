@@ -7,7 +7,7 @@ vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}), Off: v
 vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   SaveAISessions: vi.fn().mockResolvedValue(undefined),
   LoadAISessions: vi.fn().mockResolvedValue({ sessions: [], currentSessionId: '' }),
-  ChatCompletion: vi.fn(), SummarizeAIContext: vi.fn(), GetSkillFile: vi.fn(), ListSkillFiles: vi.fn(),
+  ChatCompletion: vi.fn(), SummarizeAIContext: vi.fn(), GetSkillFile: vi.fn(), ListSkillFiles: vi.fn(), GetDependencyStatus: vi.fn(),
   SessionWrite: vi.fn().mockResolvedValue(undefined),
   DisableSessionOutputLog: vi.fn().mockResolvedValue(undefined),
   RegisterSessionForPanel: vi.fn().mockResolvedValue(undefined),
@@ -26,7 +26,7 @@ vi.mock('./terminalAgent', () => ({
 }))
 vi.mock('./llm', async (original) => ({ ...await original<typeof import('./llm')>(), chat: vi.fn() }))
 
-import { GetSkillFile, SaveAISessions } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { GetSkillFile, SaveAISessions, GetDependencyStatus } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useAIStore } from '../stores/aiStore'
 import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'
@@ -349,6 +349,53 @@ describe('approveTool replays the confirmed command on its original panel (issue
     expect(args[5]).toBeUndefined()
     // Defaults from the executeCommand signature apply (60s / 50 / 300).
     expect(args[1]).toBeUndefined()
+  })
+})
+
+describe('Wireshark troubleshooting guidance', () => {
+  it('is included in the system prompt sent to the built-in AI', async () => {
+    setupActiveTerminalPanel()
+    await runAgent('排查网络丢包')
+    const options = vi.mocked(chat).mock.calls[0][0] as any
+    expect(options.system).toContain('mcp__wireshark__capture_guide')
+    expect(options.system).toContain('镜像目的端口或以太网 TAP')
+    expect(options.system).toContain('不得把串口/SSH 终端输出当作抓包')
+    expect(options.system).toContain('mcp__wireshark__get_packet_statistics')
+  })
+})
+
+describe('Wireshark dependency prompts', () => {
+  beforeEach(() => {
+    settings.ai.maxTurns = 20
+    vi.mocked(chat).mockReset()
+    vi.mocked(isRemoteMCPTool).mockReset()
+    vi.mocked(callRemoteMCPTool).mockReset()
+    vi.mocked(GetDependencyStatus).mockReset()
+    setupActiveTerminalPanel()
+  })
+
+  it('shows install guidance at the actual capture call instead of executing it', async () => {
+    const store = useAIStore()
+    store.createSession()
+    vi.mocked(GetDependencyStatus).mockResolvedValue({ items: [{ key: 'wireshark', ok: false, detail: 'missing' }] })
+    vi.mocked(isRemoteMCPTool).mockImplementation((name: string) => name === 'mcp__wireshark__capture_live')
+    vi.mocked(callRemoteMCPTool).mockResolvedValue('must not run')
+    vi.mocked(chat).mockImplementation(async (opts: any) => {
+      opts.onToolUse({ id: 'tu-cap', name: 'mcp__wireshark__capture_live', input: { interface: '1' } })
+    })
+
+    await runAgent('开始抓包')
+
+    expect(callRemoteMCPTool).not.toHaveBeenCalled()
+    const output = store.messages.find(m => m.tool_call_id === 'tu-cap')
+    expect(output?.content).toContain('wireshark.org')
+    expect(output?.content).toContain('npcap.com')
+    expect(output?.content).toContain('本次未执行')
+  })
+
+  it('does not probe Wireshark dependencies during an ordinary turn', async () => {
+    await runAgent('你好')
+    expect(GetDependencyStatus).not.toHaveBeenCalled()
   })
 })
 

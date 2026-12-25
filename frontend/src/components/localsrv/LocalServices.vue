@@ -169,6 +169,67 @@
             </div>
           </template>
 
+          <!-- Syslog settings -->
+          <template v-if="selected === 'syslog'">
+            <div class="ssh-hint">{{ t('localsrv.syslog.hint') }}</div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.bind') }}</label>
+              <el-input v-model="config.syslog.bind" :disabled="isRunning('syslog')" class="cred-input" placeholder="0.0.0.0" />
+            </div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.port') }}</label>
+              <el-input-number v-model="config.syslog.port" :min="1" :max="65535" :disabled="isRunning('syslog')" controls-position="right" />
+            </div>
+          </template>
+
+          <!-- DHCP settings -->
+          <template v-if="selected === 'dhcp'">
+            <div class="ssh-hint">{{ t('localsrv.dhcp.hint') }}</div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.bind') }}</label>
+              <el-input v-model="config.dhcp.bind" :disabled="isRunning('dhcp')" class="cred-input" placeholder="0.0.0.0" />
+              <label class="form-label compact-label">{{ t('localsrv.port') }}</label>
+              <el-input-number v-model="config.dhcp.port" :min="1" :max="65535" :disabled="isRunning('dhcp')" controls-position="right" />
+            </div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.dhcp.poolStart') }}</label>
+              <el-input v-model="config.dhcp.poolStart" :disabled="isRunning('dhcp')" class="cred-input" placeholder="192.168.1.100" />
+              <label class="form-label compact-label">{{ t('localsrv.dhcp.poolEnd') }}</label>
+              <el-input v-model="config.dhcp.poolEnd" :disabled="isRunning('dhcp')" class="cred-input" placeholder="192.168.1.200" />
+            </div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.dhcp.netmask') }}</label>
+              <el-input v-model="config.dhcp.netmask" :disabled="isRunning('dhcp')" class="cred-input" />
+              <label class="form-label compact-label">{{ t('localsrv.dhcp.gateway') }}</label>
+              <el-input v-model="config.dhcp.gateway" :disabled="isRunning('dhcp')" class="cred-input" />
+            </div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.dhcp.dns') }}</label>
+              <el-input v-model="config.dhcp.dns" :disabled="isRunning('dhcp')" class="cred-input" />
+              <label class="form-label compact-label">{{ t('localsrv.dhcp.leaseSeconds') }}</label>
+              <el-input-number v-model="config.dhcp.leaseSeconds" :min="60" :max="604800" :disabled="isRunning('dhcp')" controls-position="right" />
+            </div>
+          </template>
+
+          <!-- RADIUS settings -->
+          <template v-if="selected === 'radius'">
+            <div class="ssh-hint">{{ t('localsrv.radius.hint') }}</div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.bind') }}</label>
+              <el-input v-model="config.radius.bind" :disabled="isRunning('radius')" class="cred-input" placeholder="0.0.0.0" />
+              <label class="form-label compact-label">{{ t('localsrv.port') }}</label>
+              <el-input-number v-model="config.radius.port" :min="1" :max="65535" :disabled="isRunning('radius')" controls-position="right" />
+            </div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.radius.secret') }}</label>
+              <el-input v-model="config.radius.secret" type="password" show-password :disabled="isRunning('radius')" class="cred-input" />
+            </div>
+            <div class="form-row">
+              <label class="form-label">{{ t('localsrv.radius.accounts') }}</label>
+              <el-input v-model="config.radius.accounts" type="password" show-password :disabled="isRunning('radius')" class="path-input" :placeholder="t('localsrv.radius.accountsPlaceholder')" />
+            </div>
+          </template>
+
           <!-- Timeout auto-stop (all services, shared) -->
           <div class="form-row timeout-row">
             <el-checkbox
@@ -188,6 +249,18 @@
             />
             <span v-if="config[selected].timeoutSeconds > 0" class="form-hint">{{ t('localsrv.timeout.seconds') }}</span>
           </div>
+        </div>
+
+        <div v-if="selected === 'dhcp'" class="lease-section">
+          <div class="log-header lease-header">
+            <span>{{ t('localsrv.dhcp.leases') }}</span>
+            <button class="browse-btn lease-refresh" :title="t('localsrv.refreshLeases')" @click="refreshLeases">↻</button>
+          </div>
+          <table v-if="dhcpLeases.length" class="lease-table">
+            <thead><tr><th>MAC</th><th>IP</th><th>{{ t('localsrv.dhcp.expire') }}</th></tr></thead>
+            <tbody><tr v-for="l in dhcpLeases" :key="l.mac"><td>{{ l.mac }}</td><td>{{ l.ip }}</td><td>{{ l.expire }}</td></tr></tbody>
+          </table>
+          <div v-else class="log-empty lease-empty">{{ t('localsrv.dhcp.noLeases') }}</div>
         </div>
 
         <!-- Server output log -->
@@ -214,6 +287,7 @@ import { FolderOpen, Play, Pause } from '@lucide/vue'
 import {
   StartHTTPServer, StartTFTPServer, StartSSHServer, StartFTPServer,
   StartTelnetServer, StartNFSServer, StartS3Server,
+  StartSyslogServer, StartDHCPServer, StartRADIUSServer, DHCPLeases,
   StopLocalServer, OpenDirectoryDialog
 } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { useI18n } from '../../i18n'
@@ -230,12 +304,15 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-type ServiceKey = 'http' | 'tftp' | 'ssh' | 'ftp' | 'telnet' | 'nfs' | 's3'
+type ServiceKey = 'http' | 'tftp' | 'ssh' | 'ftp' | 'telnet' | 'nfs' | 's3' | 'syslog' | 'dhcp' | 'radius'
 
 const services: { key: ServiceKey }[] = [
   { key: 'tftp' },
   { key: 'ftp' },
+  { key: 'syslog' },
   { key: 'http' },
+  { key: 'dhcp' },
+  { key: 'radius' },
   { key: 'ssh' },
   { key: 'telnet' },
   { key: 'nfs' },
@@ -244,29 +321,45 @@ const services: { key: ServiceKey }[] = [
 
 const selected = ref<ServiceKey>('tftp')
 
+type ServiceConfig = {
+  rootDir?: string
+  port: number
+  timeoutSeconds: number
+  [key: string]: any
+}
+
 // Per-service configuration (defaults mirror MobaXterm).
-const config = reactive({
+const config = reactive<Record<ServiceKey, ServiceConfig>>({
   http:   { rootDir: '', port: 80, listDir: true, timeoutSeconds: 0 },
   tftp:   { rootDir: '', port: 69, blockSize: 8192, timeoutSeconds: 0 },
   ssh:    { rootDir: '', port: 22, username: '', password: '', timeoutSeconds: 0 },
   ftp:    { rootDir: '', port: 21, username: '', password: '', anonymous: true, utf8: true, timeoutSeconds: 0 },
   telnet: { port: 23, password: '', timeoutSeconds: 0 },
   nfs:    { port: 2049, timeoutSeconds: 0 },
-  s3:     { rootDir: '', port: 9000, accessKey: '', secretKey: '', timeoutSeconds: 0 }
+  s3:     { rootDir: '', port: 9000, accessKey: '', secretKey: '', timeoutSeconds: 0 },
+  syslog: { bind: '0.0.0.0', port: 5514, timeoutSeconds: 0 },
+  dhcp:   { bind: '0.0.0.0', port: 67, poolStart: '', poolEnd: '', netmask: '255.255.255.0', gateway: '', dns: '223.5.5.5', leaseSeconds: 3600, timeoutSeconds: 0 },
+  radius: { bind: '0.0.0.0', port: 1812, secret: '', accounts: '', timeoutSeconds: 0 }
 })
 
 // Per-service runtime state.
 const serverIds = reactive<Record<ServiceKey, string>>({
-  http: '', tftp: '', ssh: '', ftp: '', telnet: '', nfs: '', s3: ''
+  http: '', tftp: '', ssh: '', ftp: '', telnet: '', nfs: '', s3: '', syslog: '', dhcp: '', radius: ''
 })
 const running = reactive<Record<ServiceKey, boolean>>({
-  http: false, tftp: false, ssh: false, ftp: false, telnet: false, nfs: false, s3: false
+  http: false, tftp: false, ssh: false, ftp: false, telnet: false, nfs: false, s3: false, syslog: false, dhcp: false, radius: false
 })
 const logs = reactive<Record<ServiceKey, string[]>>({
-  http: [], tftp: [], ssh: [], ftp: [], telnet: [], nfs: [], s3: []
+  http: [], tftp: [], ssh: [], ftp: [], telnet: [], nfs: [], s3: [], syslog: [], dhcp: [], radius: []
 })
 
 const logViewportRef = ref<HTMLElement | null>(null)
+const dhcpLeases = ref<any[]>([])
+let leaseTimer: any = null
+
+async function refreshLeases() {
+  try { dhcpLeases.value = await DHCPLeases() } catch { /* dialog may be closing */ }
+}
 
 function isRunning(key: ServiceKey): boolean {
   return running[key]
@@ -278,7 +371,7 @@ function selectService(key: ServiceKey) {
 
 async function browseDir(key: ServiceKey) {
   try {
-    const dir = await OpenDirectoryDialog(config[key].rootDir)
+    const dir = await OpenDirectoryDialog(config[key].rootDir || '')
     if (dir) config[key].rootDir = dir
   } catch (e) {
     msg.error(`${t('localsrv.browseFailed')} ${(e as Error)?.message ?? ''}`)
@@ -286,7 +379,8 @@ async function browseDir(key: ServiceKey) {
 }
 
 const serviceLabel: Record<ServiceKey, string> = {
-  http: 'HTTP', tftp: 'TFTP', ssh: 'SSH/SFTP', ftp: 'FTP', telnet: 'Telnet', nfs: 'NFS', s3: 'S3'
+  http: 'HTTP', tftp: 'TFTP', ssh: 'SSH/SFTP', ftp: 'FTP', telnet: 'Telnet', nfs: 'NFS', s3: 'S3',
+  syslog: 'Syslog', dhcp: 'DHCP', radius: 'RADIUS'
 }
 
 async function startServer(key: ServiceKey) {
@@ -304,6 +398,15 @@ async function startServer(key: ServiceKey) {
   }
   if (key === 'telnet' && !config.telnet.password) {
     msg.warning(t('localsrv.telnet.missingPassword'))
+    return
+  }
+  if (key === 'dhcp' && (!config.dhcp.poolStart.trim() || !config.dhcp.poolEnd.trim())) {
+    msg.warning(t('localsrv.dhcp.missingPool'))
+    return
+  }
+  if (key === 'dhcp' && config.dhcp.port === 67 && !window.confirm(t('localsrv.dhcp.confirm'))) return
+  if (key === 'radius' && (!config.radius.secret || !config.radius.accounts.trim())) {
+    msg.warning(t('localsrv.radius.missingConfig'))
     return
   }
   try {
@@ -329,6 +432,15 @@ async function startServer(key: ServiceKey) {
         break
       case 's3':
         id = await StartS3Server(config.s3.rootDir, config.s3.port, config.s3.accessKey, config.s3.secretKey, config.s3.timeoutSeconds)
+        break
+      case 'syslog':
+        id = await StartSyslogServer(config.syslog.port, config.syslog.bind, config.syslog.timeoutSeconds)
+        break
+      case 'dhcp':
+        id = await StartDHCPServer(config.dhcp.port, config.dhcp.bind, config.dhcp.poolStart.trim(), config.dhcp.poolEnd.trim(), config.dhcp.netmask.trim(), config.dhcp.gateway.trim(), config.dhcp.dns.trim(), config.dhcp.leaseSeconds, config.dhcp.timeoutSeconds)
+        break
+      case 'radius':
+        id = await StartRADIUSServer(config.radius.port, config.radius.bind, config.radius.secret, config.radius.accounts, config.radius.timeoutSeconds)
         break
     }
     serverIds[key] = id
@@ -402,7 +514,7 @@ for (const key of dirServices) {
   watch(() => config[key].rootDir, () => {
     if (!dirsRestored) return
     const dirs: Record<string, string> = {}
-    for (const k of dirServices) dirs[k] = config[k].rootDir
+    for (const k of dirServices) dirs[k] = config[k].rootDir || ''
     void localState.update({ localServiceDirs: dirs })
   })
 }
@@ -415,6 +527,7 @@ onMounted(async () => {
     Events.On('localsrv:state', handleState)
   ]
   await localState.init()
+  leaseTimer = setInterval(() => { if (selected.value === 'dhcp') void refreshLeases() }, 2000)
   const saved = localState.state.localServiceDirs || {}
   for (const key of dirServices) {
     if (saved[key] && !config[key].rootDir) config[key].rootDir = saved[key]
@@ -423,6 +536,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null }
   // Stop any servers this component started.
   for (const { key } of services) {
     if (serverIds[key]) StopLocalServer(serverIds[key])
@@ -674,6 +788,13 @@ onUnmounted(() => {
   white-space: pre-wrap;
   word-break: break-all;
 }
+.compact-label { min-width: auto; margin-left: 0.5rem; }
+.lease-section { max-height: 10rem; overflow-y: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); flex-shrink: 0; }
+.lease-header { display: flex; align-items: center; justify-content: space-between; padding: 0.375rem 0.625rem; border-bottom: 1px solid var(--border-subtle); font-size: 0.75rem; }
+.lease-refresh { width: 1.5rem; height: 1.5rem; }
+.lease-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.75rem; }
+.lease-table th, .lease-table td { padding: 0.375rem 0.625rem; text-align: left; border-bottom: 1px solid var(--border-subtle); }
+.lease-empty { padding: 0.625rem; }
 .log-empty {
   color: var(--text-muted);
   font-style: italic;

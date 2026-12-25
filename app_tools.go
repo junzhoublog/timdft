@@ -499,6 +499,49 @@ func (a *App) StartTelnetServer(port int, password string, timeoutSeconds int) (
 	})
 }
 
+// StartSyslogServer starts the UDP syslog collector. Port 514 needs admin;
+// 5514 is the privilege-free default. Returns the server id.
+func (a *App) StartSyslogServer(port int, bind string, timeoutSeconds int) (string, error) {
+	return a.localsrvManager.StartSyslogServer(localsrv.SyslogConfig{
+		Port:           port,
+		Bind:           bind,
+		TimeoutSeconds: timeoutSeconds,
+	})
+}
+
+// StartDHCPServer starts the lab DHCP server over the configured pool.
+// Standard UDP 67 needs admin; other ports are for self-test only.
+func (a *App) StartDHCPServer(port int, bind, poolStart, poolEnd, netmask, gateway, dns string, leaseSeconds, timeoutSeconds int) (string, error) {
+	return a.localsrvManager.StartDHCPServer(localsrv.DHCPConfig{
+		Port:           port,
+		Bind:           bind,
+		PoolStart:      poolStart,
+		PoolEnd:        poolEnd,
+		Netmask:        netmask,
+		Gateway:        gateway,
+		DNS:            dns,
+		LeaseSeconds:   leaseSeconds,
+		TimeoutSeconds: timeoutSeconds,
+	})
+}
+
+// StartRADIUSServer starts the PAP-only RADIUS test server used to verify a
+// switch/AP's RADIUS address, port and shared secret.
+func (a *App) StartRADIUSServer(port int, bind, secret, accounts string, timeoutSeconds int) (string, error) {
+	return a.localsrvManager.StartRADIUSServer(localsrv.RADIUSConfig{
+		Port:           port,
+		Bind:           bind,
+		Secret:         secret,
+		Accounts:       accounts,
+		TimeoutSeconds: timeoutSeconds,
+	})
+}
+
+// DHCPLeases returns the leases handed out by the lab DHCP server.
+func (a *App) DHCPLeases() []localsrv.Lease {
+	return localsrv.DHCPLeases()
+}
+
 // StartNFSServer starts the experimental NFSv4 server on port. The filesystem
 // is in-memory (data lost on stop). Returns the server id.
 func (a *App) StartNFSServer(port int, timeoutSeconds int) (string, error) {

@@ -156,6 +156,16 @@ func (sv *lanServer) logf(format string, a ...any) {
 }
 
 func (sv *lanServer) run(bind string, port int, engine string) {
+	id := sv.st.ID
+	defer func() {
+		scheduleJobCleanup(func() {
+			lanServersMu.Lock()
+			if lanServers[id] == sv {
+				delete(lanServers, id)
+			}
+			lanServersMu.Unlock()
+		})
+	}()
 	ctx, cancel := context.WithCancel(context.Background())
 	sv.mu.Lock()
 	sv.cancel = cancel
@@ -585,6 +595,7 @@ func (j *lanJob) fail(err error, start time.Time) {
 	j.st.ElapsedS = time.Since(start).Seconds()
 	j.mu.Unlock()
 	j.logf("失败：%v", err)
+	j.cleanup()
 }
 
 func (j *lanJob) finish(start time.Time, stopped bool) {
@@ -603,4 +614,16 @@ func (j *lanJob) finish(start time.Time, stopped bool) {
 	dm, um := j.st.DownloadMbps, j.st.UploadMbps
 	j.mu.Unlock()
 	j.logf("完成 · 上 %.1f / 下 %.1f Mbps · 耗时 %.1fs", um, dm, secs)
+	j.cleanup()
+}
+
+func (j *lanJob) cleanup() {
+	id := j.st.ID
+	scheduleJobCleanup(func() {
+		lanJobsMu.Lock()
+		if lanJobs[id] == j {
+			delete(lanJobs, id)
+		}
+		lanJobsMu.Unlock()
+	})
 }

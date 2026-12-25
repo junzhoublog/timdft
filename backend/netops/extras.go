@@ -13,8 +13,15 @@ import (
 type KV map[string]string
 
 func runPS(args ...string) string {
-	out, _ := exec.Command("powershell", append([]string{"-NoProfile", "-Command"}, args...)...).Output()
-	return decodeBytes(out)
+	out, _ := runPSE(args...)
+	return out
+}
+
+func runPSE(args ...string) (string, error) {
+	cmd := exec.Command("powershell", append([]string{"-NoProfile", "-Command"}, args...)...)
+	hideConsole(cmd)
+	out, err := cmd.CombinedOutput()
+	return decodeBytes(out), err
 }
 
 // IPInfo returns local adapter config + public IP/geo.
@@ -132,32 +139,46 @@ func (s *Service) LocalSettings() KV {
 
 // NetAction performs a whitelisted local network maintenance action.
 func (s *Service) NetAction(action string) KV {
+	var out string
+	var err error
+	var success string
 	switch action {
 	case "flush_dns":
-		runPS("ipconfig /flushdns")
-		return KV{"result": "DNS 缓存已刷新"}
+		out, err = runPSE("ipconfig /flushdns")
+		success = "DNS 缓存已刷新"
 	case "dhcp_renew":
-		runPS("ipconfig /renew")
-		return KV{"result": "DHCP 续租已执行"}
+		out, err = runPSE("ipconfig /renew")
+		success = "DHCP 续租已执行"
 	case "clear_proxy":
-		runPS("Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyEnable -Value 0")
-		return KV{"result": "代理已关闭"}
+		out, err = runPSE("Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyEnable -Value 0")
+		success = "代理已关闭"
 	default:
 		return KV{"error": "unsupported action: " + action}
 	}
+	if err != nil {
+		detail := strings.TrimSpace(out)
+		if len(detail) > 300 {
+			detail = detail[:300] + "..."
+		}
+		if detail != "" {
+			return KV{"error": fmt.Sprintf("%v：%s", err, detail)}
+		}
+		return KV{"error": err.Error()}
+	}
+	return KV{"result": success}
 }
 
 // OpenSystemTool opens a whitelisted Windows management console.
 func (s *Service) OpenSystemTool(name string) error {
 	allowed := map[string]string{
-		"ncpa":   "ncpa.cpl",
-		"cmd":    "cmd.exe",
-		"ps":     "powershell.exe",
-		"devmgmt": "devmgmt.msc",
+		"ncpa":     "ncpa.cpl",
+		"cmd":      "cmd.exe",
+		"ps":       "powershell.exe",
+		"devmgmt":  "devmgmt.msc",
 		"services": "services.msc",
 		"firewall": "wf.msc",
-		"taskmgr": "taskmgr.exe",
-		"calc":   "calc.exe",
+		"taskmgr":  "taskmgr.exe",
+		"calc":     "calc.exe",
 	}
 	exe, ok := allowed[name]
 	if !ok {

@@ -5,9 +5,8 @@ import (
 )
 
 // InternalToolServer builds an in-process MCP server exposing session
-// discovery plus the browser toolset. The built-in AI panel connects to it as
-// an MCP client (no HTTP listener, no token) so chatting with the built-in AI
-// can configure device web UIs in the same browser window the user sees.
+// discovery plus the browser and NetOps toolsets. Wireshark runs as a separate
+// stdio process, like Playwright, instead of being native to the main app.
 func (s *Server) InternalToolServer() *sdkmcp.Server {
 	srv := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "TIMDFT", Version: "1.0.0"}, nil)
 	srv.AddReceivingMiddleware(recoverMiddleware, s.normalizeArgsMiddleware)
@@ -19,5 +18,15 @@ func (s *Server) InternalToolServer() *sdkmcp.Server {
 	}, s.toolListSessions)
 	s.registerBrowserTools(srv)
 	s.registerNetopsTools(srv)
+	return srv
+}
+
+// WiresharkToolServer builds the standalone stdio server's tool surface. It is
+// used by cmd/wireshark-mcp and keeps the same 12 tools and dependency guidance.
+func (s *Server) WiresharkToolServer() *sdkmcp.Server {
+	srv := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "wireshark", Version: "1.0.0"}, nil)
+	srv.AddReceivingMiddleware(recoverMiddleware, s.normalizeArgsMiddleware)
+	s.resetArgSchemas()
+	s.registerWiresharkToolsWithPrefix(srv, "")
 	return srv
 }

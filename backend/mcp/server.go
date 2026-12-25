@@ -27,6 +27,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/junzhoublog/timdft/backend/log"
 	"github.com/junzhoublog/timdft/backend/netops"
+	"github.com/junzhoublog/timdft/backend/wireshark"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -114,6 +115,9 @@ type Env struct {
 	// Netops is the network maintenance toolbox implementation shared by the
 	// UI panel and the timdft_netops_* tools. nil disables the toolset.
 	Netops *netops.Service
+	// Wireshark is the separate stdio helper's capture/analysis
+	// implementation. It is registered on the standalone helper only.
+	Wireshark *wireshark.Service
 	// NetopsPSRun runs the full 0-10 CLI (common-netops-toolbox script) and
 	// returns parsed key=value output. nil disables timdft_netops_run.
 	NetopsPSRun func(action, target, extra string) netops.PSResult

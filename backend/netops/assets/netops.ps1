@@ -469,23 +469,29 @@ function Test-TcpPort([string]$ip, [int]$port, [int]$timeoutMs = 600) {
   } catch { return $false } finally { try { $c.Close() } catch {} }
 }
 
-function Invoke-PingSweep([string[]]$ips, [int]$timeoutMs = 400) {
-  $jobs = @()
-  foreach ($ip in $ips) {
-    $p = New-Object System.Net.NetworkInformation.Ping
-    $task = $p.SendPingAsync($ip, $timeoutMs)
-    $jobs += [pscustomobject]@{ Ip = $ip; Ping = $p; Task = $task }
-  }
+function Invoke-PingSweep([string[]]$ips, [int]$timeoutMs = 400, [int]$concurrency = 50) {
   $res = @{}
-  foreach ($j in $jobs) {
-    $alive = $false; $rtt = ''
-    try {
-      if ($j.Task.Wait($timeoutMs + 300)) {
-        $r = $j.Task.Result
-        if ($r.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) { $alive = $true; $rtt = $r.RoundtripTime }
-      }
-    } catch {}
-    $res[$j.Ip] = [pscustomobject]@{ Alive = $alive; Rtt = $rtt }
+  $limit = [Math]::Max(1, [Math]::Min(256, $concurrency))
+  for ($offset = 0; $offset -lt $ips.Count; $offset += $limit) {
+    $jobs = @()
+    $end = [Math]::Min($offset + $limit, $ips.Count)
+    for ($i = $offset; $i -lt $end; $i++) {
+      $p = New-Object System.Net.NetworkInformation.Ping
+      try {
+        $task = $p.SendPingAsync($ips[$i], $timeoutMs)
+        $jobs += [pscustomobject]@{ Ip = $ips[$i]; Ping = $p; Task = $task }
+      } catch { $p.Dispose() }
+    }
+    foreach ($j in $jobs) {
+      $alive = $false; $rtt = ''
+      try {
+        if ($j.Task.Wait($timeoutMs + 300)) {
+          $r = $j.Task.Result
+          if ($r.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) { $alive = $true; $rtt = $r.RoundtripTime }
+        }
+      } catch {} finally { try { $j.Ping.Dispose() } catch {} }
+      $res[$j.Ip] = [pscustomobject]@{ Alive = $alive; Rtt = $rtt }
+    }
   }
   return $res
 }
@@ -515,7 +521,7 @@ function Invoke-Scan {
   }
   Write-Output ("[scan] targets=" + $ips.Count + " ports=" + ($portList -join ',') + " (Ping + ARP + TCP，只读)")
   $sw = [System.Diagnostics.Stopwatch]::StartNew()
-  $pingRes = Invoke-PingSweep $ips 400
+  $pingRes = Invoke-PingSweep $ips 400 $Concurrency
   $arp = Get-ArpTable
   $rows = @(); $aliveCount = 0
   foreach ($ip in $ips) {
@@ -828,7 +834,7 @@ function Invoke-ConflictCheck {
   $d = Get-DefaultIPv4
   $gatewayIp = ''
   if ($d -and $d.Gateway) { $gatewayIp = $d.Gateway }
-  Write-Output ("[conflict] targets=" + $ips.Count + " method=SendARP+Ping 交叉探测 + 网关冒充检测 (只读，免管理员)")
+  Write-Output ("[conflict] targets=" + $ips.Count + " concurrency=" + [Math]::Max(1, $Concurrency) + " timeout_ms=" + [Math]::Max(50, $TimeoutMs) + " method=SendARP+Ping 交叉探测 + 网关冒充检测 (只读，免管理员)")
   $gwSess = $null; $hadPcap = $false
   if ($gatewayIp -and $d) {
     $gwPcapDev = Get-PcapDeviceForIfIndex $d.IfIndex
@@ -842,7 +848,7 @@ function Invoke-ConflictCheck {
   $conflicts = @(); $found = 0
   try {
     $arp0 = Get-ArpTable
-    $pingRes = Invoke-PingSweep $ips 300
+    $pingRes = Invoke-PingSweep $ips ([Math]::Max(50, $TimeoutMs)) $Concurrency
     $arp = Get-ArpTable
     foreach ($ip in $ips) {
       $alive = $pingRes[$ip].Alive
@@ -1006,10 +1012,11 @@ function Invoke-DhcpCheck {
   $pkt = New-DhcpDiscoverPacket $mac
   $xid = Get-UInt32BE $pkt 4
   $pcapDev = Get-PcapDeviceForIfIndex $d.IfIndex
+  $waitSec = [Math]::Max(2, [Math]::Min(60, $Wait))
   $sess = $null
   if ($pcapDev) { try { $sess = New-Object NetOpsPcap -ArgumentList $pcapDev, '' } catch { $sess = $null } }
   if ($sess -and $sess.Error) { $sess = $null }
-  if ($sess) { Write-Output ("[dhcp] mode=npcap_capture iface=" + $d.Alias + " local_ip=" + $d.Ip + " mac=" + $d.Mac + " (UDP 68 发 Discover，Npcap 抓 Offer)") }
+  if ($sess) { Write-Output ("[dhcp] mode=npcap_capture iface=" + $d.Alias + " local_ip=" + $d.Ip + " mac=" + $d.Mac + " wait_sec=" + $waitSec + " (UDP 68 发 Discover，Npcap 抓 Offer)") }
   else { Write-NpcapHint 'dhcp（5 DHCP 检测/私接小路由）'; return }
   $seen = @{}
   $udp = New-Object System.Net.Sockets.UdpClient
@@ -1033,7 +1040,7 @@ function Invoke-DhcpCheck {
     elseif ($sess) { try { [void]$udp.Send($pkt, $pkt.Length, $ep) } catch {} }
     if ($sess) {
       $sendCount = 1
-      $deadline = (Get-Date).AddSeconds(6)
+      $deadline = (Get-Date).AddSeconds($waitSec)
       while ((Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 1500
         if ($sendCount -lt 3) {
@@ -1070,7 +1077,7 @@ function Invoke-DhcpCheck {
         Write-Output '[dhcp] 无法绑定 UDP 68（系统 DHCP Client 占用）且无 Npcap 抓包，无法接收 Offer；请用 网络测试工具箱 V9.2 → DHCP 检测页。'
       } else {
         $udp.Client.ReceiveTimeout = 500
-        $deadline = (Get-Date).AddSeconds(5)
+        $deadline = (Get-Date).AddSeconds($waitSec)
         while ((Get-Date) -lt $deadline) {
           $remote = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
           try { $data = $udp.Receive([ref]$remote) } catch { continue }
@@ -1609,8 +1616,20 @@ function Invoke-PortInfo {
 # 10) wifi —— WiFi 分析（netsh wlan 解析，受限于无 monitor 模式）
 # =========================================================
 function Invoke-WifiAnalyze {
-  $ifaceOut = & netsh.exe wlan show interfaces 2>$null
+  $ifaceOut = @(& netsh.exe wlan show interfaces 2>$null)
   if (-not $ifaceOut) { Write-Output '[wifi] 无法获取 WLAN 接口信息（可能无无线网卡或 WlanSvc 未运行）'; return }
+  if ($Iface) {
+    $selected = @(); $take = $false
+    foreach ($l in $ifaceOut) {
+      if ($l -match '^\s*(?:名称|Name)\s*:\s*(.*)$') {
+        $name = $Matches[1].Trim()
+        $take = ($name -ieq $Iface.Trim() -or $name -like ('*' + $Iface.Trim() + '*'))
+      }
+      if ($take) { $selected += $l }
+    }
+    if ($selected.Count -eq 0) { Fail ('未找到 WLAN 接口 ' + $Iface) }
+    $ifaceOut = $selected
+  }
   $cur = [ordered]@{ ssid = ''; bssid = ''; signal = ''; channel = ''; band = ''; radio = ''; state = '' }
   foreach ($l in $ifaceOut) {
     $s = $l.Trim()
@@ -1624,7 +1643,9 @@ function Invoke-WifiAnalyze {
   }
   Write-Output ("[wifi] current ssid=" + $cur.ssid + " bssid=" + $cur.bssid + " signal=" + $cur.signal + " channel=" + $cur.channel + " band=" + $cur.band + " radio=" + $cur.radio + " state=" + $cur.state)
 
-  $wifiOut = & netsh.exe wlan show networks mode=Bssid 2>$null
+  $wifiArgs = @('wlan', 'show', 'networks', 'mode=Bssid')
+  if ($Iface) { $wifiArgs = @('wlan', 'show', 'networks', ('interface="' + $Iface.Replace('"', '') + '"'), 'mode=Bssid') }
+  $wifiOut = & netsh.exe @wifiArgs 2>$null
   if (-not $wifiOut) { Write-Output '[wifi] 无扫描结果（需 WlanSvc 运行并允许 WLAN 扫描）'; return }
   $ssid = ''; $wifiAuth = ''; $enc = ''; $bss = ''; $sig = ''; $chan = ''; $band = ''; $radio = ''
   $list = New-Object System.Collections.ArrayList
@@ -1733,9 +1754,9 @@ function Invoke-WsDiscovery([int]$waitSec = 5, [string]$unicastIp = '') {
   return $found
 }
 
-function Get-CameraHttpInfo([string]$ip, [int]$timeoutMs = 800, [int]$portExtra = 0) {
+function Get-CameraHttpInfo([string]$ip, [int]$timeoutMs = 800, [int]$portExtra = 0, [int[]]$portList = @(80, 443, 8080)) {
   $out = [ordered]@{ server = ''; auth = ''; body_head = ''; text = '' }
-  $ports = @(80, 443, 8080)
+  $ports = @($portList)
   if ($portExtra -gt 0) { $ports = @($portExtra) + $ports }
   foreach ($port in $ports) {
     $tc = New-Object System.Net.Sockets.TcpClient
@@ -2019,6 +2040,32 @@ function Invoke-CameraAction {
   }
 }
 
+function Test-TcpPortBatch([object[]]$pairs, [int]$timeoutMs = 600, [int]$concurrency = 50) {
+  $openMap = @{}
+  $limit = [Math]::Max(1, [Math]::Min(256, $concurrency))
+  for ($offset = 0; $offset -lt $pairs.Count; $offset += $limit) {
+    $jobs = @(); $end = [Math]::Min($offset + $limit, $pairs.Count)
+    for ($i = $offset; $i -lt $end; $i++) {
+      $tc = New-Object System.Net.Sockets.TcpClient
+      try {
+        $ar = $tc.BeginConnect($pairs[$i].Ip, $pairs[$i].Port, $null, $null)
+        $jobs += [pscustomobject]@{ Client = $tc; Async = $ar; Key = $pairs[$i].Key }
+      } catch { try { $tc.Close() } catch {} }
+    }
+    foreach ($j in $jobs) {
+      try {
+        if ($j.Async.AsyncWaitHandle.WaitOne($timeoutMs, $false)) {
+          try { $j.Client.EndConnect($j.Async); $openMap[$j.Key] = $true } catch {}
+        }
+      } catch {} finally {
+        try { $j.Async.AsyncWaitHandle.Close() } catch {}
+        try { $j.Client.Close() } catch {}
+      }
+    }
+  }
+  return $openMap
+}
+
 function Invoke-CameraScan {
   if ($ChangePassword -or $Control -or $Upgrade) { Invoke-CameraAction; return }
   $uc = ''
@@ -2036,15 +2083,26 @@ function Invoke-CameraScan {
     foreach ($t in $tlist) { if (($ips -notcontains $t)) { $ips += $t } }
   }
   if ($ips.Count -eq 0) { Write-Output '[camera] 未发现 ONVIF 设备；若摄像头不在同一二层/未开 ONVIF，可用 -Target CIDR 指定范围做端口+指纹探测'; return }
+  Write-Output ("[camera] targets=" + $ips.Count + " concurrency=" + $scanConcurrency + " timeout_ms=" + $scanTimeout + " ports=" + ($portList -join ','))
+  $portMap = @{}; $pairs = @()
+  foreach ($ip in $ips) {
+    $xp = 0
+    if ($found.ContainsKey($ip) -and $found[$ip].XAddr -and ($found[$ip].XAddr -match ':(\d+)/')) { $xp = [int]$Matches[1] }
+    $candPorts = @($portList)
+    if ($xp -gt 0 -and $candPorts -notcontains $xp) { $candPorts += $xp }
+    $portMap[$ip] = $candPorts
+    foreach ($p in $candPorts) { $pairs += [pscustomobject]@{ Ip = $ip; Port = $p; Key = ($ip + ':' + $p) } }
+  }
+  $openMap = Test-TcpPortBatch $pairs $scanTimeout $scanConcurrency
   foreach ($ip in $ips) {
     $xp = 0
     if ($found.ContainsKey($ip) -and $found[$ip].XAddr -and ($found[$ip].XAddr -match ':(\d+)/')) { $xp = [int]$Matches[1] }
     $open = @()
-    $candPorts = @(80, 554, 8000, 37777, 8080)
-    if ($xp -gt 0 -and $candPorts -notcontains $xp) { $candPorts += $xp }
-    foreach ($p in $candPorts) { if (Test-TcpPort $ip $p 400) { $open += $p } }
-    $http = Get-CameraHttpInfo $ip 800 $xp
-    $rtspText = Get-CameraRtspInfo $ip
+    foreach ($p in $portMap[$ip]) { if ($openMap.ContainsKey($ip + ':' + $p)) { $open += $p } }
+    $httpPorts = @($open | Where-Object { $_ -ne 554 -and $_ -ne 3702 })
+    if ($httpPorts.Count -eq 0) { $httpPorts = @($portMap[$ip] | Where-Object { $_ -ne 554 -and $_ -ne 3702 }) }
+    $http = if ($httpPorts.Count -gt 0) { Get-CameraHttpInfo $ip $scanTimeout $xp $httpPorts } else { [ordered]@{ server = ''; auth = ''; body_head = ''; text = '' } }
+    $rtspText = Get-CameraRtspInfo $ip $scanTimeout
     $allText = ('' + $http.text) + ' ' + $rtspText
     $brandGuess = Get-CameraBrand $allText
     $srv = ''; if ($http.server) { $srv = $http.server.Trim() }

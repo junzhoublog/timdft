@@ -70,7 +70,7 @@
     <div v-else-if="!loading" class="nop-muted">输入网段或直接用组播发现，点击开始扫描</div>
 
     <div class="nop-panel">
-      <div class="nop-title">实时日志</div>
+      <div class="nop-title">运行日志（扫描完成后更新）</div>
       <pre class="nop-log">{{ result?.raw || '等待…' }}</pre>
     </div>
   </div>
@@ -91,7 +91,7 @@ const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
 const sel = ref<Camera | null>(null)
-const d = computed(() => (result.value ? parseCamera(result.value) : null))
+const d = computed(() => (result.value && !result.value.error ? parseCamera(result.value) : null))
 const modeLabel = computed(() => ({ multicast: '组播发现', fast: '快速', deep: '深度指纹' }[mode.value] || mode.value))
 const brandBars = computed(() => {
   const list = (d.value?.brandDist || []).slice(0, 6)
@@ -102,16 +102,24 @@ const brandBars = computed(() => {
 function clear() { result.value = null; sel.value = null; error.value = '' }
 
 async function run() {
+  if (mode.value !== 'multicast' && !target.value.trim()) {
+    error.value = '快速/深度模式请输入摄像头 IP 或网段'
+    return
+  }
   loading.value = true
   error.value = ''
   result.value = null
   sel.value = null
   try {
-    let extra = `-Concurrency ${concurrency.value} -TimeoutMs ${timeout.value}`
+    const workers = Math.max(1, Math.min(256, concurrency.value || 50))
+    const timeoutMs = Math.max(100, Math.min(10000, timeout.value || 1500))
+    let extra = `-Concurrency ${workers} -TimeoutMs ${timeoutMs}`
     if (mode.value === 'deep') extra += ' -Ports 80,443,554,8000,8080,3702,8899,9000'
-    else if (mode.value === 'fast') extra += ' -Ports 80,554,8000,3702'
+    else if (mode.value === 'fast') extra += ' -Ports 80,554,8000,8080'
     const t = mode.value === 'multicast' ? '' : target.value.trim()
-    result.value = await NetopsPSRun('camera', t, extra)
+    const r = await NetopsPSRun('camera', t, extra)
+    result.value = r
+    if (r.error) error.value = r.error
   } catch (e: any) {
     error.value = e?.message || String(e)
   } finally {

@@ -60,6 +60,7 @@ tasks:
       - task: generate:syso
         vars:
           ARCH: '{{.ARCH}}'
+      - go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" -o "build/wireshark-mcp/wireshark-mcp.exe" ./cmd/wireshark-mcp
       - '{{if eq .OBFUSCATED "true"}}garble {{.GARBLE_ARGS}} build{{else}}go build{{end}} {{.BUILD_FLAGS}} -o "{{.BIN_DIR}}/{{.APP_NAME}}.exe"'
       - cmd: powershell Remove-item *.syso
         platforms: [windows]
@@ -144,7 +145,7 @@ tasks:
       INSTALL_SCOPE: '{{.INSTALL_SCOPE | default "machine"}}'
 
   create:msix:package:
-    summary: Creates an MSIX package
+    summary: Creates a Microsoft MSIX package
     deps:
       - task: build
     cmds:

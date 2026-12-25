@@ -133,6 +133,7 @@ func (a *App) StartMCP() error {
 		return err
 	}
 	a.tryBridgePlaywright()
+	a.tryBridgeWireshark()
 	return nil
 }
 
@@ -169,6 +170,7 @@ func (a *App) EnsureMCPRunning() error {
 		return err
 	}
 	a.tryBridgePlaywright()
+	a.tryBridgeWireshark()
 	return nil
 }
 

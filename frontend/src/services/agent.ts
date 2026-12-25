@@ -15,7 +15,7 @@ import { usePanelStore } from '../stores/panelStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useSkillStore } from '../stores/skillStore'
 import { loadRemoteMCPTools, toAgentToolEntry, callRemoteMCPTool, isRemoteMCPTool } from './mcpTools'
-import { GetSkillFile, ListSkillFiles } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { GetSkillFile, ListSkillFiles, GetDependencyStatus } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { AIAttachment, AIMessage } from '../types/ai'
 import { Events } from '@wailsio/runtime'
 import {
@@ -454,7 +454,7 @@ function buildSystemPrompt(): string {
     shellPath.toLowerCase().includes('cmd')
   )
   const isWindowsOpenSSH = isWindowsOpenSSHPanel(activePanel)
-  return store.systemPrompt + getShellGuidance(shellPath, isWindowsShell, isWindowsOpenSSH) + buildSkillIndex() + buildBrowserGuidance()
+  return store.systemPrompt + getShellGuidance(shellPath, isWindowsShell, isWindowsOpenSSH) + buildSkillIndex() + buildBrowserGuidance() + buildWiresharkGuidance()
 }
 
 /**
@@ -464,6 +464,30 @@ function buildSystemPrompt(): string {
  */
 function buildBrowserGuidance(): string {
   return '\n\n浏览器操作：用户可能已经通过「新建连接 → 终端 → 浏览器」打开了一个浏览器窗口（用于配置设备的 Web 管理界面）。需要操作该浏览器时，调用内置浏览器工具（MCP 工具名以 mcp__timdft__browser 开头）：mcp__timdft__browser_snapshot（读取当前页面标题/地址/文本和带 ref 的可交互元素）、mcp__timdft__browser_open（在窗口中打开 http(s) 地址）、mcp__timdft__browser_click / mcp__timdft__browser_fill / mcp__timdft__browser_press（按 ref 点击/填表/按键）、mcp__timdft__browser_screenshot（截图）。可用 mcp__timdft__list_sessions 查看 type=browser 的会话；只打开一个浏览器会话时 session_id 可以省略。典型流程：先 browser_snapshot 看清页面 → 必要时 browser_open 打开地址 → browser_fill / browser_click 操作 → 再 browser_snapshot 核对结果。写级/危险级操作仍按审批策略确认。BROWSER AUTOMATION: use the mcp__timdft__browser_* tools to drive the browser window opened from a Browser connection; session_id is optional when a single browser session is open.'
+}
+
+/** Built-in Wireshark troubleshooting workflow; external agents receive the
+ * same rules through the wireshark_* tool descriptions and capture guide. */
+function buildWiresharkGuidance(): string {
+  return '\n\nWireshark 故障抓包：wireshark-mcp 由 TIMDFT 按需启动独立 stdio 进程，工具名为 mcp__wireshark__*，无需 Python 或额外 MCP 配置。处理断网、丢包、时延、DHCP、TCP 重传或协议交互故障，且现有 CLI/统计不足以定位时，可使用抓包分析。实时抓包前必须先调用 mcp__wireshark__capture_guide，把授权、交换机镜像目的端口或以太网 TAP 接线步骤明确交给用户；确认用户已接好设备后调用 mcp__wireshark__list_interfaces，让用户选择接口，用户开始复现故障后才调用 mcp__wireshark__capture_live。普通直连网卡看不到其他端口单播流量；不得把串口/SSH 终端输出当作抓包，也不得声称远程设备流量会自动出现在本机。需要配置镜像时先列出源/目的端口和方向并走正常变更审批。Wireshark 未安装时用 mcp__wireshark__status 的链接引导用户安装 TShark/Npcap，不自动安装。离线 pcap/pcapng 分析先 mcp__wireshark__get_packet_statistics / mcp__wireshark__io_stat / mcp__wireshark__conversation_stats，再用精确显示过滤器查看 20–50 个样本，避免全量原始报文进入上下文。'
+}
+
+// Probe dependencies only when the model actually asks for a Wireshark tool.
+// Status and the physical wiring guide are free; real capture/analysis shows
+// an in-chat install card instead of running with a missing dependency.
+async function wiresharkDependencyWarning(toolName: string): Promise<string> {
+  const prefix = 'mcp__wireshark__'
+  if (!toolName.startsWith(prefix)) return ''
+  const name = toolName.slice(prefix.length)
+  if (name === 'status' || name === 'capture_guide') return ''
+  try {
+    const status = await GetDependencyStatus()
+    const item = (status?.items || []).find((i: any) => i.key === 'wireshark')
+    if (item?.ok) return ''
+    return `抓包或 PCAP 分析需要安装 Wireshark / TShark；Windows 实时抓包还需要 Npcap。请先安装后重试。\n\n- [Wireshark 官方下载](https://www.wireshark.org/download.html)\n- [Npcap 官方下载](https://npcap.com/#download)\n\n本次未执行 ${toolName}。${item?.detail ? '\n\n' + item.detail : ''}`
+  } catch {
+    return ''
+  }
 }
 
 /**
@@ -1236,6 +1260,16 @@ export async function runAgent(userInput: string, skillName?: string, skillBody?
     } else if (isRemoteMCPTool(tu.name)) {
       // External MCP client tool: route straight to the Go manager. Arguments
       // are passed through as the model supplied them; no terminal/risk gating.
+      const dependencyWarning = await wiresharkDependencyWarning(tu.name)
+      if (dependencyWarning) {
+        store.addMessage({
+          id: `msg-${Date.now()}`,
+          role: 'tool',
+          content: dependencyWarning,
+          tool_call_id: tu.id
+        })
+        continue
+      }
       try {
         const result = await callRemoteMCPTool(tu.name, tu.input as Record<string, unknown>)
         noteObservedOutput(result)

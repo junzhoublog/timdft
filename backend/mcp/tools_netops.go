@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/junzhoublog/timdft/backend/netops"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Network maintenance toolbox (ping / tracert / IP check / sessions / wifi /
@@ -50,6 +50,10 @@ func (s *Server) registerNetopsTools(srv *sdkmcp.Server) {
 		Name:        "timdft_netops_wifi",
 		Description: "Show current Wi-Fi interface info (SSID, BSSID, signal, state, radio type) via netsh. Read-only.",
 	}, s.toolNetopsWifi)
+	addTool(s, srv, &sdkmcp.Tool{
+		Name:        "timdft_netops_speedtest",
+		Description: "Measure download throughput from a large HTTP(S) file URL. Read-only network probe.",
+	}, s.toolNetopsSpeedtest)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name: "timdft_netops_hostscan",
 		Description: "Host discovery (主机发现): sweep a CIDR with TCP/Ping/mixed probes, return alive hosts with " +
