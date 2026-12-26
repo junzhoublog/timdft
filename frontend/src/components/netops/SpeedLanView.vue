@@ -67,8 +67,8 @@
         </div>
         <div class="sl-live">
           <div class="sl-lv"><span>实时</span><b class="ok">{{ liveMbps.toFixed(1) }}</b><small>Mbps</small></div>
-          <div class="sl-lv"><span>上传</span><b class="up">{{ state ? state.uploadMbps.toFixed(1) : '—' }}</b><small>Mbps</small></div>
-          <div class="sl-lv"><span>下载</span><b>{{ state ? state.downloadMbps.toFixed(1) : '—' }}</b><small>Mbps</small></div>
+          <div class="sl-lv"><span>上传</span><b class="up">{{ state ? fmtM(state.uploadMbps) : '—' }}</b><small>Mbps</small></div>
+          <div class="sl-lv"><span>下载</span><b>{{ state ? fmtM(state.downloadMbps) : '—' }}</b><small>Mbps</small></div>
           <div class="sl-lv"><span>耗时</span><b>{{ state ? state.elapsedS.toFixed(1) : '—' }}</b><small>s</small></div>
         </div>
         <pre ref="logEl" class="sl-log">{{ (state?.lines || []).join('\n') || '客户端日志…' }}</pre>
@@ -141,6 +141,7 @@ const engineStatus = computed(() => engine.value === 'iperf3'
   : '内置 TCP / UDP · 免安装')
 const engineTone = computed(() => engine.value === 'iperf3' ? (engines.value.iperf3 ? 'ok' : 'miss') : 'builtin')
 const modeText = (m: string) => (m === 'up' ? '上传' : m === 'both' ? '双向' : '下载')
+const fmtM = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : '—')
 
 const curve = computed(() => state.value?.samples || [])
 const maxMbps = computed(() => Math.max(1, ...curve.value.map((s: any) => Math.max(s.downMbps || 0, s.upMbps || 0))))
@@ -166,7 +167,7 @@ const verdict = computed(() => {
   if (st.running && stopping.value) return { cls: 'warn', text: `正在停止 · ${head}` }
   if (st.running) return { cls: 'run', text: `测试中 · ${head}` }
   if (st.error) return { cls: 'bad', text: `失败 · ${head} · ${st.error}` }
-  const tail = `上 ${st.uploadMbps.toFixed(1)} / 下 ${st.downloadMbps.toFixed(1)} Mbps · 耗时 ${st.elapsedS.toFixed(1)}s`
+  const tail = `上 ${fmtM(st.uploadMbps)} / 下 ${fmtM(st.downloadMbps)} Mbps · 耗时 ${st.elapsedS.toFixed(1)}s`
   if (st.stopped) return { cls: 'warn', text: `已停止 · ${head} · ${tail}` }
   return { cls: 'good', text: `完成 · ${head} · ${tail}` }
 })
@@ -269,7 +270,7 @@ function exportReport() {
   const st = state.value
   if (!st) return
   downloadText(`内网测速-${stamp()}.txt`,
-    `目标 ${st.target}:${st.port} · 引擎 ${st.engine} · 模式 ${st.mode}\n上 ${st.uploadMbps.toFixed(1)} / 下 ${st.downloadMbps.toFixed(1)} Mbps · 耗时 ${st.elapsedS.toFixed(1)}s\n\n${(st.lines || []).join('\n')}`)
+    `目标 ${st.target}:${st.port} · 引擎 ${st.engine} · 模式 ${st.mode}\n上 ${fmtM(st.uploadMbps)} / 下 ${fmtM(st.downloadMbps)} Mbps · 耗时 ${st.elapsedS.toFixed(1)}s\n\n${(st.lines || []).join('\n')}`)
 }
 onMounted(checkEngine)
 onUnmounted(() => {

@@ -198,6 +198,17 @@ const dist = computed(() => {
   ].filter(s => s.count > 0).map(s => ({ ...s, pct: (s.count / total) * 100 }))
 })
 
+// 末 octet 范围（a.b.c.1-254）展开为主机列表：后端仅收 CIDR 或逗号/空白分隔的全 IP
+function expandRange(t: string): string {
+  const m = t.match(/^(\d{1,3}(?:\.\d{1,3}){2})\.(\d{1,3})-(\d{1,3})$/)
+  if (!m) return t
+  const a = Number(m[2]), b = Number(m[3])
+  if (a > b || b > 255) return t
+  const list: string[] = []
+  for (let i = a; i <= b && list.length < 256; i++) list.push(`${m[1]}.${i}`)
+  return list.join(',')
+}
+
 async function run() {
   if (!range.value.trim()) { error.value = '请输入 IP 范围（如 192.168.1.0/24 或 192.168.1.1-254）'; return }
   loading.value = true
@@ -210,7 +221,7 @@ async function run() {
     const workers = Math.max(1, Math.min(256, concurrency.value || 50))
     const timeoutMs = Math.max(50, Math.min(10000, timeout.value || 1000))
     const extra = `-Concurrency ${workers} -TimeoutMs ${timeoutMs}` + (name ? ` -Iface "${name}"` : '')
-    const r = await NetopsPSRun('conflict', range.value.trim(), extra)
+    const r = await NetopsPSRun('conflict', expandRange(range.value.trim()), extra)
     result.value = r
     if (r.error) error.value = r.error
   } catch (e: any) {

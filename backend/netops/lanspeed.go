@@ -308,7 +308,14 @@ func (s *Service) LanSpeedStart(target string, port, durationS, streams int, mod
 	if streams <= 0 || streams > 8 {
 		streams = 4
 	}
-	if mode == "" {
+	switch mode {
+	case "", "down", "download":
+		mode = "down"
+	case "up", "upload":
+		mode = "up"
+	case "both", "bidirectional":
+		mode = "both"
+	default:
 		mode = "down"
 	}
 	if engine == "" {
@@ -600,6 +607,9 @@ func (j *lanJob) fail(err error, start time.Time) {
 
 func (j *lanJob) finish(start time.Time, stopped bool) {
 	secs := time.Since(start).Seconds()
+	if secs <= 0 {
+		secs = 0.001
+	}
 	d := float64(atomic.LoadInt64(&j.down)) * 8 / 1e6 / secs
 	u := float64(atomic.LoadInt64(&j.up)) * 8 / 1e6 / secs
 	j.mu.Lock()
