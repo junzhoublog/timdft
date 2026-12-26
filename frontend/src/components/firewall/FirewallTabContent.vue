@@ -18,6 +18,7 @@
       <!-- ── Connection selector + status switches ── -->
       <div class="fw-hostbar">
         <div class="fw-host-left">
+          <span class="fw-host-ic"><el-icon><Shield /></el-icon></span>
           <span class="ctl-label">{{ t('firewall.host') }}</span>
           <el-select
             v-model="selectedRemoteConn"
@@ -38,7 +39,8 @@
           </el-button>
         </div>
         <div class="fw-host-switches">
-          <div class="fw-switch-cell">
+          <div class="fw-switch-cell" :class="{ on: !!status && !!status.active }">
+            <span class="fw-cell-dot" />
             <span class="fw-switch-label">{{ t('firewall.status') }}</span>
             <el-switch
               v-if="status"
@@ -48,10 +50,13 @@
               :disabled="!selectedRemoteConn || !canModify"
               @change="(v: boolean | string | number) => toggleEnabled(!!v)"
             />
+            <span v-if="status" class="fw-state-word" :class="status.active ? 'on' : 'off'">
+              {{ status.active ? t('firewall.on') : t('firewall.off') }}
+            </span>
             <span
               v-if="status && status.backend"
-              class="fw-backend cap"
-              :class="status.active ? 'fw-backend-on' : ''"
+              class="fw-backend"
+              :class="{ 'fw-backend-on': status.active }"
             >{{ displayBackend(status.backend) }}</span>
           </div>
           <div class="fw-switch-cell">
@@ -69,6 +74,11 @@
       </div>
 
       <template v-if="selectedRemoteConn">
+        <!-- ── Loading state (initial probe) ── -->
+        <div v-if="loading && !status && !notInstalled && !noPermission" class="fw-loading-state">
+          <span class="fw-spinner" />
+        </div>
+
         <el-alert
           v-if="notInstalled"
           :title="t('firewall.notInstalled')"
@@ -89,56 +99,101 @@
         <template v-if="canManage">
           <!-- ── Allow port form ── -->
           <div class="fw-form srf">
-            <div class="fw-form-head t">{{ t('firewall.allowPortTitle') }}</div>
+            <div class="fw-form-head">
+              <el-icon class="fw-head-ic"><Plus /></el-icon>
+              <span class="t">{{ t('firewall.allowPortTitle') }}</span>
+            </div>
             <div class="fw-form-row">
-              <el-select v-model="formPort.action" class="fw-act">
-                <el-option :value="'allow'" :label="t('firewall.allow')" />
-                <el-option :value="'deny'" :label="t('firewall.deny')" />
-              </el-select>
-              <el-select v-model="formPort.protocol" class="fw-proto">
-                <el-option value="tcp" label="TCP" />
-                <el-option value="udp" label="UDP" />
-              </el-select>
-              <el-input v-model="formPort.port" class="fw-port" :placeholder="t('firewall.portPlaceholder')" clearable />
-              <el-input v-model="formPort.source" class="fw-source" :placeholder="t('firewall.sourcePlaceholder')" clearable />
-              <el-button type="primary" class="fw-add" :disabled="!canAdd || busy" @click="addRule">
+              <div class="fw-field fw-act">
+                <span class="fw-field-label">{{ t('firewall.colActions') }}</span>
+                <el-select v-model="formPort.action">
+                  <el-option :value="'allow'" :label="t('firewall.allow')" />
+                  <el-option :value="'deny'" :label="t('firewall.deny')" />
+                </el-select>
+              </div>
+              <div class="fw-field fw-proto">
+                <span class="fw-field-label">{{ t('firewall.colProto') }}</span>
+                <el-select v-model="formPort.protocol">
+                  <el-option value="tcp" label="TCP" />
+                  <el-option value="udp" label="UDP" />
+                </el-select>
+              </div>
+              <div class="fw-field fw-port">
+                <span class="fw-field-label">{{ t('firewall.colPort') }}</span>
+                <el-input v-model="formPort.port" :placeholder="t('firewall.portPlaceholder')" clearable />
+              </div>
+              <div class="fw-field fw-source">
+                <span class="fw-field-label">{{ t('firewall.colSource') }}</span>
+                <el-input v-model="formPort.source" :placeholder="t('firewall.sourcePlaceholder')" clearable />
+              </div>
+              <el-button
+                type="primary"
+                class="fw-add"
+                :class="{ 'is-deny': formPort.action === 'deny' }"
+                :disabled="!canAdd || busy"
+                @click="addRule"
+              >
                 {{ formPort.action === 'allow' ? t('firewall.allow') : t('firewall.deny') }}
               </el-button>
             </div>
-            <div class="cap form-hint">{{ t('firewall.portHint') }} · {{ t('firewall.editHint') }}</div>
+            <div class="fw-tip">{{ t('firewall.portHint') }} · {{ t('firewall.editHint') }}</div>
           </div>
 
           <!-- ── Rules list ── -->
           <div class="fw-rules srf">
             <div class="fw-rules-head">
-              <span class="t">{{ t('firewall.rulesTitle') }}</span>
-              <span v-if="hasUnsavedChanges" class="pill p-pending">{{ t('firewall.unsaved') }}</span>
-              <span v-else-if="needsApply" class="pill p-pending">{{ t('firewall.savedNotApplied') }}</span>
+              <span class="fw-rules-title">
+                <el-icon class="fw-head-ic"><ScrollText /></el-icon>
+                <span class="t">{{ t('firewall.rulesTitle') }}</span>
+                <span class="fw-count">{{ rules.length }}</span>
+              </span>
+              <span v-if="hasUnsavedChanges" class="pill p-pending"><i class="pill-dot" />{{ t('firewall.unsaved') }}</span>
+              <span v-else-if="needsApply" class="pill p-pending"><i class="pill-dot" />{{ t('firewall.savedNotApplied') }}</span>
             </div>
             <el-table :data="rules" v-loading="loading" size="small" empty-text="" class="fw-table" height="100%">
               <template #empty>
-                <span class="dim-txt">{{ notInstalled ? t('firewall.notInstalled') : t('firewall.rulesEmpty') }}</span>
+                <div class="fw-table-empty">
+                  <el-icon class="empty-ic"><Inbox /></el-icon>
+                  <span class="dim-txt">{{ notInstalled ? t('firewall.notInstalled') : t('firewall.rulesEmpty') }}</span>
+                </div>
               </template>
-              <el-table-column :label="t('firewall.colPort')" prop="port" min-width="110" />
-              <el-table-column :label="t('firewall.colProto')" prop="protocol" width="80" />
-              <el-table-column :label="t('firewall.colSource')" prop="source" min-width="120">
-                <template #default="{ row }">{{ row.source || t('firewall.any') }}</template>
+              <el-table-column :label="t('firewall.colPort')" prop="port" min-width="110">
+                <template #default="{ row }">
+                  <span class="mono fw-port-cell">{{ row.port }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('firewall.colProto')" prop="protocol" width="90">
+                <template #default="{ row }">
+                  <span class="proto-chip" :class="row.protocol">{{ String(row.protocol).toUpperCase() }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('firewall.colSource')" prop="source" min-width="130">
+                <template #default="{ row }">
+                  <span class="mono" :class="{ 'dim-txt': !row.source }">{{ row.source || t('firewall.any') }}</span>
+                </template>
               </el-table-column>
               <el-table-column :label="t('firewall.colPersist')" width="100">
-                <template #default="{ row }">{{ row.persist === 'temporary' ? t('firewall.temp') : t('firewall.perm') }}</template>
+                <template #default="{ row }">
+                  <span class="persist-pill" :class="row.persist === 'temporary' ? 'temp' : 'perm'">
+                    {{ row.persist === 'temporary' ? t('firewall.temp') : t('firewall.perm') }}
+                  </span>
+                </template>
               </el-table-column>
               <el-table-column :label="t('firewall.colActions')" width="80" align="center">
                 <template #default="{ row }">
-                  <el-button link type="danger" @click="removeRule(row)">{{ t('firewall.delete') }}</el-button>
+                  <el-button link type="danger" class="fw-del" @click="removeRule(row)">{{ t('firewall.delete') }}</el-button>
                 </template>
               </el-table-column>
             </el-table>
           </div>
 
           <div class="fw-actions srf">
-            <div class="cap ssh-hint">
-              <template v-if="isFirewalld">{{ t('firewall.sshCheckHint', { port: selectedSshPort }) }}</template>
-              <template v-else>{{ t('firewall.ufwApplyHint', { port: selectedSshPort }) }}</template>
+            <div class="fw-tip warn ssh-hint">
+              <el-icon class="fw-tip-ic"><ShieldAlert /></el-icon>
+              <span>
+                <template v-if="isFirewalld">{{ t('firewall.sshCheckHint', { port: selectedSshPort }) }}</template>
+                <template v-else>{{ t('firewall.ufwApplyHint', { port: selectedSshPort }) }}</template>
+              </span>
             </div>
             <div class="fw-action-buttons">
               <el-button class="flat-btn" :loading="saving" :disabled="!hasUnsavedChanges || busy" @click="saveConfig">
@@ -152,7 +207,10 @@
         </template>
       </template>
       <template v-else>
-        <div class="fw-empty dim-txt">{{ t('firewall.selectHostFirst') }}</div>
+        <div class="fw-empty">
+          <span class="fw-empty-ic"><el-icon><Shield /></el-icon></span>
+          <span class="dim-txt">{{ t('firewall.selectHostFirst') }}</span>
+        </div>
       </template>
     </div>
   </el-dialog>
@@ -161,6 +219,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Events } from '@wailsio/runtime'
+import { Shield, ShieldAlert, Plus, ScrollText, Inbox } from '@lucide/vue'
 import {
   FirewallProbe,
   FirewallSetEnabled,
@@ -490,128 +549,466 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 深色海军蓝 + 青绿/橙仪表配色；浅色主题自动适配（与 PingTest 同一套 token 约定） */
 .firewall-dialog {
-  background: var(--bg-base);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
+  --fw-bg1: #0b1220;
+  --fw-panel: #111c30;
+  --fw-panel-2: #182741;
+  --fw-line: rgba(148, 163, 184, .18);
+  --fw-line-soft: rgba(148, 163, 184, .10);
+  --fw-text: #e6edf7;
+  --fw-muted: #8fa3bf;
+  --fw-cyan: #2dd4bf;
+  --fw-cyan-dim: rgba(45, 212, 191, .12);
+  --fw-cyan-strong: #14b8a6;
+  --fw-green: #34d399;
+  --fw-amber: #fbbf24;
+  --fw-orange: #fb923c;
+  --fw-rose: #fb7185;
+  --fw-font: var(--font-mono, 'JetBrains Mono Variable', monospace);
+
+  background: var(--fw-bg1);
+  border: 1px solid var(--fw-line);
+  color: var(--fw-text);
+
+  /* Element Plus 内部件跟随海军蓝面板 */
+  --el-bg-color: var(--fw-panel);
+  --el-bg-color-page: var(--fw-bg1);
+  --el-bg-color-overlay: var(--fw-panel);
+  --el-fill-color-blank: var(--fw-panel-2);
+  --el-fill-color: var(--fw-panel-2);
+  --el-fill-color-light: var(--fw-panel-2);
+  --el-fill-color-lighter: var(--fw-panel-2);
+  --el-text-color-primary: var(--fw-text);
+  --el-text-color-regular: var(--fw-text);
+  --el-text-color-secondary: var(--fw-muted);
+  --el-text-color-placeholder: var(--fw-muted);
+  --el-text-color-disabled: color-mix(in srgb, var(--fw-muted) 55%, transparent);
+  --el-border-color: var(--fw-line);
+  --el-border-color-light: var(--fw-line-soft);
+  --el-border-color-lighter: var(--fw-line-soft);
+  --el-border-color-hover: var(--fw-cyan);
+  --el-color-primary: var(--fw-cyan-strong);
+  --el-color-primary-light-3: color-mix(in srgb, var(--fw-cyan-strong) 70%, var(--fw-panel));
+  --el-color-primary-light-5: color-mix(in srgb, var(--fw-cyan-strong) 50%, var(--fw-panel));
+  --el-color-primary-light-7: color-mix(in srgb, var(--fw-cyan-strong) 30%, var(--fw-panel));
+  --el-color-primary-light-8: color-mix(in srgb, var(--fw-cyan-strong) 20%, var(--fw-panel));
+  --el-color-primary-light-9: color-mix(in srgb, var(--fw-cyan-strong) 10%, var(--fw-panel));
+  --el-color-primary-dark-2: color-mix(in srgb, var(--fw-cyan-strong) 80%, black);
+  --el-color-success: var(--fw-green);
+  --el-color-warning: var(--fw-amber);
+  --el-color-danger: var(--fw-rose);
+  --el-color-error: var(--fw-rose);
+  --el-color-info: var(--fw-muted);
+  --el-mask-color: color-mix(in srgb, var(--fw-bg1) 72%, transparent);
+  --el-disabled-bg-color: var(--fw-panel-2);
+  --el-disabled-text-color: color-mix(in srgb, var(--fw-muted) 55%, transparent);
+  --el-disabled-border-color: var(--fw-line-soft);
+  --el-switch-on-color: var(--fw-cyan-strong);
+  --el-switch-off-color: var(--fw-line);
 }
+:root[data-theme="light"] .firewall-dialog {
+  --fw-bg1: #f4f6fa;
+  --fw-panel: #ffffff;
+  --fw-panel-2: #eef2f7;
+  --fw-line: rgba(15, 23, 42, .14);
+  --fw-line-soft: rgba(15, 23, 42, .08);
+  --fw-text: #0f172a;
+  --fw-muted: #5b6b82;
+  --fw-cyan: #0d9488;
+  --fw-cyan-dim: rgba(13, 148, 136, .10);
+  --fw-cyan-strong: #0d9488;
+  --fw-green: #059669;
+  --fw-amber: #d97706;
+  --fw-orange: #ea580c;
+  --fw-rose: #e11d48;
+}
+
 .firewall-dialog :deep(.el-dialog__header) {
   margin: 0;
-  padding: 12px 16px;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.75rem 1.125rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--fw-cyan) 7%, var(--fw-panel)), var(--fw-panel) 58%);
+  border-bottom: 1px solid var(--fw-line-soft);
+  flex-shrink: 0;
 }
-.firewall-dialog :deep(.el-dialog__title) { color: var(--text-primary); font-size: 14px; }
+.firewall-dialog :deep(.el-dialog__title) {
+  color: var(--fw-text);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.firewall-dialog :deep(.el-dialog__headerbtn) {
+  top: 0.5rem;
+  right: 0.625rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-sm);
+}
+.firewall-dialog :deep(.el-dialog__headerbtn .el-dialog__close) { color: var(--fw-muted); font-size: 1rem; }
+.firewall-dialog :deep(.el-dialog__headerbtn:hover .el-dialog__close) { color: var(--fw-cyan); }
 .firewall-dialog :deep(.el-dialog__body) {
   flex: 1;
   min-height: 0;
-  padding: 12px 16px 16px;
+  padding: 0.75rem 0.875rem 0.875rem;
   overflow: hidden;
-  background: var(--bg-base);
+  background: var(--fw-bg1);
 }
 
-.fw-content { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; color: var(--text-primary); }
+.fw-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 0;
+  color: var(--fw-text);
+  font-family: var(--font-ui);
+}
 .fw-hostbar, .fw-form, .fw-actions, .fw-alert { flex-shrink: 0; }
+
+/* ── Host bar ── */
 .fw-hostbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  flex-wrap: wrap;
+  gap: 0.625rem 0.75rem;
+  padding: 0.625rem 0.75rem;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--fw-cyan) 6%, var(--fw-panel)), var(--fw-panel) 55%);
+  border: 1px solid var(--fw-line-soft);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-sm);
 }
-.fw-host-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
-.fw-host-select { flex: 1; }
-.fw-host-switches { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
-.ctl-label { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
-.cap { font-size: 12px; color: var(--text-muted); }
-.t { color: var(--text-primary); font-weight: 600; font-size: 14px; }
-.dim-txt { color: var(--text-muted); font-size: 13px; }
+.fw-host-left { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1; }
+.fw-host-ic {
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; border-radius: 0.5rem;
+  background: var(--fw-cyan-dim);
+  border: 1px solid color-mix(in srgb, var(--fw-cyan) 28%, transparent);
+  color: var(--fw-cyan); font-size: 1rem;
+}
+.fw-host-select { flex: 1; min-width: 10rem; }
+.fw-host-switches { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.25rem; flex-shrink: 0; }
+.ctl-label { color: var(--fw-muted); font-size: 0.75rem; white-space: nowrap; }
+.fw-switch-cell {
+  display: flex; align-items: center; gap: 0.375rem;
+  padding: 0.3125rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.fw-switch-cell.on {
+  border-color: color-mix(in srgb, var(--fw-green) 28%, transparent);
+  background: color-mix(in srgb, var(--fw-green) 6%, transparent);
+}
+.fw-cell-dot {
+  width: 0.4375rem; height: 0.4375rem; border-radius: 50%;
+  background: var(--fw-line); flex-shrink: 0;
+}
+.fw-switch-cell.on .fw-cell-dot {
+  background: var(--fw-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fw-green) 20%, transparent);
+}
+.fw-switch-label { font-size: 0.75rem; color: var(--fw-muted); white-space: nowrap; }
+.fw-state-word { font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.fw-state-word.on { color: var(--fw-green); }
+.fw-state-word.off { color: var(--fw-muted); }
+.fw-backend {
+  font-family: var(--fw-font); font-size: 0.6875rem;
+  padding: 0.125rem 0.5rem; border-radius: 0.3125rem;
+  border: 1px solid var(--fw-line-soft);
+  background: var(--fw-panel-2); color: var(--fw-muted);
+  white-space: nowrap;
+}
+.fw-backend-on {
+  color: var(--fw-green);
+  border-color: color-mix(in srgb, var(--fw-green) 30%, transparent);
+  background: color-mix(in srgb, var(--fw-green) 8%, transparent);
+}
 
+/* ── Panels ── */
 .srf {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  background: var(--bg-elevated);
+  border: 1px solid var(--fw-line-soft);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  background: var(--fw-panel);
+  box-shadow: var(--shadow-sm);
 }
+.t { color: var(--fw-text); font-weight: 700; font-size: 0.875rem; }
+.dim-txt { color: var(--fw-muted); font-size: 0.8125rem; }
+.mono { font-family: var(--fw-font); font-size: 0.75rem; }
+.fw-head-ic { color: var(--fw-cyan); font-size: 0.9375rem; }
 
-.fw-content :deep(.el-input),
-.fw-content :deep(.el-select) {
-  --el-input-bg-color: var(--bg-base);
-  --el-input-border-color: var(--border-subtle);
-  --el-input-hover-border-color: var(--accent);
-  --el-input-focus-border-color: var(--accent);
-  --el-input-text-color: var(--text-primary);
-  --el-input-placeholder-color: var(--text-muted);
-  --el-select-input-color: var(--text-primary);
+/* ── Alerts (error / not-installed states) ── */
+.fw-alert { margin: 0; border-radius: 0.625rem; border: 1px solid transparent; }
+.fw-alert :deep(.el-alert__title) { font-size: 0.8125rem; line-height: 1.5; }
+.fw-alert.el-alert--warning {
+  background: color-mix(in srgb, var(--fw-amber) 9%, var(--fw-panel));
+  border-color: color-mix(in srgb, var(--fw-amber) 30%, transparent);
 }
-.fw-content :deep(.el-input__wrapper),
-.fw-content :deep(.el-select__wrapper) {
-  background: var(--bg-base);
-  box-shadow: 0 0 0 1px var(--border-subtle) inset;
+.fw-alert.el-alert--warning :deep(.el-alert__icon) { color: var(--fw-amber); }
+.fw-alert.el-alert--warning :deep(.el-alert__title) { color: var(--fw-text); }
+.fw-alert.el-alert--error {
+  background: color-mix(in srgb, var(--fw-rose) 9%, var(--fw-panel));
+  border-color: color-mix(in srgb, var(--fw-rose) 30%, transparent);
 }
-.fw-content :deep(.el-input__inner),
-.fw-content :deep(.el-select__selected-item) { color: var(--text-primary); }
+.fw-alert.el-alert--error :deep(.el-alert__icon) { color: var(--fw-rose); }
+.fw-alert.el-alert--error :deep(.el-alert__title) { color: var(--fw-text); }
 
-.flat-btn.el-button {
-  --el-button-bg-color: transparent;
-  --el-button-border-color: var(--border-subtle);
-  --el-button-text-color: var(--text-secondary);
-  --el-button-hover-bg-color: var(--bg-hover);
-  --el-button-hover-border-color: var(--border-subtle);
-  --el-button-hover-text-color: var(--text-primary);
+/* ── Allow-port form ── */
+.fw-form-head { display: flex; align-items: center; gap: 0.4375rem; margin-bottom: 0.625rem; }
+.fw-form-row { display: flex; align-items: flex-end; gap: 0.625rem 0.75rem; flex-wrap: wrap; }
+.fw-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.fw-field-label {
+  font-size: 0.6875rem; font-weight: 600; color: var(--fw-muted);
+  letter-spacing: 0.02em;
 }
-.fw-content :deep(.el-button--primary) {
-  --el-button-bg-color: var(--accent);
-  --el-button-border-color: var(--accent);
-  --el-button-hover-bg-color: var(--accent);
-  --el-button-hover-border-color: var(--accent);
+.fw-act { width: 7rem; }
+.fw-proto { width: 6.5rem; }
+.fw-port { width: 9rem; }
+.fw-source { flex: 1; min-width: 11rem; }
+.fw-add { flex-shrink: 0; font-weight: 700; }
+.fw-tip {
+  display: flex; align-items: flex-start; gap: 0.4375rem;
+  margin-top: 0.625rem;
+  font-size: 0.75rem; color: var(--fw-muted); line-height: 1.55;
+  padding: 0.4375rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--fw-cyan-dim);
+  border-left: 3px solid var(--fw-cyan);
+  overflow-wrap: anywhere;
 }
+.fw-tip.warn {
+  background: color-mix(in srgb, var(--fw-orange) 9%, transparent);
+  border-left-color: var(--fw-orange);
+}
+.fw-tip-ic { flex-shrink: 0; margin-top: 0.125rem; color: var(--fw-orange); font-size: 0.9375rem; }
 
-.fw-form .fw-form-head { margin-bottom: 8px; }
-.fw-switch-cell { display: flex; align-items: center; gap: 6px; }
-.fw-switch-label { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
-.fw-backend { margin-left: 2px; color: var(--text-secondary); }
-.fw-backend-on { color: var(--success); }
-.pill { padding: 1px 8px; border-radius: 999px; font-size: 12px; }
-.p-on { background: var(--success-subtle); color: var(--success); }
-.p-off { background: var(--danger-subtle); color: var(--danger); }
-.p-pending { background: var(--warning-subtle); color: var(--warning); }
+/* ── Rules table ── */
+.fw-rules { display: flex; flex: 1; flex-direction: column; min-height: 8rem; overflow: hidden; }
+.fw-rules-head {
+  display: flex; flex-shrink: 0; align-items: center; justify-content: space-between;
+  gap: 0.5rem; margin-bottom: 0.5rem;
+}
+.fw-rules-title { display: flex; align-items: center; gap: 0.4375rem; min-width: 0; }
+.fw-count {
+  font-family: var(--fw-font); font-size: 0.6875rem; font-weight: 700;
+  color: var(--fw-muted);
+  padding: 0.0625rem 0.4375rem; border-radius: 999px;
+  background: var(--fw-panel-2); border: 1px solid var(--fw-line-soft);
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 0.3125rem;
+  padding: 0.125rem 0.625rem; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+}
+.p-pending {
+  background: color-mix(in srgb, var(--fw-amber) 12%, transparent);
+  color: var(--fw-amber);
+  border: 1px solid color-mix(in srgb, var(--fw-amber) 30%, transparent);
+}
+.pill-dot {
+  width: 0.375rem; height: 0.375rem; border-radius: 50%;
+  background: currentColor; flex-shrink: 0;
+  animation: fw-pulse 2s ease infinite;
+}
+@keyframes fw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
-.fw-alert { margin: 0; --el-alert-bg-color: var(--bg-base); }
-.fw-form-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.fw-act { width: 90px; }
-.fw-proto { width: 90px; }
-.fw-port { width: 140px; }
-.fw-source { width: 180px; }
-.form-hint { margin-top: 8px; line-height: 1.5; }
-
-.fw-rules { display: flex; flex: 1; flex-direction: column; min-height: 120px; overflow: hidden; }
-.fw-rules .fw-rules-head { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .fw-table {
   flex: 1;
   width: 100%;
   min-height: 0;
-  --el-table-text-color: var(--text-primary);
-  --el-table-header-text-color: var(--text-secondary);
-  --el-table-header-bg-color: var(--bg-base);
-  --el-table-tr-bg-color: var(--bg-base);
-  --el-table-bg-color: var(--bg-base);
-  --el-table-border-color: var(--border-subtle);
-  --el-table-row-hover-bg-color: var(--bg-hover);
+  --el-table-text-color: var(--fw-text);
+  --el-table-header-text-color: var(--fw-muted);
+  --el-table-header-bg-color: var(--fw-panel-2);
+  --el-table-tr-bg-color: var(--fw-panel);
+  --el-table-bg-color: var(--fw-panel);
+  --el-table-border-color: var(--fw-line-soft);
+  --el-table-row-hover-bg-color: color-mix(in srgb, var(--fw-cyan) 6%, var(--fw-panel));
+  border-radius: 0.5rem;
+  overflow: hidden;
 }
-.fw-table :deep(.el-table__empty-block) { background: var(--bg-base); }
-.fw-table :deep(.el-table__cell) { border-bottom-color: var(--border-subtle); }
+.fw-table :deep(th.el-table__cell) {
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.03em;
+}
+.fw-table :deep(.el-table__cell) { padding: 0.5rem 0.625rem; }
+.fw-table :deep(.el-table__empty-block) { background: var(--fw-panel); }
+.fw-table-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.5rem; padding: 2rem 1.25rem;
+}
+.fw-table-empty .empty-ic { font-size: 1.75rem; color: color-mix(in srgb, var(--fw-muted) 45%, transparent); }
+.fw-port-cell { font-weight: 700; color: var(--fw-text); }
+.proto-chip {
+  display: inline-flex; align-items: center;
+  font-family: var(--fw-font); font-size: 0.6875rem; font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.125rem 0.5rem; border-radius: 0.3125rem;
+  border: 1px solid var(--fw-line-soft);
+  background: var(--fw-panel-2); color: var(--fw-muted);
+}
+.proto-chip.tcp {
+  color: var(--fw-cyan);
+  border-color: color-mix(in srgb, var(--fw-cyan) 30%, transparent);
+  background: var(--fw-cyan-dim);
+}
+.proto-chip.udp {
+  color: var(--fw-orange);
+  border-color: color-mix(in srgb, var(--fw-orange) 30%, transparent);
+  background: color-mix(in srgb, var(--fw-orange) 10%, transparent);
+}
+.persist-pill {
+  display: inline-flex; align-items: center;
+  font-size: 0.6875rem; font-weight: 600;
+  padding: 0.125rem 0.5rem; border-radius: 999px;
+}
+.persist-pill.perm {
+  color: var(--fw-green);
+  background: color-mix(in srgb, var(--fw-green) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fw-green) 25%, transparent);
+}
+.persist-pill.temp {
+  color: var(--fw-amber);
+  background: color-mix(in srgb, var(--fw-amber) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fw-amber) 28%, transparent);
+}
+.fw-del.el-button { font-weight: 600; }
 
-.fw-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.ssh-hint { line-height: 1.5; }
-.fw-action-buttons { display: flex; gap: 8px; flex-shrink: 0; }
-.fw-empty { padding: 40px 0; text-align: center; }
+/* ── Actions bar ── */
+.fw-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.fw-actions .ssh-hint { flex: 1; margin-top: 0; min-width: 0; }
+.fw-action-buttons { display: flex; gap: 0.5rem; flex-shrink: 0; }
 
+/* ── Empty / loading states ── */
+.fw-empty {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.75rem; padding: 2.5rem 1.25rem; text-align: center;
+}
+.fw-empty-ic {
+  display: grid; place-items: center;
+  width: 3.5rem; height: 3.5rem; border-radius: 50%;
+  border: 1px dashed var(--fw-line);
+  background: var(--fw-panel);
+  color: var(--fw-muted); font-size: 1.5rem;
+}
+.fw-loading-state { flex: 1; display: flex; align-items: center; justify-content: center; }
+.fw-spinner {
+  width: 1.25rem; height: 1.25rem; border-radius: 50%;
+  border: 2px solid var(--fw-line);
+  border-top-color: var(--fw-cyan);
+  animation: fw-spin 0.8s linear infinite;
+}
+@keyframes fw-spin { to { transform: rotate(360deg); } }
+
+/* ── Element Plus 控件细节 ── */
+.fw-content :deep(.el-input__wrapper),
+.fw-content :deep(.el-select__wrapper) {
+  background: var(--fw-panel-2);
+  box-shadow: 0 0 0 1px var(--fw-line) inset;
+}
+.fw-content :deep(.el-input__wrapper.is-focus),
+.fw-content :deep(.el-select__wrapper.is-focused) {
+  box-shadow: 0 0 0 1px var(--fw-cyan) inset, 0 0 0 3px var(--fw-cyan-dim);
+}
+.fw-content :deep(.el-input__inner),
+.fw-content :deep(.el-select__selected-item),
+.fw-content :deep(.el-select__placeholder) { color: var(--fw-text); }
+.fw-content :deep(.el-select__placeholder.is-transparent) { color: var(--fw-muted); }
+.fw-content :deep(.el-input.is-disabled .el-input__wrapper) {
+  background: color-mix(in srgb, var(--fw-panel-2) 55%, transparent);
+  box-shadow: 0 0 0 1px var(--fw-line-soft) inset;
+}
+.fw-content :deep(.el-switch.is-disabled) { opacity: 0.55; }
+
+.flat-btn.el-button {
+  --el-button-bg-color: transparent;
+  --el-button-border-color: var(--fw-line);
+  --el-button-text-color: var(--fw-muted);
+  --el-button-hover-bg-color: var(--fw-panel-2);
+  --el-button-hover-border-color: var(--fw-cyan);
+  --el-button-hover-text-color: var(--fw-text);
+  --el-button-active-bg-color: var(--fw-panel-2);
+  --el-button-active-border-color: var(--fw-cyan);
+  --el-button-active-text-color: var(--fw-text);
+  --el-button-disabled-bg-color: transparent;
+  --el-button-disabled-border-color: var(--fw-line-soft);
+  --el-button-disabled-text-color: color-mix(in srgb, var(--fw-muted) 50%, transparent);
+  font-weight: 500;
+}
+.fw-content :deep(.el-button--primary) {
+  --el-button-bg-color: var(--fw-cyan);
+  --el-button-border-color: var(--fw-cyan);
+  --el-button-text-color: #042f2e;
+  --el-button-hover-bg-color: color-mix(in srgb, var(--fw-cyan) 85%, #ffffff);
+  --el-button-hover-border-color: color-mix(in srgb, var(--fw-cyan) 85%, #ffffff);
+  --el-button-hover-text-color: #042f2e;
+  --el-button-active-bg-color: color-mix(in srgb, var(--fw-cyan) 85%, #000000);
+  --el-button-active-border-color: color-mix(in srgb, var(--fw-cyan) 85%, #000000);
+  --el-button-active-text-color: #042f2e;
+  --el-button-disabled-bg-color: color-mix(in srgb, var(--fw-cyan) 30%, var(--fw-panel));
+  --el-button-disabled-border-color: transparent;
+  --el-button-disabled-text-color: color-mix(in srgb, #042f2e 55%, transparent);
+  font-weight: 700;
+}
+.fw-content :deep(.el-button--primary.is-deny) {
+  --el-button-bg-color: var(--fw-rose);
+  --el-button-border-color: var(--fw-rose);
+  --el-button-text-color: #ffffff;
+  --el-button-hover-bg-color: color-mix(in srgb, var(--fw-rose) 85%, #ffffff);
+  --el-button-hover-border-color: color-mix(in srgb, var(--fw-rose) 85%, #ffffff);
+  --el-button-hover-text-color: #ffffff;
+  --el-button-active-bg-color: color-mix(in srgb, var(--fw-rose) 85%, #000000);
+  --el-button-active-border-color: color-mix(in srgb, var(--fw-rose) 85%, #000000);
+  --el-button-active-text-color: #ffffff;
+  --el-button-disabled-bg-color: color-mix(in srgb, var(--fw-rose) 30%, var(--fw-panel));
+  --el-button-disabled-border-color: transparent;
+  --el-button-disabled-text-color: color-mix(in srgb, #ffffff 60%, transparent);
+}
+:root[data-theme="light"] .fw-content :deep(.el-button--primary) {
+  --el-button-text-color: #ffffff;
+  --el-button-hover-text-color: #ffffff;
+  --el-button-active-text-color: #ffffff;
+  --el-button-disabled-text-color: color-mix(in srgb, #ffffff 70%, transparent);
+}
+
+/* ── 可访问性 ── */
+.fw-content :is(button, [role="button"]):focus-visible {
+  outline: 2px solid var(--fw-cyan);
+  outline-offset: 2px;
+}
+.fw-content :deep(.el-button:focus-visible) {
+  outline: 2px solid var(--fw-cyan);
+  outline-offset: 2px;
+}
+.fw-content :deep(.el-switch__input:focus-visible ~ .el-switch__core) {
+  outline: 2px solid var(--fw-cyan);
+  outline-offset: 2px;
+}
+.firewall-dialog :deep(.el-dialog__headerbtn:focus-visible) {
+  outline: 2px solid var(--fw-cyan);
+  outline-offset: 2px;
+}
+
+/* ── 响应式 ── */
 @media (max-width: 760px) {
+  .fw-hostbar { align-items: stretch; flex-direction: column; }
+  .fw-host-switches { justify-content: flex-start; }
+  .fw-act, .fw-proto { flex: 1; width: auto; }
+  .fw-port { flex: 1; width: auto; min-width: 8rem; }
+  .fw-source { flex-basis: 100%; }
+  .fw-add { align-self: stretch; }
   .fw-actions { align-items: flex-start; flex-direction: column; }
   .fw-action-buttons { align-self: flex-end; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .firewall-dialog,
+  .firewall-dialog *,
+  .firewall-dialog :deep(*) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 </style>
