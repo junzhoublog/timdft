@@ -1,8 +1,11 @@
 <template>
   <div class="netops">
     <aside class="netops-side">
-      <div v-for="g in groups" :key="g.name" class="netops-group">
-        <button class="group-head" @click="collapsed[g.name] = !collapsed[g.name]">{{ g.name }}<span class="caret">{{ collapsed[g.name] ? '▸' : '▾' }}</span></button>
+      <div v-for="g in groups" :key="g.name" class="netops-group" :style="{ '--ico': g.color }">
+        <button class="group-head" @click="collapsed[g.name] = !collapsed[g.name]">
+          <span class="group-left"><span class="group-ico">{{ g.icon }}</span>{{ g.name }}</span>
+          <span class="caret" :class="{ on: !collapsed[g.name] }">▸</span>
+        </button>
         <template v-if="!collapsed[g.name]">
           <button v-for="t in g.items" :key="t.key" class="netops-cat" :class="{ active: active === t.key }" @click="active = t.key">
             <span class="cat-ic">{{ t.icon }}</span>
@@ -13,8 +16,11 @@
     </aside>
     <div class="netops-main">
       <div class="netops-head">
-        <strong>{{ current.label }}</strong>
-        <span class="desc">{{ current.desc }}</span>
+        <div class="netops-head-t">
+          <strong>{{ current.label }}</strong>
+          <span class="desc">{{ current.desc }}</span>
+        </div>
+        <div class="netops-head-acts"></div>
       </div>
 
       <div v-if="active === 'ping'" class="pane pane-flush"><PingTest /></div>
@@ -107,7 +113,16 @@ const TOOLS = [
   { key: 'firewall', group: '网络服务', label: '防火墙配置', icon: '⚿', desc: '防火墙规则/开关/快捷模板' },
 ]
 const GROUP_ORDER = ['诊断检测', '故障检测', '速度测试', '无线和监控', '实用工具', '网络服务']
-const groups = computed(() => GROUP_ORDER.map(name => ({ name, items: TOOLS.filter(t => t.group === name) })))
+// 分组强调色与图标：对齐参考程序侧栏（每组一条左侧色条 + 同色图标）
+const GROUP_META: Record<string, { color: string; icon: string }> = {
+  '诊断检测': { color: '#2dd4bf', icon: '⌕' },
+  '故障检测': { color: '#fbbf24', icon: '⚠' },
+  '速度测试': { color: '#fb923c', icon: '⇄' },
+  '无线和监控': { color: '#a78bfa', icon: '⌁' },
+  '实用工具': { color: '#38bdf8', icon: '⚒' },
+  '网络服务': { color: '#34d399', icon: '⛁' },
+}
+const groups = computed(() => GROUP_ORDER.map(name => ({ name, items: TOOLS.filter(t => t.group === name), ...GROUP_META[name] })))
 const collapsed = ref<Record<string, boolean>>({})
 const active = ref('ping')
 const current = computed(() => TOOLS.find(t => t.key === active.value) ?? TOOLS[0])
@@ -121,23 +136,47 @@ watch(active, (v) => {
 </script>
 
 <style scoped>
-.netops { display: flex; height: 100%; min-height: 0; }
-.netops-side { width: 220px; border-right: 1px solid var(--el-border-color, rgba(127,127,127,.25)); padding: 10px 8px; overflow-y: auto; flex: 0 0 auto; background: var(--el-bg-color-page, transparent); }
-.netops-group { margin-bottom: 8px; }
-.group-head { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; background: transparent; border: none; border-radius: 8px; color: inherit; font-size: 13px; font-weight: 700; opacity: .85; cursor: pointer; }
-.group-head:hover { background: var(--el-fill-color-light, rgba(127,127,127,.08)); }
-.caret { opacity: .6; }
-.netops-cat { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 9px 12px 9px 20px; border: none; border-left: 3px solid transparent; border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: 13px; transition: background-color .16s ease, border-color .16s ease; }
-.netops-cat:hover { background: var(--el-fill-color-light, rgba(127,127,127,.08)); }
-.netops-cat.active { background: color-mix(in srgb, var(--el-color-primary, #10b981) 14%, transparent); border-left-color: var(--el-color-primary, #10b981); color: var(--el-color-primary, #10b981); font-weight: 600; }
-.cat-ic { width: 18px; text-align: center; opacity: .85; }
-.netops-main { flex: 1; min-width: 0; padding: 18px 24px; overflow-y: auto; }
-.netops-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-.netops-head strong { font-size: 24px; letter-spacing: .01em; }
-.netops-head .desc { font-size: 12px; opacity: .65; }
+/* 画布与侧栏色板对齐参考程序（深色海军蓝 + 青绿强调；浅色主题同组变量覆盖） */
+.netops {
+  --nb-bg0: #070b12; --nb-sider: #0c1424; --nb-panel: #111827; --nb-panel2: #162033;
+  --nb-line: rgba(94, 234, 212, .14); --nb-line-soft: rgba(148, 163, 184, .12);
+  --nb-text: #e8eef9; --nb-muted: #8b9bb4; --nb-item: #cbd5e1;
+  --nb-cyan: #2dd4bf; --nb-cyan-dim: rgba(45, 212, 191, .15);
+  --nb-grid: rgba(45, 212, 191, .05); --nb-ghost: rgba(255, 255, 255, .03);
+  display: flex; height: 100%; min-height: 0; background: var(--nb-bg0); color: var(--nb-text);
+}
+:root[data-theme='light'] .netops {
+  --nb-bg0: #f3f6fb; --nb-sider: #f7fafc; --nb-panel: #ffffff; --nb-panel2: #f8fafc;
+  --nb-line: rgba(15, 23, 42, .1); --nb-line-soft: rgba(15, 23, 42, .06);
+  --nb-text: #0f172a; --nb-muted: #64748b; --nb-item: #334155;
+  --nb-cyan: #0d9488; --nb-cyan-dim: rgba(13, 148, 136, .12);
+  --nb-grid: rgba(13, 148, 136, .08); --nb-ghost: rgba(15, 23, 42, .03);
+}
+.netops-side { width: 224px; border-right: 1px solid var(--nb-line); padding: 10px 8px; overflow-y: auto; flex: 0 0 auto; background: var(--nb-sider); }
+.netops-group { margin-bottom: 10px; }
+.netops-group + .netops-group { padding-top: 9px; border-top: 1px dashed var(--nb-line); }
+.group-head { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 32px; padding: 7px 9px; border: 1px solid var(--nb-line-soft); border-radius: 8px; background: var(--nb-ghost); box-shadow: inset 3px 0 0 var(--ico, var(--nb-cyan)); color: var(--nb-item); font-size: 11.5px; font-weight: 700; letter-spacing: .8px; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+.group-head:hover { color: var(--nb-cyan); background: var(--nb-cyan-dim); border-color: var(--nb-line); }
+.group-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.group-ico { flex-shrink: 0; color: var(--ico, var(--nb-cyan)); opacity: .95; }
+.caret { opacity: .8; font-size: 13px; line-height: 1; transition: transform .15s; }
+.caret.on { transform: rotate(90deg); }
+.netops-cat { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 8px 10px; border: none; border-radius: 8px; background: transparent; box-shadow: inset 2px 0 0 transparent; color: var(--nb-item); text-align: left; cursor: pointer; font-size: 13px; font-weight: 500; transition: background-color .15s ease, color .15s ease; }
+.netops-cat:hover { background: var(--nb-cyan-dim); color: var(--nb-text); }
+.netops-cat.active { background: var(--nb-cyan-dim); color: var(--nb-text); font-weight: 600; box-shadow: inset 2px 0 0 var(--ico, var(--nb-cyan)); }
+.cat-ic { width: 18px; text-align: center; opacity: .92; color: var(--ico, var(--nb-cyan)); }
+.cat-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.netops-main { flex: 1; min-width: 0; padding: 14px 16px; overflow-y: auto; position: relative; }
+.netops-main::before { content: ''; pointer-events: none; position: absolute; inset: 0; background-image: linear-gradient(var(--nb-grid) 1px, transparent 1px), linear-gradient(90deg, var(--nb-grid) 1px, transparent 1px); background-size: 28px 28px; -webkit-mask-image: radial-gradient(ellipse at 30% 20%, #000 20%, transparent 70%); mask-image: radial-gradient(ellipse at 30% 20%, #000 20%, transparent 70%); }
+.netops-main > * { position: relative; }
+.netops-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; min-height: 34px; flex-wrap: wrap; }
+.netops-head-t { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.netops-head strong { font-size: 17px; letter-spacing: .4px; }
+.netops-head .desc { font-size: 12px; color: var(--nb-muted); }
+.netops-head-acts { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pane-flush { padding: 0; }
-.muted { opacity: .65; font-size: 12px; }
-.group-head:focus-visible, .netops-cat:focus-visible { outline: 2px solid var(--el-color-primary, #10b981); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .netops-cat { transition: none; } }
-@media (max-width: 900px) { .netops-side { width: 184px; } .netops-main { padding: 14px; } .netops-head { flex-direction: column; gap: 4px; } }
+.muted { color: var(--nb-muted); font-size: 12px; }
+.group-head:focus-visible, .netops-cat:focus-visible { outline: 2px solid var(--nb-cyan); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .netops-cat, .group-head, .caret { transition: none; } }
+@media (max-width: 900px) { .netops-side { width: 184px; } .netops-main { padding: 12px; } .netops-head-t { flex-direction: column; gap: 2px; align-items: flex-start; } .netops-head-acts { margin-left: 0; } }
 </style>

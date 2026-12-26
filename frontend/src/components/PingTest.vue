@@ -49,6 +49,7 @@
         <div class="actions">
           <button class="btn ghost" :disabled="st.running || loading2" @click="clear">清空</button>
           <button class="btn ghost" @click="exportCsv">导出</button>
+          <button class="btn ghost" :disabled="!canExportLog" title="没有可导出的日志时禁用" @click="exportLog">导出日志</button>
           <button v-if="!st.running" class="btn" :disabled="loading2" @click="start">{{ loading2 ? '扫描中…' : startLabel }}</button>
           <button v-else class="btn danger" @click="stop">停止</button>
         </div>
@@ -60,6 +61,11 @@
           <input id="pt-size" v-model.number="size" type="number" min="0" class="inp num" :disabled="st.running || loading2" />
           <span class="unit">B</span>
           <button v-for="p in [32, 1024, 4096, 8192]" :key="p" class="chip" :class="{ on: size === p }" :disabled="st.running || loading2" @click="size = p">{{ p >= 1024 ? (p / 1024) + 'KB' : p + 'B' }}</button>
+        </template>
+        <template v-if="tab === 'single' || tab === 'cont'">
+          <label for="pt-interval">间隔</label>
+          <input id="pt-interval" v-model.number="interval" type="number" min="100" max="10000" class="inp num" :disabled="st.running" />
+          <span class="unit">ms</span>
         </template>
         <span class="spacer"></span>
         <button v-for="q in quick" :key="q.ip" class="chip" :disabled="st.running || loading2" @click="target = q.ip">{{ q.label }}</button>
@@ -171,19 +177,21 @@
 
     <!-- 批量 / 网段：多主机结果 -->
     <template v-else>
-      <div v-if="loading2" class="state-loading"><span class="spinner"></span>扫描中…</div>
-      <div v-else-if="multiResults.length" class="pt-multi">
+      <div v-if="loading2 && !pendingHosts.length" class="state-loading"><span class="spinner"></span>扫描中…</div>
+      <div v-else-if="multiResults.length || pendingHosts.length" class="pt-multi">
+        <template v-if="multiResults.length">
         <div class="metrics">
           <div v-for="k in multiKpis" :key="k.label" class="metric">
             <span>{{ k.label }}</span>
             <b :class="k.cls">{{ k.value }}<small v-if="k.unit">{{ k.unit }}</small></b>
           </div>
         </div>
+        </template>
 
-        <div v-if="tab === 'subnet'" class="card grid-card">
+        <div v-if="tab !== 'subnet' || multiResults.length" class="card grid-card">
           <div class="sec-row">
             <div class="sec">主机地图</div>
-            <div class="legend"><i class="lg green"></i>在线 <i class="lg rose"></i>离线 · 点击查看详情</div>
+            <div class="legend"><i class="lg green"></i>在线 <i class="lg rose"></i>离线 <i class="lg gray"></i>待测 · 点击查看详情</div>
             <div v-if="selHost" class="cell-detail">{{ selHost }} · {{ selHostInfo }}</div>
           </div>
           <div class="grid-255">
@@ -191,14 +199,15 @@
               v-for="h in hostMap"
               :key="h.ip"
               class="cell"
-              :class="[h.alive ? 'alive' : 'dead', { sel: selHost === h.ip }]"
-              :title="h.ip + ' · ' + (h.alive ? h.avg + ' ms' : '离线')"
-              :aria-label="h.ip + (h.alive ? ' 在线' : ' 离线')"
+              :class="[h.pending ? 'pending' : h.alive ? 'alive' : 'dead', { sel: selHost === h.ip }]"
+              :title="h.ip + ' · ' + (h.pending ? '待测' : h.alive ? h.avg + ' ms' : '离线')"
+              :aria-label="h.ip + (h.pending ? ' 待测' : h.alive ? ' 在线' : ' 离线')"
               @click="selHost = h.ip"
             >{{ h.n }}</button>
           </div>
         </div>
 
+        <template v-if="multiResults.length">
         <div class="viz" :class="{ batch: tab === 'batch' }">
           <div class="card charts">
             <div class="chart-block">
@@ -241,8 +250,9 @@
             </table>
           </div>
         </div>
+        </template>
       </div>
-      <div v-else class="state-empty">{{ tab === 'batch' ? '输入主机列表后开始批量 Ping' : '输入网段后开始扫描' }}</div>
+      <div v-else class="state-empty">{{ tab === 'batch' ? '输入主机列表后开始批量 Ping（# 开头为注释）' : '输入网段后开始扫描' }}</div>
     </template>
   </div>
 </template>
@@ -427,6 +437,7 @@ const quick = [
 const tab = ref('single')
 const target = ref('223.5.5.5')
 const count = ref(4)
+const interval = ref(1000)
 const timeout = ref(3000)
 const size = ref(32)
 const tcpPort = ref(443)
@@ -556,7 +567,13 @@ const multiBars = computed<Bar[]>(() => {
   const on = multiResults.value.filter(r => r.alive).slice(0, 16)
   return on.map(r => ({ label: lastOctet(r.target), value: r.avgMs, color: '#34d399', title: `${r.target} · ${fmt(r.avgMs, 0)} ms` }))
 })
-const hostMap = computed(() => multiResults.value.map(r => ({ n: lastOctet(r.target), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs) })))
+// 批量列表：过滤空行与 # 注释行（与参考程序一致）
+const batchLines = computed(() => target.value.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#')))
+// 扫描进行中：批量页签先以待测灰格展示主机地图
+const pendingHosts = computed(() => (loading2.value && tab.value === 'batch' ? batchLines.value : []).map(ip => ({ n: lastOctet(ip), ip, alive: false, avg: 0, pending: true })))
+const hostMap = computed(() => (multiResults.value.length
+  ? multiResults.value.map(r => ({ n: lastOctet(r.target), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs), pending: false }))
+  : pendingHosts.value))
 const selHostInfo = computed(() => {
   const r = multiResults.value.find(x => x.target === selHost.value)
   return r ? (r.alive ? `在线 · 平均 ${Math.round(r.avgMs)} ms · 丢包 ${Math.round(r.lossPct)}%` : '离线') : ''
@@ -577,17 +594,23 @@ async function poll() {
 }
 async function start() {
   clear()
-  if (!target.value.trim()) { error.value = '请输入目标'; return }
+  const multiPayload = tab.value === 'batch' ? batchLines.value.join('\n') : target.value.trim()
+  if (!multiPayload) {
+    error.value = tab.value === 'batch' ? '请输入主机列表（每行一个，# 开头为注释）' : tab.value === 'subnet' ? '请输入网段（如 192.168.1.0/24）' : '请输入目标主机'
+    return
+  }
+  if (!isMulti.value && tab.value !== 'cont' && (count.value < 1 || count.value > 100)) { error.value = '次数需在 1–100'; return }
   if (tab.value === 'tcp' && (!tcpPort.value || tcpPort.value < 1 || tcpPort.value > 65535)) { error.value = '端口无效（1–65535）'; return }
   try {
     if (isMulti.value) {
       loading2.value = true
-      multiResults.value = await NetopsPingMulti(target.value.trim(), count.value, timeout.value, size.value)
+      multiResults.value = await NetopsPingMulti(multiPayload, count.value, timeout.value, size.value)
       return
     }
     const c = tab.value === 'cont' ? 0 : count.value
     const port = tab.value === 'tcp' ? tcpPort.value : 0
-    jobId.value = await NetopsPingStart(target.value.trim(), c, 1000, timeout.value, size.value, port)
+    const gap = Math.max(100, Math.min(10000, interval.value || 1000))
+    jobId.value = await NetopsPingStart(target.value.trim(), c, gap, timeout.value, size.value, port)
     st.value.running = true
     timer = setInterval(poll, 500)
     await poll()
@@ -619,6 +642,19 @@ function exportCsv() {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = 'ping.csv'
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+const canExportLog = computed(() => (isMulti.value ? multiResults.value.length > 0 : ((st.value.log || []).length > 0 || samples.value.length > 0)))
+function exportLog() {
+  if (!canExportLog.value) return
+  const text = isMulti.value
+    ? multiResults.value.map(r => `${r.target}\t${r.alive ? '在线' : '离线'}\t平均${fmt(r.avgMs, 0)}ms\t丢包${fmt(r.lossPct, 0)}%`).join('\n')
+    : (st.value.log || []).join('\n')
+  const blob = new Blob(['\uFEFF' + text], { type: 'text/plain' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = 'ping-日志.txt'
   a.click()
   URL.revokeObjectURL(a.href)
 }
@@ -726,6 +762,7 @@ onUnmounted(() => {
 .lg.cyan { background: #2dd4bf; }
 .lg.amber { background: #fbbf24; }
 .lg.rose { background: #fb7185; }
+.lg.gray { background: #94a3b8; }
 .tip { flex: 0 0 auto; margin: 0; text-align: center; font-size: 11px; color: var(--pt-muted); line-height: 1.4; }
 .empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--pt-muted); font-size: 12px; text-align: center; padding: 8px; }
 
@@ -766,6 +803,7 @@ onUnmounted(() => {
 .cell { min-height: 0; border-radius: 3px; border: 1px solid var(--pt-line-soft); background: var(--pt-panel-2); font-size: 9px; font-family: var(--pt-font); color: var(--pt-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: transform .12s ease, background-color .15s ease; }
 .cell.alive { background: linear-gradient(135deg, #34d399d9, #2dd4bfb3); color: #042f2e; border-color: transparent; font-weight: 700; }
 .cell.dead { background: rgba(251, 113, 133, .18); color: var(--pt-rose); }
+.cell.pending { background: rgba(148, 163, 184, .14); color: var(--pt-muted); }
 .cell:hover { transform: scale(1.12); z-index: 2; }
 .cell.sel { outline: 1px solid var(--pt-cyan); outline-offset: 1px; z-index: 3; }
 .cell-detail { padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(45, 212, 191, .35); background: var(--pt-cyan-dim); color: var(--pt-text); font-size: 11px; font-family: var(--pt-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }

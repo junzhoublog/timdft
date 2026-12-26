@@ -429,7 +429,7 @@ async function start() {
   await clear()
   error.value = ''
   const t = cidr.value.trim()
-  if (!t) { error.value = '请输入 IP 或网段'; return }
+  if (!t) { error.value = '请输入网络范围（IP 或网段）'; return }
   if (t.includes('/') && !/^\d/.test(t)) { error.value = 'CIDR 格式无效'; return }
   try {
     const id = await NetopsHostScanStart(t, mode.value, threads.value, timeout.value)

@@ -85,7 +85,7 @@
               <span v-if="p.banner" class="ps-svc-ban">{{ p.banner }}</span>
             </button>
           </div>
-          <div v-else class="ps-empty">{{ running ? '扫描中，发现开放端口后实时展示…' : '未发现开放端口' }}</div>
+          <div v-else class="ps-empty">{{ running ? '扫描中，发现开放端口后实时展示…' : '开始扫描后显示开放端口与服务卡片' }}</div>
         </section>
 
         <section class="ps-panel">
@@ -145,7 +145,7 @@
               <text class="ps-lat-lab" :x="b.cx" y="181" text-anchor="middle">{{ b.port }}</text>
             </g>
           </svg>
-          <div v-else class="ps-empty">暂无数据</div>
+          <div v-else class="ps-empty">开始扫描后展示端口时延柱图</div>
         </section>
         <section class="ps-panel">
           <div class="ps-sec">实时日志<span class="ps-count">{{ state.lines?.length || 0 }}</span></div>
@@ -268,6 +268,10 @@ async function poll() {
 function stopPolling() { if (timer) { clearInterval(timer); timer = null } running.value = false }
 async function start() {
   if (!target.value.trim()) { error.value = '请输入目标主机'; return }
+  if (rangeKey.value === 'custom') {
+    const spec = ports.value.trim()
+    if (!spec || !/^\d+(-\d+)?(,\d+(-\d+)?)*$/.test(spec)) { error.value = '端口范围无效（如 80,443 或 1-1024）'; return }
+  }
   if (rangeKey.value === 'full' && !confirm('全端口扫描约 65535 个口，可能耗时很长，确定继续？')) return
   clear()
   error.value = ''

@@ -101,7 +101,7 @@
           <div>跳 <b>{{ selected.ttl }}</b> · <b>{{ selected.timeout ? '超时' : selected.ip || '—' }}</b><template v-if="selected.hostname"> · {{ selected.hostname }}</template></div>
           <div v-if="selected.geo" class="geo-line">{{ selected.geo }}</div>
           <div v-if="selected.isp || selected.as" class="geo-line">{{ selected.isp || '—' }}<template v-if="selected.as"> · {{ selected.as }}</template></div>
-          <div>三次探测： <template v-for="(r, i) in selProbes" :key="i"><b>{{ r }}</b><span v-if="i < selProbes.length - 1"> / </span></template></div>
+          <div>三次探测(ms)： <template v-for="(r, i) in selProbes" :key="i"><b>{{ r }}</b><span v-if="i < selProbes.length - 1"> / </span></template></div>
         </div>
       </section>
 
@@ -282,7 +282,7 @@ function exportReport() {
   if (!st) return
   const rows = (st.hops || []).map((h: any) => `${h.ttl}\t${h.hostname || ''}\t${h.ip || ''}\t${h.timeout ? '超时' : fmt(h.avgMs)}\t${probeText(h)}\t${h.geo || ''}\t${h.isp || ''}`).join('\n')
   downloadText(`路由追踪-${stamp()}.txt`,
-    `目标：${st.target} · 最大跳数 ${st.maxHops} · ${st.fast ? '快速 tracert -d' : '解析主机名'}\n目标 IP ${st.targetIp || '—'} · 跳数 ${st.hopCount} · ${st.stopped ? '已停止' : st.reached ? '已到达' : '未到达'} · 末跳 ${fmt(st.totalMs)} ms\n\n跳\t主机名\tIP\t平均ms\t三次探测\t归属地\t运营商\n${rows}\n\n${(st.lines || []).join('\n')}`)
+    `目标：${st.target} · 最大跳数 ${st.maxHops} · ${st.fast ? '快速 tracert -d' : '解析主机名'}\n目标 IP ${st.targetIp || '—'} · 跳数 ${st.hopCount} · ${st.stopped ? '已停止' : st.reached ? '已到达' : '未到达'} · 末跳 ${fmt(st.totalMs)} ms\n\n跳\t主机名\tIP\t平均ms\t三次探测ms\t归属地\t运营商\n${rows}\n\n${(st.lines || []).join('\n')}`)
 }
 onUnmounted(() => { stopPolling(); if (jobId.value) NetopsTracertStop(jobId.value) })
 </script>
