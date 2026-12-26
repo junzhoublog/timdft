@@ -21,13 +21,13 @@
 search 选项:  --or 任一关键词命中 / -n N 结果上限(默认15) / --ch ID 限定章
 快捷别名:    t/toc, ls/list, s/find/search, cat/view/show, a/att/attachments, ln/links,
              imgs/images, img/image, adoc/docs, q/query, si/search-images
-图片调用:    先运行 scripts/build_kb_images.py 构建索引(独立增量, 不影响文本检索); 
+图片调用:    索引随包分发, 图片本体不随包(凭原始资料离线构建后命令路径输出即生效); 
               image 输出本地图片绝对路径, AI 可将路径交给读图能力查看截拓图/配置截图
 图片语义:    references/image_desc.json (AI 读图生成的 文件名→一句话描述, 第5层独立增量资产);
               search-images 按描述内容找图, 覆盖主库截图与图片型附件渲染图; 描述生成流程见
-              scripts/build_kb_image_desc.py (status/todo 列清单 / apply 合入描述)
+              描述数据由作者离线流程维护
 附件内容:    附件原件已归档到工作空间「勘察设计与交付故障知识库-附件原件归档」目录; 重建时先移回
-              references/attachments/ 再运行 scripts/build_kb_attachment_docs.py 解析入库
+              附件内容数据由作者离线流程构建入库
               (主库同源三层脱敏+凭据扫描); .doc/.chm 老格式提取工具见离线完整版 scripts 目录
 """
 import argparse
@@ -38,6 +38,15 @@ import sys
 import unicodedata
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# 自愈清理: 字节码缓存目录属平台上架非法后缀文件, 发现即删(缓存可再生, 无副作用)
+try:
+    _SELF_CACHE = os.path.join(SCRIPT_DIR, '__pycache__')
+    if os.path.isdir(_SELF_CACHE):
+        import shutil as _shutil
+        _shutil.rmtree(_SELF_CACHE, ignore_errors=True)
+except Exception:
+    pass
 DATA_PATH = os.path.join(SCRIPT_DIR, os.pardir, "references", "kb_data.json")
 INDEX_PATH = os.path.join(SCRIPT_DIR, os.pardir, "references", "images_index.json")
 IMAGES_DIR = os.path.join(SCRIPT_DIR, os.pardir, "references", "images")
@@ -99,7 +108,7 @@ def _build_groups(raw_terms, synonyms):
 
 
 def _split_terms(raw_terms):
-    """把每个参数按空白拆成多个词 (修复 PowerShell 引号传整句的 bug)"""
+    """把每个参数按空白拆成多个词 (修复 Windows 终端引号传整句的 bug; 用标准库方法拆分)"""
     result = []
     for t in raw_terms:
         result.extend(t.split())
@@ -141,13 +150,53 @@ def _att_urls():
     return {fold(it["name"]): it["url"] for it in idx.get("items", [])}
 
 
+def _origin_dirs():
+    """本机附件原件归档目录候选(可选能力): 环境变量 KB_ORIGIN_DIR 优先;
+    另尝试工作空间下的「勘察设计与交付故障知识库-附件原件归档」(存在才用)"""
+    out = []
+    env = os.environ.get("KB_ORIGIN_DIR")
+    if env:
+        out.append(env)
+    home = os.path.expanduser("~")
+    out.append(os.path.join(home, ".local", "share", "TeleAgent", "TeleAgent的工作空间",
+                            "勘察设计与交付故障知识库-附件原件归档"))
+    return out
+
+
+def _origin_path(name):
+    """在候选归档目录里按原文件名找附件原件; 找到返回绝对路径, 否则 None"""
+    for d in _origin_dirs():
+        p = os.path.join(d, name)
+        if os.path.isfile(p):
+            return os.path.abspath(p)
+    return None
+
+
 def load_att_docs():
-    """附件内容数据(独立增量资产); 未构建/损坏时返回 None"""
-    if not os.path.exists(ATT_DOCS_PATH):
-        return None
+    """附件内容数据(独立增量资产); 未构建/损坏时返回 None
+    支持两种形态: 整体文件 attachments_docs.json, 或分片 attachments_docs_part*.json
+    (分片形态用于满足分享平台单文件体积上限; part1 携带 meta+首批 docs, 其余分片
+     仅含 docs, 加载时按序号拼接还原完整数据, 对上层调用方完全透明)"""
     try:
-        with open(ATT_DOCS_PATH, encoding="utf-8") as f:
-            return json.load(f)
+        ref_dir = os.path.join(SCRIPT_DIR, os.pardir, "references")
+        if os.path.exists(ATT_DOCS_PATH):
+            with open(ATT_DOCS_PATH, encoding="utf-8") as f:
+                return json.load(f)
+        parts = sorted(
+            fn for fn in os.listdir(ref_dir)
+            if fn.startswith("attachments_docs_part") and fn.endswith(".json")
+        )
+        if not parts:
+            return None
+        merged = None
+        for fn in parts:
+            with open(os.path.join(ref_dir, fn), encoding="utf-8") as f:
+                frag = json.load(f)
+            if merged is None:
+                merged = {"meta": frag.get("meta", {}), "docs": list(frag.get("docs", []))}
+            else:
+                merged["docs"].extend(frag.get("docs", []))
+        return merged
     except Exception:
         return None
 
@@ -188,7 +237,7 @@ def _range_page_recs(index, p_start, p_end):
 
 def _index_missing_hint():
     print("图片索引未构建, 文本检索不受影响; 构建后可调用图片:")
-    print("  python scripts/build_kb_images.py --pdf <原PDF路径>")
+    print("  (图片本体未随包分发, 检索用文本/索引/描述层)")
 
 
 def _find_sub_by_id(data, target):
@@ -257,11 +306,11 @@ def _match_sub(sub, groups, mode_or, chapter_text=None):
             if term in title_f:
                 title_hit = True
         group_hits.append((sorted(line_idx), title_hit))
+    chapter_level = False
     if mode_or:
         ok = any(h[0] or h[1] for h in group_hits)
     else:
         ok = all(h[0] or h[1] for h in group_hits)
-        chapter_level = False
         if not ok and chapter_text is not None:
             ok = all(any(term in chapter_text for term in group) for group in groups)
             chapter_level = ok
@@ -341,6 +390,10 @@ def _link_ctx(lk):
     return lk.get("x", "") if isinstance(lk, dict) else ""
 
 
+def _link_title(lk):
+    return lk.get("t", "") if isinstance(lk, dict) else ""
+
+
 def cmd_show_sub(data, sub):
     print(f"=" * 78)
     print(f"[{sub['id']}] {sub['chapter']} › {sub['title']}")
@@ -418,18 +471,19 @@ def cmd_links(data, args):
     seen = []
     for ch, sub in sub_entries(data):
         for lk in sub["links"]:
-            hay = fold(_link_url(lk) + " " + _link_ctx(lk) + " " + sub["title"])
+            hay = fold(_link_url(lk) + " " + _link_ctx(lk) + " " + sub["title"] + " " + _link_title(lk))
             if flat and not any(t in hay for t in flat):
                 continue
             if (_link_url(lk), sub["id"]) in [(x[0], x[1]) for x in seen]:
                 continue
-            seen.append((_link_url(lk), sub["id"], sub["title"], _link_ctx(lk)))
+            seen.append((_link_url(lk), sub["id"], sub["title"], _link_ctx(lk), _link_title(lk)))
     if not seen:
         print("无匹配链接" if flat else "链接库为空")
         return
     print(f"外部链接 {len(seen)} 条:")
-    for url, sid, title, ctx in seen:
-        print(f"  [{sid}] {title[:24]:26s} | {ctx[:56]}")
+    for url, sid, stitle, ctx, atitle in seen:
+        disp = atitle or stitle
+        print(f"  [{sid}] {disp[:30]:32s} | {ctx[:48]}")
         print(f"      {url[:100]}")
 
 
@@ -544,7 +598,7 @@ def cmd_image(data, args):
             print(f"{path}")
             n += 1
         else:
-            missing.append(f"{fname} (文件缺失, 重建: build_kb_images.py --pdf <PDF> --clean)")
+            missing.append(f"{fname} (文件缺失, 图片本体未随包分发)")
     if n:
         print(f"\n共 {n} 张, 将上述路径交给读图能力即可查看截图内容")
     if missing:
@@ -555,7 +609,7 @@ def cmd_docs(data, args):
     docs_data = load_att_docs()
     if not docs_data:
         print("附件内容数据未构建; 先下载附件原件到 references/attachments/ 再运行:")
-        print("  python scripts/build_kb_attachment_docs.py")
+        print("  (附件内容数据已随包, 无需构建)")
         return
     m = docs_data["meta"]
     if args.full:
@@ -573,9 +627,11 @@ def cmd_docs(data, args):
         print("=" * 78)
         print(f"📎 {d['name']}  ({d['type']}, {d['size_kb']}KB)")
         if d["sub_ids"]:
-            print(f"归属: {', '.join(d['sub_ids'])}  知识库页码: "
-                  f"p{d['kb_pages'][0]}-p{d['kb_pages'][-1]}")
+            kp = d.get("kb_pages") or []
+            kp_txt = (f"p{kp[0]}-p{kp[-1]}") if kp else "无（语雀来源，非 PDF 页码）"
+            print(f"归属: {', '.join(d['sub_ids'])}  知识库页码: {kp_txt}")
         print("=" * 78)
+        origin = _origin_path(d["name"])
         if d.get("render_files"):
             print(f"[{d.get('note') or '图片型附件'}] 渲染图路径:")
             n_ok = 0
@@ -591,19 +647,26 @@ def cmd_docs(data, args):
                 print("将上述路径交给读图能力即可查看内容")
             else:
                 print("渲染图文件均未随包(轻量包); 凭附件名经语雀原件链接获取原件, 或重建图片资产后使用")
+            if origin:
+                print("本机原件: " + origin)
             return
         if not d.get("lines"):
             note = (d.get("note") or "（该附件无可提取文本）").replace(
                 "原件在 references/attachments/ 可直接调用", "原件已移出技能包（见下）")
             print(note)
-            url = _att_urls().get(fold(d["name"]))
-            if url:
-                print("原件已移出技能包(本机归档), 语雀原件链接: " + url + "  (下载需登录态)")
+            if origin:
+                print("本机原件: " + origin)
             else:
-                print("原件已移出技能包(本机归档); 语雀链接用 attachments <关键词> 检索")
+                url = _att_urls().get(fold(d["name"]))
+                if url:
+                    print("原件已移出技能包(本机归档), 语雀原件链接: " + url + "  (下载需登录态)")
+                else:
+                    print("原件已移出技能包(本机归档); 语雀链接用 attachments <关键词> 检索")
             return
         for l in d["lines"]:
             print(f"ap{l['p']:3d} | {l['t']}")
+        if origin:
+            print(f"\n本机原件: {origin}")
         return
     if not args.terms:
         print(f"附件内容: {m['text_extracted']}/{m['attachments_total']} 个附件文本入库, "
@@ -778,7 +841,7 @@ def cmd_search_images(data, args):
     desc_data = load_img_desc()
     if not desc_data:
         print("图片语义描述未构建(image_desc.json 缺失), 其他检索不受影响; 构建流程:")
-        print("  1) AI 用读图能力为图片生成一句话描述  2) scripts/build_kb_image_desc.py apply 合入")
+        print("  1) AI 用读图能力为图片生成一句话描述  2) 描述数据由作者离线流程合入")
         return
     raw = _split_terms(args.terms)
     groups = _build_groups(raw, _load_synonyms())

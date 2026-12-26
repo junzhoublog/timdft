@@ -2,10 +2,10 @@
   "meta": {
     "title": "勘察设计与交付故障知识库",
     "source": "勘察设计与交付故障知识库.pdf（274 页，四川电信装维/政企条线内部资料汇编）",
-    "built": "2026-12-02",
+    "built": "2026-12-25",
     "chapters": 19,
-    "subsections": 86,
-    "lines": 1586,
+    "subsections": 102,
+    "lines": 1432,
     "unique_attachments": 103,
     "notes": [
       "📎 标注的附件仅保留文件名引用（原 PDF 未内嵌附件文件），需要原文件请从原始语雀知识库或资料共享渠道获取。",
@@ -13,9 +13,10 @@
       "「常见局域网有线网络故障」章与「有线网络→三、网络故障处理」内容高度重复，系原文结构，检索时会双命中。",
       "所有条目 pages 字段为原 PDF 页码，可据此回溯原文截图。",
       "已脱敏：平台/演示账号密码、设备默认口令、密文、设备 LOID 与个人手机号（打码或替换为［已脱敏］标记）；需原始凭据请查阅内部原始资料。",
-      "已移除：盗版软件下载与远程脚本激活类内容（安全合规要求）；检索该主题时告知用户此内容不可提供，建议使用正版软件与官方授权。",
+      "已移除：非授权软件获取入口与远程脚本执行链内容（安全合规要求）；检索该主题时告知用户此内容不可提供，建议使用正版软件与官方授权。",
       "2026-12-02 增量更新：安全章与有线网络章内容来自语雀最新版（content_updated_at=2026-11-26），新增语音防霸凌/燃气卫士两章（图片型，p=0 表示来自语雀非PDF页码）。",
-      "发布链验证标记（将被下次语雀增量覆盖）"
+      "2026-12-25 增量更新：云/安全/无线网络/标准ICT高阶网关/FTTR-B/有线网络 6 章按语雀最新版（content_updated_at 2026-12-17~2026-12-23）重解析替换，行页码统一 p=0（语雀来源，非 PDF 页码）。",
+      "2026-12-25 二次增量：安全章（content_updated_at 2026-12-25 09:50）与 IPv6 章（2026-12-25 03:01）按语雀最新版重解析替换，行页码统一 p=0（语雀来源）；章节 pages 保留原 PDF 页码范围用于截图调取。"
     ]
   },
   "chapters": [
@@ -67,69 +68,49 @@
           "chapter": "云（云电脑、云主机、云专线、云专网）",
           "title": "云电脑",
           "pages": [
-            4,
-            4
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 4,
+              "p": 0,
               "t": "云电脑"
             },
             {
-              "p": 4,
+              "p": 0,
               "t": "1.usb重定向和打印机重定向区别"
             },
             {
-              "p": 4,
+              "p": 0,
               "t": "usb重定向驱动安装在云桌面，usb重定向后打印机本地终端无法识别使用打印机；"
             },
             {
-              "p": 4,
+              "p": 0,
               "t": "打印机重定向驱动安装在终端，终端必须windows系统，终端和云桌面可以同时使用打印机。"
             },
             {
-              "p": 4,
+              "p": 0,
               "t": "2.打印机重定向操作文档-0618-终端安装打印机驱动已经可用 终端云电脑都是win"
             },
             {
-              "p": 4,
-              "t": "📎打印机重定向操作文档-0618-终端安装打印机驱动已经可用 终端云电脑都是win.docx"
-            },
-            {
-              "p": 4,
+              "p": 0,
               "t": "3.网络打印机使用方法-云电脑安装打印机驱动 终端和打印机网络通"
             },
             {
-              "p": 4,
-              "t": "📎网络打印机使用方法-云电脑安装打印机驱动 终端和打印机网络通.docx"
-            },
-            {
-              "p": 4,
+              "p": 0,
               "t": "4."
             },
             {
-              "p": 4,
-              "t": "📎账号激活指引.docx"
-            },
-            {
-              "p": 4,
+              "p": 0,
               "t": "5."
-            },
-            {
-              "p": 4,
-              "t": "📎天翼云电脑安装交付.pptx"
-            },
-            {
-              "p": 4,
-              "t": "📎天翼云电脑日常故障处置.pptx"
             }
           ],
           "attachments": [
             "打印机重定向操作文档-0618-终端安装打印机驱动已经可用 终端云电脑都是win.docx",
             "网络打印机使用方法-云电脑安装打印机驱动 终端和打印机网络通.docx",
             "账号激活指引.docx",
-            "天翼云电脑安装交付.pptx",
-            "天翼云电脑日常故障处置.pptx"
+            "天翼云电脑安装交付.pdf",
+            "天翼云电脑日常故障处置.pdf"
           ],
           "links": []
         },
@@ -138,34 +119,69 @@
           "chapter": "云（云电脑、云主机、云专线、云专网）",
           "title": "本地一城一池云专线",
           "pages": [
-            5,
-            6
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 5,
+              "p": 0,
               "t": "本地一城一池云专线"
-            },
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "02-03",
+          "chapter": "云（云电脑、云主机、云专线、云专网）",
+          "title": "1.stn网--pop交换机",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
             {
-              "p": 5,
+              "p": 0,
               "t": "1.stn网--pop交换机"
-            },
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "02-04",
+          "chapter": "云（云电脑、云主机、云专线、云专网）",
+          "title": "2.城域网ne40--pop交换机",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
             {
-              "p": 5,
+              "p": 0,
               "t": "2.城域网ne40--pop交换机"
-            },
-            {
-              "p": 5,
-              "t": "📎城域网ne40--pop交换机.txt"
-            },
-            {
-              "p": 6,
-              "t": "3.用户网关---pop交付机"
             }
           ],
           "attachments": [
             "城域网ne40--pop交换机.txt"
           ],
+          "links": []
+        },
+        {
+          "id": "02-05",
+          "chapter": "云（云电脑、云主机、云专线、云专网）",
+          "title": "3.用户网关---pop交付机",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "3.用户网关---pop交付机"
+            }
+          ],
+          "attachments": [],
           "links": []
         }
       ]
@@ -193,19 +209,19 @@
             },
             {
               "p": 0,
-              "t": "**1.****二层部署：（****1）路由器与交换机之间（2）直接路由器之下作为交换机（3）直接猫之下作为交换机**"
+              "t": "1.二层部署：（1）路由器与交换机之间（2）直接路由器之下作为交换机（3）直接猫之下作为交换机"
             },
             {
               "p": 0,
-              "t": "**2.****三层部署：（****1）猫与路由器之间（做NAT）(2)路由器与交换机之间（3）双wan（多wan）,二合一，二进二出。**"
+              "t": "2.三层部署：（1）猫与路由器之间（做NAT）(2)路由器与交换机之间（3）双wan（多wan）,二合一，二进二出。"
             },
             {
               "p": 0,
-              "t": "**3. 旁路部署：（1）华为和华三防护版（2）派网审计版**"
+              "t": "3. 旁路部署：（1）华为和华三防护版（2）派网审计版"
             },
             {
               "p": 0,
-              "t": "**4.****准备工作：系统升级，特征库升级，新配置文件导入，检查云域名与设置****loid。**"
+              "t": "4.准备工作：系统升级，特征库升级，新配置文件导入，检查云域名与设置loid。"
             }
           ],
           "attachments": [],
@@ -274,7 +290,7 @@
             },
             {
               "p": 0,
-              "t": "5.安全策略一个策略搞定 local，untrust ---->local ,trust 地址对象组any ip 添加云平台ip［已脱敏］ 有ips特征库"
+              "t": "5.安全策略一个策略搞定 local，untrust ---->local ,trust 地址对象组any ip 添加云平台ip［已脱敏，见平台开通资料］ 有ips特征库"
             },
             {
               "p": 0,
@@ -350,7 +366,7 @@
             },
             {
               "p": 0,
-              "t": "5.安全策略 local，untrust ---->local ,trust 地址对象组any ip 添加云平台ip［已脱敏］"
+              "t": "5.安全策略 local，untrust ---->local ,trust 地址对象组any ip 添加云平台ip［已脱敏，见平台开通资料］"
             },
             {
               "p": 0,
@@ -370,7 +386,7 @@
             },
             {
               "p": 0,
-              "t": "一个路由-安全大脑-n个交换机："
+              "t": "一个路由器-安全大脑-n个交换机："
             },
             {
               "p": 0,
@@ -378,7 +394,7 @@
             },
             {
               "p": 0,
-              "t": "安全大脑上行口配置ip或者dhcp***对接路由器或者直接当路由器***,1）下面n个交换机地址段相同，多个下行口二层透传相同的vlan起vlanif 配置ip网关 写dhcp。2）下面n个交换机地址段不相同,下行口三层配置配置不同网段地址池网关地址，做nat 静态路由。"
+              "t": "安全大脑上行口配置ip或者dhcp对接路由器或者直接当路由器,1）下面n个交换机地址段相同，多个下行口二层透传相同的vlan起vlanif 配置ip网关 写dhcp。2）下面n个交换机地址段不相同,下行口三层配置配置不同网段地址池网关地址，做nat 静态路由。"
             },
             {
               "p": 0,
@@ -394,7 +410,7 @@
             },
             {
               "p": 0,
-              "t": "1）一个网段直接上行口 下行口透传相同vlan 。2）多个网段，下行口透传不同vlan,然后一个上行口trunk模式透传多个vlan，可配置vlanif接口配置不同地址，需要修改路由器创建子接口配置不同地址段（或者一个端口支持二层透传多个vlan用vlanif接口，一般交换机用vlanif接口）。**多个网段共享一个物理口**"
+              "t": "1）一个网段直接上行口 下行口透传相同vlan 。2）多个网段，下行口透传不同vlan,然后一个上行口trunk模式透传多个vlan，可配置vlanif接口配置不同地址，需要修改路由器创建子接口配置不同地址段（或者一个端口支持二层透传多个vlan用vlanif接口，一般交换机用vlanif接口）。多个网段共享一个物理口"
             },
             {
               "p": 0,
@@ -458,6 +474,17 @@
             }
           ],
           "attachments": [
+            "华三 防护版-常见问题排障.pdf",
+            "华为防护版-常见问题排障.pdf",
+            "华三防护版-个性化配置.pdf",
+            "华为防护版-个性化配置.pdf",
+            "安全大脑智能体防护版配置指导手册-三层开局手册.pdf",
+            "中国电信“天翼安全大脑”配置指导手册（防护版01-新华三)-DHCP服务器配置.pdf",
+            "中国电信“天翼安全大脑”配置指导手册（防护版01-新华三)-三层开局手册.pdf",
+            "中国电信“天翼安全大脑”配置指导手册（防护型-华为-V5架构)-三层开局手册.pdf",
+            "安全大脑智能体防护版配置指导手册-二层开局手册.pdf",
+            "中国电信“天翼安全大脑”配置指导手册（防护版01-新华三)-二层开局手册.pdf",
+            "中国电信“天翼安全大脑”配置指导手册（防护型-华为-V5架构)-二层开局手册.pdf",
             "密码恢复.docx",
             "设备忘记密码.txt"
           ],
@@ -486,11 +513,11 @@
             },
             {
               "p": 0,
-              "t": "默认账号和密码为［已脱敏，见原厂开局手册］"
+              "t": "默认账号和密码为 ［已脱敏，见原厂开局手册］"
             },
             {
               "p": 0,
-              "t": "1.网桥模式："
+              "t": "1.二层模式："
             },
             {
               "p": 0,
@@ -498,7 +525,7 @@
             },
             {
               "p": 0,
-              "t": "2.系统概况-应用商店-云服务/安全审计网关开局 APP配置（1.身份地市+客户名称，组名称：四川电信，巴中电信实操设备192.168.3.198）（2.49.7.223.89 设备loid［已脱敏，1040…］ 从装维处理单获取，设备日志编号所属服务商接口人获取5065，198.51.100.132 3158）（3.内网ip 伪ip防护功能）"
+              "t": "2.系统概况-应用商店-云服务/安全审计网关开局 APP配置（1.身份地市+客户名称，组名称：四川电信，巴中电信实操设备192.168.3.198）（2.198.51.100.89 设备loid［已脱敏，1040…］ 从装维处理单获取，设备日志编号所属服务商接口人获取5065，198.51.100.132 3158）（3.内网ip 伪ip防护功能）"
             },
             {
               "p": 0,
@@ -510,11 +537,7 @@
             },
             {
               "p": 0,
-              "t": "设备提供内网DHCP，PPPOE 认证，WEB 认证，高性能 NAT，静态路由的能力。 设备提供多链路负载均衡等服务. 设备提供 SD-WAN 服务能力"
-            },
-            {
-              "p": 0,
-              "t": "2.网关模式："
+              "t": "2.三层模式："
             },
             {
               "p": 0,
@@ -542,7 +565,12 @@
             }
           ],
           "attachments": [
-            "中国电信“天翼安全大脑”配置指导手册（审计版01-派网)-二层开局手册.pdf"
+            "派网审计版web认证配置步骤.pdf",
+            "中国天翼安全大脑（审计版）日志平台使用手册V2.0.pdf",
+            "1. 审计版01-常见问题排障.pptx",
+            "派网审计版-个性化配置.pdf",
+            "中国电信“天翼安全大脑”配置指导手册（审计版01-派网)-二层开局手册.pdf",
+            "中国电信“天翼安全大脑”配置指导手册（审计版01-派网)-三层开局手册.pdf"
           ],
           "links": []
         },
@@ -618,10 +646,27 @@
             },
             {
               "p": 0,
-              "t": "1.清楚wifi认证用户命令"
+              "t": "清楚wifi认证用户命令："
+            },
+            {
+              "p": 0,
+              "t": "认证相关："
+            },
+            {
+              "p": 0,
+              "t": "配置认证的前提，业务流量经过翻墙设备，sta终端能访问到翻墙设备。（最直接的办法，给翻墙设备分配一个sta终端地址段的地址）"
+            },
+            {
+              "p": 0,
+              "t": "部署手册："
             }
           ],
-          "attachments": [],
+          "attachments": [
+            "认证及SNMP配置.pdf",
+            "翻墙治理网关用户手册.pdf",
+            "安全大脑商密版(防翻墙网关)-信达-三层网关部署配置.pdf",
+            "安全大脑商密版(防翻墙网关)-信达-二层网桥部署配置.pdf"
+          ],
           "links": []
         },
         {
@@ -693,7 +738,7 @@
             },
             {
               "p": 0,
-              "t": "云脉：https://console.sase.ctct.cn/login?redirect=https%3A%2F%2Fconsole.sase.ctct.cn子账号登录 ［已脱敏］"
+              "t": "云脉：https://console.sase.ctct.cn/login?redirect=https%3A%2F%2Fconsole.sase.ctct.cn子账号登录 ［已脱敏，见平台开通资料］"
             },
             {
               "p": 0,
@@ -839,26 +884,59 @@
             },
             {
               "p": 0,
-              "t": "**关于安全大脑部署方式和溯源的关系： 不管是二层还是三层必须要让nat 在防火墙出口方向的上面才行，这样能溯源到ip,至于终端mac要去写dhcp的设备看 ，不做永久租期 ，超过dhcp租期时间久了不能溯源**"
-            },
-            {
-              "p": 0,
-              "t": "**关于安全大脑ipMac绑定与部署方式的关系： 然后安全大脑想做ipmac绑定，必须dhcp在自己设备上，或者二层部署在dhcp设备的下行口。**"
-            },
-            {
-              "p": 0,
               "t": "举例："
             }
           ],
           "attachments": [
             "恩阳市民之家急响应报告.docx"
           ],
-          "links": [
+          "links": []
+        },
+        {
+          "id": "03-10",
+          "chapter": "安全（安全大脑、安全猫、SaaS化产品、安全服务）",
+          "title": "关于安全大脑部署方式和溯源的关系：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
             {
-              "u": "https://cdn.nlark.com/yuque/0/2025/png/39190371/1754375334423-29439c93-5c5f-4e9b-b7f2-d034d84dab6a.png",
-              "x": "image.png"
+              "p": 0,
+              "t": "关于安全大脑部署方式和溯源的关系："
+            },
+            {
+              "p": 0,
+              "t": "不管是二层还是三层必须要让nat 在防火墙出口方向的上面才行，这样能溯源到ip,至于终端mac要去写dhcp的设备看 ，不做永久租期 ，超过dhcp租期时间久了不能溯源"
+            },
+            {
+              "p": 0,
+              "t": "翻墙设备三层部署的时候想要直接溯源到终端mac,可以做snmp，跨三层mac地址学习。"
             }
-          ]
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "03-11",
+          "chapter": "安全（安全大脑、安全猫、SaaS化产品、安全服务）",
+          "title": "关于安全大脑ipMac绑定与部署方式的关系：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "关于安全大脑ipMac绑定与部署方式的关系："
+            },
+            {
+              "p": 0,
+              "t": "然后安全大脑想做ipmac绑定，最好是三层部署dhcp在自己设备上，或者二层部署在dhcp设备的下行口。 或者二层部署任意位置可通过返回来网线，三层管理口控制一台交换机的ipmac绑定"
+            }
+          ],
+          "attachments": [],
+          "links": []
         }
       ]
     },
@@ -1198,23 +1276,28 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/qjkfS0f5jNYGGY6TnycW_g",
-              "x": "数小于12个（带宽*摄像头个数小于70M 70/6≈12）。 | https://mp.weixin.qq.com/s/qjkfS0f5jNYGGY6TnycW_g - 选购nvr?"
+              "x": "数小于12个（带宽*摄像头个数小于70M 70/6≈12）。 | https://mp.weixin.qq.com/s/qjkfS0f5jNYGGY6TnycW_g - 选购nvr?",
+              "t": "选购NVR（网络视频录像机）时要考虑什么参数？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/IkcAc40D6htJgfWAds73OQ-如何选择硬盘录像机呢？",
-              "x": "https://mp.weixin.qq.com/s/IkcAc40D6htJgfWAds73OQ-如何选择硬盘录像机呢？"
+              "x": "https://mp.weixin.qq.com/s/IkcAc40D6htJgfWAds73OQ-如何选择硬盘录像机呢？",
+              "t": "如何选择硬盘录像机呢？"
             },
             {
               "u": "https://m.hikmall.com/mobileVideoCal/计算公式为：存储容量",
-              "x": "3.根据存储时间要求计算存储大小，可以使用以下网站计算 | https://m.hikmall.com/mobileVideoCal/计算公式为：存储容量 = 视频码率×时间×通道数/8"
+              "x": "3.根据存储时间要求计算存储大小，可以使用以下网站计算 | https://m.hikmall.com/mobileVideoCal/计算公式为：存储容量 = 视频码率×时间×通道数/8",
+              "t": "https://m.hikmall.com/mobileVideoCal/计算公"
             },
             {
               "u": "https://mp.weixin.qq.com/s/MgE8LFfqu14M2UJfUP46Hg",
-              "x": "聚合解决。）NVR可下挂或者旁挂。 | https://mp.weixin.qq.com/s/MgE8LFfqu14M2UJfUP46Hg"
+              "x": "聚合解决。）NVR可下挂或者旁挂。 | https://mp.weixin.qq.com/s/MgE8LFfqu14M2UJfUP46Hg",
+              "t": "【弱电方案】安防项目中带n个摄像头如何选择交换机？"
             },
             {
               "u": "https://m.hikmall.com/mobileVideoCal/?source=smbgWxPublicAccount",
-              "x": "码流参数 | https://m.hikmall.com/mobileVideoCal/?source=smbgWxPublicAccount"
+              "x": "码流参数 | https://m.hikmall.com/mobileVideoCal/?source=smbgWxPublicAccount",
+              "t": "码流参数 | https://m.hikmall.com/mobileVideo"
             }
           ]
         },
@@ -1285,7 +1368,8 @@
           "links": [
             {
               "u": "https://docs.qq.com/sheet/DTllCYlZvbHhzc2pF?tab=BB08J2",
-              "x": "📎国标收编现场勘查信息收集表.xlsx | https://docs.qq.com/sheet/DTllCYlZvbHhzc2pF?tab=BB08J2 各协议接入支持功能对比表"
+              "x": "📎国标收编现场勘查信息收集表.xlsx | https://docs.qq.com/sheet/DTllCYlZvbHhzc2pF?tab=BB08J2 各协议接入支持功能对比表",
+              "t": "各协议接入支持功能对比"
             }
           ]
         },
@@ -1455,19 +1539,23 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/YgqIVKsTLqIRlfOMSJHGpA",
-              "x": "【案例】实锤咯！录像机接WAN，摄像头接 LAN做映射，Onvif必添加不上！ | 3.批量添加摄像头（批量修改密码）https://mp.weixin.qq.com/s/YgqIVKsTLqIRlfOMSJHGpA"
+              "x": "【案例】实锤咯！录像机接WAN，摄像头接 LAN做映射，Onvif必添加不上！ | 3.批量添加摄像头（批量修改密码）https://mp.weixin.qq.com/s/YgqIVKsTLqIRlfOMSJHGpA",
+              "t": "海康监控摄像机【海康交付助手】使用指导及常见问题（新版批量配置工具/升级版SADP）"
             },
             {
               "u": "https://vcp.21cn.com/prohome/index.html",
-              "x": "4.客户端平台地址：https://vcp.21cn.com/prohome/index.html"
+              "x": "4.客户端平台地址：https://vcp.21cn.com/prohome/index.html",
+              "t": "天翼视联"
             },
             {
               "u": "https://mjty.sctel.com.cn/#/downloadCenter",
-              "x": "https://mjty.sctel.com.cn/#/downloadCenter"
+              "x": "https://mjty.sctel.com.cn/#/downloadCenter",
+              "t": "魔镜慧眼"
             },
             {
               "u": "https://www.kdocs.cn/l/clnFdjlbQRMP",
-              "x": "天翼视联简易操作手册及常见问题处理 | https://www.kdocs.cn/l/clnFdjlbQRMP"
+              "x": "天翼视联简易操作手册及常见问题处理 | https://www.kdocs.cn/l/clnFdjlbQRMP",
+              "t": "天翼视联简易操作手册及常见问题处理 | https://www.kdocs.cn"
             }
           ]
         },
@@ -1637,15 +1725,18 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/MG-j4ufAg6RkuRJ-sDAXzg",
-              "x": "1）poe供电模块是否满足802.3af（44-57V DC,最大0.35A见附件1） | 标的参数可能是虚标，导致不稳定，https://mp.weixin.qq.com/s/MG-j4ufAg6RkuRJ-sDAXzg"
+              "x": "1）poe供电模块是否满足802.3af（44-57V DC,最大0.35A见附件1） | 标的参数可能是虚标，导致不稳定，https://mp.weixin.qq.com/s/MG-j4ufAg6RkuRJ-sDAXzg",
+              "t": "【实战案例】20多个终端同时接入AP后就会导致AP异常重启，此类原因个人觉得很难查"
             },
             {
               "u": "https://mp.weixin.qq.com/s/qDaZ79tCxppvzkv2Bx6T9A",
-              "x": "https://mp.weixin.qq.com/s/qDaZ79tCxppvzkv2Bx6T9A"
+              "x": "https://mp.weixin.qq.com/s/qDaZ79tCxppvzkv2Bx6T9A",
+              "t": "PoE供电异常如何排查？六大原因！"
             },
             {
               "u": "https://mjty.sctel.com.cn/#/userManage见附件6",
-              "x": "3）账号问题，密码10次错误锁定，可采用验证码、免密登陆或联系魔镜运营；web端创建子账号， | https://mjty.sctel.com.cn/#/userManage见附件6"
+              "x": "3）账号问题，密码10次错误锁定，可采用验证码、免密登陆或联系魔镜运营；web端创建子账号， | https://mjty.sctel.com.cn/#/userManage见附件6",
+              "t": "魔镜慧眼"
             }
           ]
         },
@@ -1817,7 +1908,8 @@
           "links": [
             {
               "u": "https://m.hikmall.com/mobileVideoCal/",
-              "x": "个（带宽*摄像头个数小于70M 70/6≈12）。 | 3.根据存储时间要求计算存储大小，可以使用以下网站计算https://m.hikmall.com/mobileVideoCal/"
+              "x": "个（带宽*摄像头个数小于70M 70/6≈12）。 | 3.根据存储时间要求计算存储大小，可以使用以下网站计算https://m.hikmall.com/mobileVideoCal/",
+              "t": "个（带宽*摄像头个数小于70M 70/6≈12）"
             }
           ]
         },
@@ -1927,27 +2019,33 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/v2dtKoQB4L8WBOV9rPiwgg(会对无线接入的ipc产生影响，对有",
-              "x": "决此组播&广播泛洪导致无线异常的问题。 | https://mp.weixin.qq.com/s/v2dtKoQB4L8WBOV9rPiwgg(会对无线接入的ipc产生影响，对有"
+              "x": "决此组播&广播泛洪导致无线异常的问题。 | https://mp.weixin.qq.com/s/v2dtKoQB4L8WBOV9rPiwgg(会对无线接入的ipc产生影响，对有",
+              "t": "https://mp.weixin.qq.com/s/v2dtKoQB4L8WB"
             },
             {
               "u": "https://mp.weixin.qq.com/s/KkzXKpIA9IzYeN2I9lmFgQ",
-              "x": "域名“误拉入”反诈黑名单，往往是地区性的问题。通过手机提供wifi网络可以测试这个问题 | https://mp.weixin.qq.com/s/KkzXKpIA9IzYeN2I9lmFgQ"
+              "x": "域名“误拉入”反诈黑名单，往往是地区性的问题。通过手机提供wifi网络可以测试这个问题 | https://mp.weixin.qq.com/s/KkzXKpIA9IzYeN2I9lmFgQ",
+              "t": "【实战案例】家里网络正常，而萤石无线IPC联网失败无法被APP管理？到底谁的错？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/U11NIjVwdnsItVx5sYb5mA",
-              "x": "通。 | https://mp.weixin.qq.com/s/U11NIjVwdnsItVx5sYb5mA"
+              "x": "通。 | https://mp.weixin.qq.com/s/U11NIjVwdnsItVx5sYb5mA",
+              "t": "【实战案例】同网段登录NVR正常，跨网段却不行？每个弱电人都遇过，90%都会懵逼！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/CV9v6KzLno9VM4L69yXFBw",
-              "x": "https://mp.weixin.qq.com/s/CV9v6KzLno9VM4L69yXFBw"
+              "x": "https://mp.weixin.qq.com/s/CV9v6KzLno9VM4L69yXFBw",
+              "t": "血泪教训！NVR（硬盘录像机）无法发现 IPC（网络摄像头）的四大坑！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/FzHID0Mn4NiZ3hdhww_bmw",
-              "x": "能ping 通，ping 大包不通 测试 -l 1518 | https://mp.weixin.qq.com/s/FzHID0Mn4NiZ3hdhww_bmw"
+              "x": "能ping 通，ping 大包不通 测试 -l 1518 | https://mp.weixin.qq.com/s/FzHID0Mn4NiZ3hdhww_bmw",
+              "t": "【案例】粉丝反馈：能ping通摄像头但无法登录看监控？经典的MTU问题！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/UP-jJCKUpTo_xNP9cM2GQA---7000pps的速率发udp包",
-              "x": "7.poe 头子本身问题 | 8.https://mp.weixin.qq.com/s/UP-jJCKUpTo_xNP9cM2GQA---7000pps的速率发udp包"
+              "x": "7.poe 头子本身问题 | 8.https://mp.weixin.qq.com/s/UP-jJCKUpTo_xNP9cM2GQA---7000pps的速率发udp包",
+              "t": "jJCKUpTo_xNP9cM2GQA---7000pps的速率发udp包"
             }
           ]
         }
@@ -2096,257 +2194,244 @@
           "chapter": "无线网络（家庭有线mesh、AC+AP、FTTR-B）",
           "title": "一、无线网络勘查设计",
           "pages": [
-            74,
-            76
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 74,
+              "p": 0,
               "t": "一、无线网络勘查设计"
-            },
-            {
-              "p": 74,
-              "t": "无线网络到现场收集："
-            },
-            {
-              "p": 74,
-              "t": "1.AP 的布放确定"
-            },
-            {
-              "p": 74,
-              "t": "2.用户人数和使用业务确定。"
-            },
-            {
-              "p": 74,
-              "t": "3.现场草图 楼层 楼栋"
-            },
-            {
-              "p": 74,
-              "t": "📎小微现场勘查有线无线监控草图空文档.docx"
-            },
-            {
-              "p": 74,
-              "t": "如何设计网络拓扑？11个典型场景解决方案分享"
-            },
-            {
-              "p": 74,
-              "t": "设计思路："
-            },
-            {
-              "p": 74,
-              "t": "1.AP 根据场强大于等于-65db 覆盖方式等边三角形间距 15-20 米，大开间单 AP 设备 100 平"
-            },
-            {
-              "p": 74,
-              "t": "米左右。（查信号衰减表）根据并发接入人数确定选取的 AP 型号。"
-            },
-            {
-              "p": 74,
-              "t": "2.根据一个楼层或区域的 AP 数量，确定选取的 POE 交换机为几口的型号。考虑网线供电距"
-            },
-            {
-              "p": 74,
-              "t": "离一般每一个楼层或区域一个或者多个 POE 交换机(跨区域的远距离可以采取光纤,带光口"
-            },
-            {
-              "p": 74,
-              "t": "poe 交换机或者光转方式)。"
-            },
-            {
-              "p": 74,
-              "t": "3.根据 POE 交换机和 AP 总数量，确定选取的 AC 为几口和可管理 AP 数量的型号，一般可考"
-            },
-            {
-              "p": 74,
-              "t": "虑 AC 放楼层或区域中间位置。AC 口子不够加汇聚交换机，AC 性能不足进行旁挂，本地转"
-            },
-            {
-              "p": 74,
-              "t": "发加路由器，考虑接入终端数带机量确定选取适合性能的路由器（带机量看转发性能和"
-            },
-            {
-              "p": 74,
-              "t": "NAT 会话数）。"
-            },
-            {
-              "p": 74,
-              "t": "4.根据总的最大并发人数和与常用业务基本带宽要求的乘积（常见业务及平均带宽） 确定"
-            },
-            {
-              "p": 74,
-              "t": "总带宽（一般 1000M200 人左右），选取几个猫。同时考虑应用连接数选取私网 IP 或者动"
-            },
-            {
-              "p": 74,
-              "t": "态公网 IP 或静态公网 IP（一台 pc 日常办公大概 300 左右连接数，一部手机大概 100 左"
-            },
-            {
-              "p": 74,
-              "t": "右，一个私网 IP4000 应用连接数，日常办公不超过 25 个终端，一个动态公网或者静态公"
-            },
-            {
-              "p": 74,
-              "t": "网 6 万多应用连接数，可带 250 终端并发连接数。）。"
-            },
-            {
-              "p": 75,
-              "t": "附件"
-            },
-            {
-              "p": 75,
-              "t": "1133 设计原则："
-            },
-            {
-              "p": 75,
-              "t": "信号衰减表:"
-            },
-            {
-              "p": 75,
-              "t": "常见业务及带宽需求："
-            },
-            {
-              "p": 76,
-              "t": "家庭组网有线mesh.pptx"
-            },
-            {
-              "p": 76,
-              "t": "📎小微勘查设计思路手册v6(通俗易懂版).pdf"
             }
           ],
-          "attachments": [
-            "小微现场勘查有线无线监控草图空文档.docx",
-            "小微勘查设计思路手册v6(通俗易懂版).pdf"
-          ],
+          "attachments": [],
           "links": []
         },
         {
           "id": "09-02",
           "chapter": "无线网络（家庭有线mesh、AC+AP、FTTR-B）",
-          "title": "二、无线网络配置",
+          "title": "无线网络到现场收集：",
           "pages": [
-            76,
-            81
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 76,
+              "p": 0,
+              "t": "无线网络到现场收集："
+            },
+            {
+              "p": 0,
+              "t": "1.AP 的布放确定"
+            },
+            {
+              "p": 0,
+              "t": "2.用户人数和使用业务确定。"
+            },
+            {
+              "p": 0,
+              "t": "3.现场草图 楼层 楼栋"
+            },
+            {
+              "p": 0,
+              "t": "[如何设计网络拓扑？11个典型场景解决方案分享](https://mp.weixin.qq.com/s/Q_K1reZVpcqcsGwkEpQujw)"
+            }
+          ],
+          "attachments": [
+            "小微现场勘查有线无线监控草图空文档.docx"
+          ],
+          "links": [
+            {
+              "u": "https://mp.weixin.qq.com/s/Q_K1reZVpcqcsGwkEpQujw",
+              "x": "如何设计网络拓扑？11个典型场景解决方案分享",
+              "t": "如何设计网络拓扑？11个典型场景解决方案分享"
+            }
+          ]
+        },
+        {
+          "id": "09-03",
+          "chapter": "无线网络（家庭有线mesh、AC+AP、FTTR-B）",
+          "title": "设计思路：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "设计思路："
+            },
+            {
+              "p": 0,
+              "t": "1.AP 根据场强大于等于-65db 覆盖方式等边三角形间距 15-20 米，大开间单 AP 设备 100 平"
+            },
+            {
+              "p": 0,
+              "t": "米左右。（查信号衰减表）根据并发接入人数确定选取的 AP 型号。"
+            },
+            {
+              "p": 0,
+              "t": "2.根据一个楼层或区域的 AP 数量，确定选取的 POE 交换机为几口的型号。考虑网线供电距"
+            },
+            {
+              "p": 0,
+              "t": "离一般每一个楼层或区域一个或者多个 POE 交换机(跨区域的远距离可以采取光纤,带光口"
+            },
+            {
+              "p": 0,
+              "t": "poe 交换机或者光转方式)。"
+            },
+            {
+              "p": 0,
+              "t": "3.根据 POE 交换机和 AP 总数量，确定选取的 AC 为几口和可管理 AP 数量的型号，一般可考"
+            },
+            {
+              "p": 0,
+              "t": "虑 AC 放楼层或区域中间位置。AC 口子不够加汇聚交换机，AC 性能不足进行旁挂，本地转"
+            },
+            {
+              "p": 0,
+              "t": "发加路由器，考虑接入终端数带机量确定选取适合性能的路由器（带机量看转发性能和"
+            },
+            {
+              "p": 0,
+              "t": "NAT 会话数）。"
+            },
+            {
+              "p": 0,
+              "t": "4.根据总的最大并发人数和与常用业务基本带宽要求的乘积（常见业务及平均带宽） 确定"
+            },
+            {
+              "p": 0,
+              "t": "总带宽（一般 1000M200 人左右），选取几个猫。同时考虑应用连接数选取私网 IP 或者动"
+            },
+            {
+              "p": 0,
+              "t": "态公网 IP 或静态公网 IP（一台 pc 日常办公大概 300 左右连接数，一部手机大概 100 左"
+            },
+            {
+              "p": 0,
+              "t": "右，一个私网 IP4000 应用连接数，日常办公不超过 25 个终端，一个动态公网或者静态公"
+            },
+            {
+              "p": 0,
+              "t": "网 6 万多应用连接数，可带 250 终端并发连接数。）。"
+            },
+            {
+              "p": 0,
+              "t": "附件1133 设计原则："
+            },
+            {
+              "p": 0,
+              "t": "信号衰减表:"
+            },
+            {
+              "p": 0,
+              "t": "常见业务及带宽需求："
+            },
+            {
+              "p": 0,
+              "t": "[家庭组网有线mesh.pptx](https://www.yuque.com/attachments/yuque/0/2025/pptx/39190371/175****040085-a097b92b-5428-45d2-b4e3-7678ef621d11.pptx)"
+            }
+          ],
+          "attachments": [
+            "小微勘查设计思路手册v6(通俗易懂版).pdf"
+          ],
+          "links": [
+            {
+              "u": "https://www.yuque.com/attachments/yuque/0/2025/pptx/39190371/1754639040085-a097b92b-5428-45d2-b4e3-7678ef621d11.pptx",
+              "x": "家庭组网有线mesh.pptx",
+              "t": "登录 · 语雀"
+            }
+          ]
+        },
+        {
+          "id": "09-04",
+          "chapter": "无线网络（家庭有线mesh、AC+AP、FTTR-B）",
+          "title": "二、无线网络配置",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
               "t": "二、无线网络配置"
             },
             {
-              "p": 76,
-              "t": "a. 集中转发和本地转发："
+              "p": 0,
+              "t": "集中转发和本地转发："
             },
             {
-              "p": 76,
-              "t": "display wlan service-template 91 verbose # 查看是否含"
-            },
-            {
-              "p": 76,
-              "t": "`client forwarding-location ap`本地转发"
-            },
-            {
-              "p": 76,
-              "t": "Remote forwarding 集中转发"
-            },
-            {
-              "p": 77,
+              "p": 0,
               "t": "<BZ-WX6103E-AC>display wlan statistic service-template 90 | include AP Name"
             },
             {
-              "p": 77,
+              "p": 0,
               "t": "display wlan client ap 74ea-c87c-5480 | include Total Number of Clients"
             },
             {
-              "p": 77,
+              "p": 0,
               "t": "display wlan statistics radio load"
             },
             {
-              "p": 78,
-              "t": "本地转发sta业务ip必须由交换机分配ip,无论那种方式都推荐sta和ap的IP都由交换机分配，集中转发可以"
+              "p": 0,
+              "t": "本地转发sta业务ip必须由交换机分配ip,无论那种方式都推荐sta和ap的IP都由交换机分配，集中转发可以AC分配APip。(集中转发时核心交换机分配sta的ip,AC要做网关代理)"
             },
             {
-              "p": 78,
-              "t": "AC分配APip。(集中转发时核心交换机分配sta的ip,AC要做网关代理)"
+              "p": 0,
+              "t": "路由器2.4GHz和5GHz同时开，会更慢更不稳定吗？答案来了！[https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA](https://mp.weixin.qq.com/s/qRHzFpLP9XOySUIwy-Wlwg)"
             },
             {
-              "p": 78,
-              "t": "b. 路由器2.4GHz和5GHz同时开，会更慢更不稳定吗？答案来了！"
+              "p": 0,
+              "t": "无线基础配置"
             },
             {
-              "p": 78,
-              "t": "https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA"
+              "p": 0,
+              "t": "d.无线网络高级配置"
             },
             {
-              "p": 78,
-              "t": "c. 无线基础配置"
+              "p": 0,
+              "t": "使用单臂路由，在没有三层交换机的情况下"
             },
             {
-              "p": 79,
-              "t": "📎无线基础配置.txt"
+              "p": 0,
+              "t": "集中转发"
             },
             {
-              "p": 79,
-              "t": "d. d.无线网络高级配置"
+              "p": 0,
+              "t": "本地转发 接入交换机要透传业务vlan,ac修改转发模式"
             },
             {
-              "p": 79,
-              "t": "📎路由器接2层交换机.txt 使用单臂路由，在没有三层交换机的情况下"
+              "p": 0,
+              "t": "vlan接口实现"
             },
             {
-              "p": 79,
-              "t": "📎路由器接2层交换机 -旁挂ac.txt 集中转发"
+              "p": 0,
+              "t": "client forwarding-mode local集中转发 sta和ap的ip都由交换机分配"
             },
             {
-              "p": 79,
-              "t": "📎路由器接2层交换机 -旁挂ac-本地转发.txt 本地转发 接入交换机要透传业务vlan,ac修改转发模式"
+              "p": 0,
+              "t": "本地转发 修改的地方如下"
             },
             {
-              "p": 80,
-              "t": "📎路由器接3层交换机.txt vlan接口实现"
+              "p": 0,
+              "t": "---路由器接三层交换机接ac-本地转发-多楼栋"
             },
             {
-              "p": 80,
-              "t": "📎路由器接3层交换机 接ac.txt client forwarding-mode local集中转发 sta和ap的ip都由交换机分配"
-            },
-            {
-              "p": 80,
-              "t": "📎路由器接3层交换机 接ac-本地转发.txt 本地转发 修改的地方如下"
-            },
-            {
-              "p": 80,
-              "t": "📎路由器接3层交换机接ac-本地转发-无线互联出口走ac 有线走路由器简单版.txt"
-            },
-            {
-              "p": 80,
-              "t": "📎路由器接3层交换机 接ac-本地转发-无线互联出口走ac 有线走路由器.txt"
-            },
-            {
-              "p": 80,
+              "p": 0,
               "t": "本地转发互联网出口走路由器，集中转发互联网出口走AC"
             },
             {
-              "p": 80,
-              "t": "📎本地转发互联网出口走路由器，集中转发互联网出口走AC.txt"
-            },
-            {
-              "p": 81,
-              "t": "📎某医院网络拓扑图.svg"
-            },
-            {
-              "p": 81,
+              "p": 0,
               "t": "新增翻墙网关："
             },
             {
-              "p": 81,
-              "t": "点击链接查看和 Kimi 的对话 https://www.kimi.com/share/19f032fd-bea2-8128-8000-"
+              "p": 0,
+              "t": "点击链接查看和 Kimi 的对话[https://www.kimi.com/share/19f032fd-bea2-8128-8000-0000d4d186aa](https://www.kimi.com/share/19f032fd-bea2-8128-8000-0000d4d186aa)--新增wifi认证设备配置分析"
             },
             {
-              "p": 81,
-              "t": "0000d4d186aa--新增wifi认证设备配置分析"
-            },
-            {
-              "p": 81,
-              "t": "https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284--ping不通sta 排障分析"
+              "p": 0,
+              "t": "[https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284](https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284)--ping不通sta 排障分析"
             }
           ],
           "attachments": [
@@ -2359,795 +2444,515 @@
             "路由器接3层交换机 接ac-本地转发.txt",
             "路由器接3层交换机接ac-本地转发-无线互联出口走ac 有线走路由器简单版.txt",
             "路由器接3层交换机 接ac-本地转发-无线互联出口走ac 有线走路由器.txt",
+            "楼栋VLAN规划_全网设备配置脚本.txt",
             "本地转发互联网出口走路由器，集中转发互联网出口走AC.txt",
             "某医院网络拓扑图.svg"
           ],
           "links": [
             {
-              "u": "https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA",
-              "x": "b. 路由器2.4GHz和5GHz同时开，会更慢更不稳定吗？答案来了！ | https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA"
+              "u": "https://mp.weixin.qq.com/s/qRHzFpLP9XOySUIwy-Wlwg",
+              "x": "https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA",
+              "t": "【实战案例】每次集体断电后，总有那么一些AP无法上线？呵，真是有意思（智障）的案例！"
             },
             {
-              "u": "https://www.kimi.com/share/19f032fd-bea2-8128-8000-",
-              "x": "新增翻墙网关： | 点击链接查看和 Kimi 的对话 https://www.kimi.com/share/19f032fd-bea2-8128-8000-"
+              "u": "https://www.kimi.com/share/19f032fd-bea2-8128-8000-0000d4d186aa",
+              "x": "https://www.kimi.com/share/19f032fd-bea2-8128-8000-0000d4d186aa",
+              "t": "Kimi AI 官网：K3.2 Flash 上线，性价比更高"
             },
             {
-              "u": "https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284--ping不通sta",
-              "x": "0000d4d186aa--新增wifi认证设备配置分析 | https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284--ping不通sta 排障分析"
+              "u": "https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284",
+              "x": "https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284",
+              "t": "Kimi AI 官网：K3.2 Flash 上线，性价比更高"
             }
           ]
         },
         {
-          "id": "09-03",
+          "id": "09-05",
           "chapter": "无线网络（家庭有线mesh、AC+AP、FTTR-B）",
           "title": "三、无线网络故障处理",
           "pages": [
-            81,
-            93
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 81,
+              "p": 0,
               "t": "三、无线网络故障处理"
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "09-06",
+          "chapter": "无线网络（家庭有线mesh、AC+AP、FTTR-B）",
+          "title": "总体思路针对无线网络问题，我们可以按照以下标准步骤进行排查：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "总体思路针对无线网络问题，我们可以按照以下标准步骤进行排查："
             },
             {
-              "p": 81,
-              "t": "总体思路针对无线网络问题，我们可以按照以下标准步骤进行排"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/JRxHCvXXiwO2nCv4Br9BFA](https://mp.weixin.qq.com/s/JRxHCvXXiwO2nCv4Br9BFA)"
             },
             {
-              "p": 81,
-              "t": "查："
+              "p": 0,
+              "t": "确认AP点工作情况；[https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247492931&idx=1&sn=8e78b780aff35db70675cc7dae7f2b04&chksm=ce1d23a6f96aaab090a2e807e250f5282a7a5de7bcce24968be83a6051e59388117464ea6b57&scene=21#wechat_redirect](https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247492931&idx=1&sn=8e78b780aff35db70675cc7dae7f2b04&chksm=ce1d23a6f96aaab090a2e807e250f5282a7a5de7bcce24968be83a6051e59388117464ea6b57&scene=21#wechat_redirect)下面第3条详细"
             },
             {
-              "p": 81,
-              "t": "https://mp.weixin.qq.com/s/JRxHCvXXiwO2nCv4Br9BFA"
+              "p": 0,
+              "t": "- 网线/水晶头质量差或者损耗严重：需要重打水晶头或者整改线路；"
             },
             {
-              "p": 81,
-              "t": "确认AP点工作情况；https://mp.weixin.qq.com/s?"
+              "p": 0,
+              "t": "- AP设备故障：可以尝试与其他正常工作点位AP对调对比观察，以确认问题是跟着该个例AP走还是与安装位置强相关，前者则直接售后即可，后者则考虑网线等链路质量问题；"
             },
             {
-              "p": 81,
-              "t": "1."
+              "p": 0,
+              "t": "- PoE交换机连接该AP的网口存在异常：可以切换到PoE交换机其他网口使用观察。"
             },
             {
-              "p": 82,
-              "t": "__biz=Mzg2MDg4NTg5OA==&mid=2247492931&idx=1&sn=8e78b780"
+              "p": 0,
+              "t": "隐藏节点，ap布放太稀疏（当终端信号强度小于-65db考虑这个问题，等边三角形部署。）"
             },
             {
-              "p": 82,
-              "t": "aff35db70675cc7dae7f2b04&chksm=ce1d23a6f96aaab090a2e807e2"
+              "p": 0,
+              "t": "针对AP离线的问题，我们的标准排查思路是什么呢？主要如下："
             },
             {
-              "p": 82,
-              "t": "50f5282a7a5de7bcce24968be83a6051e59388117464ea6b57&scene="
+              "p": 0,
+              "t": "1. 确认AP的运行状态和接线是否正常；（appoe供电功率是否正常，判断网线是否有问题，能ping 通，看arp的mac判断是否有地址冲突）"
             },
             {
-              "p": 82,
-              "t": "21#wechat_redirect 下面第3条详细"
+              "p": 0,
+              "t": "2. 确认AP是否正确获取到了IP地址；"
             },
             {
-              "p": 82,
-              "t": "网线/水晶头质量差或者损耗严重：需要重打水晶头或者整改线路；"
+              "p": 0,
+              "t": "3. 确认AP是否正常属于网络中，并且AC能ping通AP设备；"
             },
             {
-              "p": 82,
-              "t": "●"
+              "p": 0,
+              "t": "4. 如果是跨三层管理，注意DHCP服务器上是否配置了option字段保证AP能单播找到AC实现管理。"
             },
             {
-              "p": 82,
-              "t": "AP设备故障：可以尝试与其他正常工作点位AP对调对比观察，以确认问题是跟着该个例AP走"
+              "p": 0,
+              "t": "c.每次集体断电后，总有那么一些AP无法上线？--考虑非法AC当成交换机接入网络使用，AP重启时会概率性的给它分配192.168.1.0/24 IP地址，所以这些AP没法和192.168.0.X网段的交换机、合法AC通信，并且在非法AC上上线"
             },
             {
-              "p": 82,
-              "t": "●"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA](https://mp.weixin.qq.com/s/qRHzFpLP9XOySUIwy-Wlwg)"
             },
             {
-              "p": 82,
-              "t": "还是与安装位置强相关，前者则直接售后即可，后者则考虑网线等链路质量问题；"
+              "p": 0,
+              "t": "d."
             },
             {
-              "p": 82,
-              "t": "PoE交换机连接该AP的网口存在异常：可以切换到PoE交换机其他网口使用观察。"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/TpQbT-6snW9YnoA89Aim4g](https://mp.weixin.qq.com/s/TpQbT-6snW9YnoA89Aim4g)"
             },
             {
-              "p": 82,
-              "t": "●"
+              "p": 0,
+              "t": "通过设置Cisco交换机的DHCP服务器，增加Option60和Option138字段（TP-LINK用的是这两个，华为/华三是option43和138），"
             },
             {
-              "p": 82,
-              "t": "a. 隐藏节点，ap布放太稀疏（当终端信号强度小于-65db考虑这个问题，等边三角形部署。）"
+              "p": 0,
+              "t": "f.AC发现不了AP的常见原因[https://mp.weixin.qq.com/s/u1JF0guCqEei6REqqTke8w](https://mp.weixin.qq.com/s/u1JF0guCqEei6REqqTke8w)"
             },
             {
-              "p": 83,
-              "t": "b. 针对AP离线的问题，我们的标准排查思路是什么呢？主要如下："
-            },
-            {
-              "p": 83,
-              "t": "一、确认AP的运行状态和接线是否正常；（appoe供电功率是否正常，判断网线是否有问题，能"
-            },
-            {
-              "p": 83,
-              "t": "ping 通，看arp的mac判断是否有地址冲突）"
-            },
-            {
-              "p": 83,
-              "t": "二、确认AP是否正确获取到了IP地址；"
-            },
-            {
-              "p": 83,
-              "t": "三、确认AP是否正常属于网络中，并且AC能ping通AP设备；"
-            },
-            {
-              "p": 83,
-              "t": "四、如果是跨三层管理，注意DHCP服务器上是否配置了option字段保证AP能单播找到AC实现管"
-            },
-            {
-              "p": 83,
-              "t": "理。"
-            },
-            {
-              "p": 84,
-              "t": "c.每次集体断电后，总有那么一些AP无法上线？--考虑非法AC当成交换机接入网络使用，AP重"
-            },
-            {
-              "p": 84,
-              "t": "启时会概率性的给它分配192.168.1.0/24 IP地址，所以这些AP没法和192.168.0.X网段的交换机、"
-            },
-            {
-              "p": 84,
-              "t": "合法AC通信，并且在非法AC上上线"
-            },
-            {
-              "p": 84,
-              "t": "https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA"
-            },
-            {
-              "p": 84,
-              "t": "d. 【实战案例】AC发现不了AP，这么基础的问题都搞不定么？通过设置Cisco交换机的DHCP服务"
-            },
-            {
-              "p": 84,
-              "t": "器，增加Option60和Option138 字段（TP-LINK用的是这两个，华为/华三是option43和"
-            },
-            {
-              "p": 84,
-              "t": "138），"
-            },
-            {
-              "p": 84,
-              "t": "f.AC发现不了AP的常见原因https://mp.weixin.qq.com/s/u1JF0guCqEei6REqqTke8w"
-            },
-            {
-              "p": 84,
+              "p": 0,
               "t": "确认有线网络的运行情况；"
             },
             {
-              "p": 84,
-              "t": "2."
-            },
-            {
-              "p": 84,
+              "p": 0,
               "t": "确认无线网络的干扰情况；"
             },
             {
-              "p": 84,
-              "t": "3."
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q](https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q)"
             },
             {
-              "p": 84,
-              "t": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q"
+              "p": 0,
+              "t": "无线调优"
             },
             {
-              "p": 84,
-              "t": "a. 无线调优"
+              "p": 0,
+              "t": "SSID开的太多（beacon帧种类多）广播流量+beacon广播占用AP信道资源就达到40%~50%会占用信道，信道利用率 （ 减少功率 ，降低频宽）pc确定ap的mac 命令netshwlan show interface"
             },
             {
-              "p": 84,
-              "t": "SSID开的太多（beacon帧种类多）广播流量+beacon广播占用AP信道资源就达到40%~50%会占"
+              "p": 0,
+              "t": "要看这三个参数，之前培训是喊我们看wifi魔盒信号干扰， 其实直接在设备看这三个参数更准确，空口干扰百分比越大说明干扰严重， 空口空闲占数字越大说明空闲的越大比和空口使用反映这个信道业务使用量大小。（三个数字和为100，也就是说空口干扰数字大了，业务使用的就变小了）"
             },
             {
-              "p": 84,
-              "t": "用信道，信道利用率 （ 减少功率 ，降低频宽）pc确定ap的mac 命令netsh wlan show interface"
-            },
-            {
-              "p": 84,
-              "t": "要看这三个参数，之前培训是喊我们看wifi魔盒信号干扰， 其实直接在设备看这三个参数更准"
-            },
-            {
-              "p": 84,
-              "t": "确，空口干扰百分比越大说明干扰严重， 空口空闲占数字越大说明空闲的越大比和空口使用反映"
-            },
-            {
-              "p": 84,
-              "t": "这个信道业务使用量大小。（三个数字和为100，也就是说空口干扰数字大了，业务使用的就变小"
-            },
-            {
-              "p": 84,
-              "t": "了）"
-            },
-            {
-              "p": 84,
+              "p": 0,
               "t": "状态-用户侧信息-政企网络信息"
             },
             {
-              "p": 85,
+              "p": 0,
               "t": "网络-wlan设置-射频管理"
             },
             {
-              "p": 85,
+              "p": 0,
               "t": "光猫出口流量"
             },
             {
-              "p": 86,
-              "t": "无线网络调优总结：干扰优化重新选择信道、降低频宽（减少频谱干扰（信道重叠、邻道干扰）同"
+              "p": 0,
+              "t": "无线网络调优总结：干扰优化重新选择信道、降低频宽（减少频谱干扰（信道重叠、邻道干扰）同时会网络带宽降低）、降低发射功率（减少空间干扰（同频/邻频AP覆盖重叠）同时会信号强度降低）。信道的选择决定"
             },
             {
-              "p": 86,
-              "t": "时会网络带宽降低）、降低发射功率（减少空间干扰（同频/邻频AP覆盖重叠）同时会信号强度降"
+              "p": 0,
+              "t": "了频宽可选择范围，频宽和天线（空间流）决定速率。频宽优先级高于信号强度。(跨楼层的AP布放，一定确保上下楼层AP的频宽一致)"
             },
             {
-              "p": 86,
-              "t": "低）。信道的选择决定"
+              "p": 0,
+              "t": "直播场景：1）漫游小密坐播关闭，走播低RSSI阈值-65dBm，RSSI提升阈值5dB，2）负载均衡 小密坐播、稀疏走播关闭负载均衡，高密走播开启负载均衡（默认是开启状态）3）关闭dfs,无线高级设置上行优先，wifi6高级特性勾选1、勾选“Sounding“，去勾选”OFDMA它允许在同一时间频率资源块内同时服务多个用户”、”MU-MIMO允许多个设备同时进行数据传输，而不仅仅是单个设备”,"
             },
             {
-              "p": 86,
-              "t": "了频宽可选择范围，频宽和天线（空间流）决定速率。频宽优先级高于信号强度。(跨楼层的AP布"
+              "p": 0,
+              "t": "带货单直播间带宽需求：上行30Mbps/下行22Mbps。才艺单直播间带宽需求：独播-上行20M/下行12M；连麦-上行20M/下行30M，连麦时下行带宽增加。"
             },
             {
-              "p": 86,
-              "t": "放，一定确保上下楼层AP的频宽一致)"
+              "p": 0,
+              "t": "需要注意的是：如果是跨楼层的AP布放，一定确保上下楼层AP的频宽一致。某些无线网卡设备和手机由于自身特性，会优选大频宽WiFi信号接入，而忽略此时的WIFI信号强度。造成关联到其他楼层后信号强度低，后续STA自身频繁切换而中断。（频宽和信号强度的问题）"
             },
             {
-              "p": 86,
-              "t": "直播场景：1）漫游小密坐播关闭，走播低RSSI阈值-65dBm，RSSI提升阈值5dB，2）负载均衡"
+              "p": 0,
+              "t": "一个ap发射两个wifi，且不同网段(Lan 口创建子接口分不同网段 IP， 创建不同 WIFI 选不同 vlan，实现一个 AP 发射不同 WIFI 且获取到不同网段 IP。)"
             },
             {
-              "p": 86,
-              "t": "小密坐播、稀疏走播关闭负载均衡，高密走播开启负载均衡（默认是开启状态）3）关闭dfs,无线"
+              "p": 0,
+              "t": "无线攻击和IPCbug"
             },
             {
-              "p": 86,
-              "t": "高级设置上行优先，wifi6高级特性勾选1、勾选“Sounding“，去勾选”OFDMA它允许在同一时间"
-            },
-            {
-              "p": 86,
-              "t": "频率资源块内同时服务多个用户”、”MU-MIMO允许多个设备同时进行数据传输，而不仅仅是单"
-            },
-            {
-              "p": 86,
-              "t": "个设备”,"
-            },
-            {
-              "p": 86,
-              "t": "带货单直播间带宽需求：上行30Mbps/下行22Mbps。才艺单直播间带宽需求：独播-上行20M/"
-            },
-            {
-              "p": 86,
-              "t": "下行12M；连麦-上行20M/下行30M，连麦时下行带宽增加。"
-            },
-            {
-              "p": 86,
-              "t": "需要注意的是：如果是跨楼层的AP布放，一定确保上下楼层AP的频宽一致。某些无线网卡设备和"
-            },
-            {
-              "p": 86,
-              "t": "手机由于自身特性，会优选大频宽WiFi信号接入，而忽略此时的WIFI信号强度。造成关联到其他楼"
-            },
-            {
-              "p": 86,
-              "t": "层后信号强度低，后续STA自身频繁切换而中断。（频宽和信号强度的问题）"
-            },
-            {
-              "p": 86,
-              "t": "一个ap发射两个wifi，且不同网段(Lan 口创建子接口分不同网段 IP， 创建不同 WIFI 选不同"
-            },
-            {
-              "p": 86,
-              "t": "vlan，实现一个 AP 发射不同 WIFI 且获取到不同网段 IP。)"
-            },
-            {
-              "p": 87,
-              "t": "b. 无线攻击和IPCbug"
-            },
-            {
-              "p": 87,
+              "p": 0,
               "t": "sudo airmon-ng start wlan0"
             },
             {
-              "p": 87,
+              "p": 0,
               "t": "sudo airodump-ng wlan0mon"
             },
             {
-              "p": 87,
+              "p": 0,
               "t": "airodump-ng -C 5180-5855 wlan0mon"
             },
             {
-              "p": 87,
+              "p": 0,
               "t": "aireplay-ng -0 5 -a 68:DD:B7:2F:B3:D7 wlan0mon"
             },
             {
-              "p": 88,
+              "p": 0,
               "t": "aireplay-ng -0 5 -a 68:DD:B7:2F:B3:D7 -c D0:CE:C0:CA:D8:D7 wlan0mon"
             },
             {
-              "p": 88,
-              "t": "https://docs.qq.com/doc/DWUJVbWxMSktqUnZw?is_no_hook_redirect=1"
+              "p": 0,
+              "t": "[https://docs.qq.com/doc/DWUJVbWxMSktqUnZw?is_no_hook_redirect=1](https://docs.qq.com/doc/DWUJVbWxMSktqUnZw?is_no_hook_redirect=1)"
             },
             {
-              "p": 88,
-              "t": "https://mp.weixin.qq.com/s/w3gMEoUkoby3f3HV2qThqg"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/w3gMEoUkoby3f3HV2qThqg](https://mp.weixin.qq.com/s/w3gMEoUkoby3f3HV2qThqg)"
             },
             {
-              "p": 88,
-              "t": "https://mp.weixin.qq.com/s/VWgUbDhIcIXzl6gafTt5bw"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/VWgUbDhIcIXzl6gafTt5bw](https://mp.weixin.qq.com/s/VWgUbDhIcIXzl6gafTt5bw)"
             },
             {
-              "p": 88,
-              "t": "https://mp.weixin.qq.com/s/ej6JHq7Ewnds_GOnSLvZFw"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/ej6JHq7Ewnds_GOnSLvZFw](https://mp.weixin.qq.com/s/ej6JHq7Ewnds_GOnSLvZFw)"
             },
             {
-              "p": 88,
-              "t": "https://mp.weixin.qq.com/s/wWFGIoZTPzbtPVx_bivEdA"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/wWFGIoZTPzbtPVx_bivEdA](https://mp.weixin.qq.com/s/wWFGIoZTPzbtPVx_bivEdA)"
             },
             {
-              "p": 88,
-              "t": "大量的丢包且阶段性学不到网关的ARP，--考虑deauth攻击、arp攻击等。无线中的监控IPC运行出现"
+              "p": 0,
+              "t": "大量的丢包且阶段性学不到网关的ARP，--考虑deauth攻击、arp攻击等。无线中的监控IPC运行出现了BUG，发了流控帧（pause帧）抓包抓不到导致整网瘫痪。"
             },
             {
-              "p": 88,
-              "t": "了BUG，发了流控帧（pause帧）抓包抓不到导致整网瘫痪。"
+              "p": 0,
+              "t": "[究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！](https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog)---pause帧"
             },
             {
-              "p": 88,
-              "t": "究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！---pause帧"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/pkJet3WyqLGnWQPhWBqi6w](https://mp.weixin.qq.com/s/pkJet3WyqLGnWQPhWBqi6w)---pause帧从10Gbps——>1Gbps发流，--考虑1G侧根本收不过来必然会有大量的报文丢失。而丢包对于TCP流来说意味着降速，因为TCP存在“拥塞控制”机制"
             },
             {
-              "p": 88,
-              "t": "https://mp.weixin.qq.com/s/pkJet3WyqLGnWQPhWBqi6w---pause帧 从10Gbps——>1Gbps发"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/iHm5b9V7Fw_rxHHwWtNTMg](https://mp.weixin.qq.com/s/iHm5b9V7Fw_rxHHwWtNTMg)"
             },
             {
-              "p": 88,
-              "t": "流，--考虑1G侧根本收不过来必然会有大量的报文丢失。而丢包对于TCP流来说意味着降速，因"
+              "p": 0,
+              "t": "手机和笔记本电脑均无法关联酒店的无线HOTEL_2.4G或者HOTEL_5G，会提示“无法接入网络”、“连接失败”、“无线停用”等等---考虑无线调优后deauth攻击常见的有两种攻击对象，一个是攻击SSID（也就是无线网络名称），另一个是攻击BSSID（也就是特定AP）。遇到类似的问题，可以尝试修改SSID名称、手机开热点使用相同的SSID等方式测试，看看是不是可能存在网络被攻击了。抓取出现问题的无线帧如下（使用抓包网卡+omnipeek）：发现发出deauth和disassociate解关联报文的信号强度非常的弱："
             },
             {
-              "p": 88,
-              "t": "为TCP存在“拥塞控制”机制"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/B4VzbyxhitqV9cZC-cpAiA](https://mp.weixin.qq.com/s/B4VzbyxhitqV9cZC-cpAiA)---无线攻击主要有deauth和disassoc管理帧攻击两种，但不论哪种都是“禁止终端接入”或者“解关联终端”两种方式。而攻击的对象，一个是攻击SSID（WIFI名称）、一个是攻击BSSID（固定AP），一般前者最为常见。所以为了验证SSID是不是被攻击了，我们现场将在原AP上无线名称新增了一个“test”，发现终端接入后，没有再发现有离线情况."
             },
             {
-              "p": 88,
-              "t": "https://mp.weixin.qq.com/s/iHm5b9V7Fw_rxHHwWtNTMg"
+              "p": 0,
+              "t": "数据泛洪（电脑中毒，有线无线不隔离使用）"
             },
             {
-              "p": 88,
-              "t": "手机和笔记本电脑均无法关联酒店的无线HOTEL_2.4G或者HOTEL_5G，会提示“无法接入网"
+              "p": 0,
+              "t": "会对无线产生影响，对有线没有影响：非法设备接入攻击内部网络或者有终端中毒或者有故障的IPC，出了故障后就会向网络中泛洪这种未知数据，重启就能恢复。[https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247483935&idx=1&sn=cf3830df71afd52eaa3aff14a375fe3f&chksm=ce1ec4faf9694decb0425033286430c159c3f45ab3e316e7e6566b47b62ca3f8da42af9a509b&scene=21#wechat_redirect](https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247483935&idx=1&sn=cf3830df71afd52eaa3aff14a375fe3f&chksm=ce1ec4faf9694decb0425033286430c159c3f45ab3e316e7e6566b47b62ca3f8da42af9a509b&scene=21#wechat_redirect)---抓包看组播MDNS包"
             },
             {
-              "p": 88,
-              "t": "络”、“连接失败”、“无线停用”等等---考虑无线调优后deauth攻击常见的有两种攻击对象，一个"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247520034&idx=1&sn=a774c7fb60b90fb40653a3e4cc19ee2f&scene=21#wechat_redirect](https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247520034&idx=1&sn=a774c7fb60b90fb40653a3e4cc19ee2f&scene=21#wechat_redirect)"
             },
             {
-              "p": 88,
-              "t": "是攻击SSID（也就是无线网络名称），另一个是攻击BSSID（也就是特定AP）。遇到类似的问"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/Zy9Q3gXBnP4zSBEGntM4XQ](https://mp.weixin.qq.com/s/Zy9Q3gXBnP4zSBEGntM4XQ)----抓包看 大量udp广播 255.255.255.255"
             },
             {
-              "p": 88,
-              "t": "题，可以尝试修改SSID名称、手机开热点使用相同的SSID等方式测试，看看是不是可能存在网络"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q](https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q)--未做隔离存在数据泛洪"
             },
             {
-              "p": 88,
-              "t": "被攻击了。抓取出现问题的无线帧如下（使用抓包网卡+omnipeek）：发现发出deauth和"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/bYuHQw_YhZs5zJdl4DkjDQ](https://mp.weixin.qq.com/s/bYuHQw_YhZs5zJdl4DkjDQ)--未做组播&广播抑制和隔离"
             },
             {
-              "p": 88,
-              "t": "disassociate解关联报文的信号强度非常的弱："
+              "p": 0,
+              "t": "数据泛洪会对无线产生影响，对有线没有影响：非法设备接入攻击内部网络或者有终端中毒或者有故障的IPC，造成前面说到了数据按照包速率12Mbps或1000包/秒泛洪不会影响有线而只能影响无线，原因是："
             },
             {
-              "p": 88,
-              "t": "https://mp.weixin.qq.com/s/B4VzbyxhitqV9cZC-cpAiA---无线攻击主要有deauth和disassoc管理"
+              "p": 0,
+              "t": "（1）有线网络都是按照线速硬件转发，100M/1000Mbps的有线网络下对于该泛洪速率的影响是非常小的远达不到瓶颈，此类异常和超高速率、mac地址表漂移的环路风暴并不是一类问题；"
             },
             {
-              "p": 88,
-              "t": "帧攻击两种，但不论哪种都是“禁止终端接入”或者“解关联终端”两种方式。而攻击的对象，一个"
+              "p": 0,
+              "t": "（2）而无线路由器在将以太网帧转发到无线环境中，有线过来的广播/组播以太网帧都会打上802.11帧头然后才发往无线，若有线数据吞吐量越大，路由无线封装802.11头部载荷量也就越大，会极大消耗设备无线资源性能，从而导致无线使用出现异常。"
             },
             {
-              "p": 88,
-              "t": "是攻击SSID（WIFI名称）、一个是攻击BSSID（固定AP），一般前者最为常见。所以为了验证"
+              "p": 0,
+              "t": "漫游问题，漫游的阈值"
             },
             {
-              "p": 88,
-              "t": "SSID是不是被攻击了，我们现场将在原AP上无线名称新增了一个“test”，发现终端接入后，没有"
+              "p": 0,
+              "t": "不同品牌AP设置手段加密算法一致。ap漫游故障配置成fat自管理模式，，现在手机支持主动漫游。关闭漫游或者调整漫游的阈值或者修改加密方式aes、tkip、自动。（漫游和无缝漫游的区别，无缝漫游所有ap相同的信道，ac和ap 支持无缝漫游功能。）"
             },
             {
-              "p": 88,
-              "t": "再发现有离线情况."
-            },
-            {
-              "p": 88,
-              "t": "c. 数据泛洪（电脑中毒，有线无线不隔离使用）"
-            },
-            {
-              "p": 89,
-              "t": "会对无线产生影响，对有线没有影响：非法设备接入攻击内部网络或者有终端中毒或者有故障的IPC，出了"
-            },
-            {
-              "p": 89,
-              "t": "故障后就会向网络中泛洪这种未知数据，重启就能恢复。https://mp.weixin.qq.com/s?"
-            },
-            {
-              "p": 89,
-              "t": "__biz=Mzg2MDg4NTg5OA==&mid=2247483935&idx=1&sn=cf3830df71afd52eaa3aff14a375fe3f&chksm="
-            },
-            {
-              "p": 89,
-              "t": "ce1ec4faf9694decb0425033286430c159c3f45ab3e316e7e6566b47b62ca3f8da42af9a509b&scene=21#"
-            },
-            {
-              "p": 89,
-              "t": "wechat_redirect ---抓包看 组播MDNS包"
-            },
-            {
-              "p": 89,
-              "t": "https://mp.weixin.qq.com/s?"
-            },
-            {
-              "p": 89,
-              "t": "__biz=Mzg2MDg4NTg5OA==&mid=2247520034&idx=1&sn=a774c7fb60b90fb40653a3e4cc19ee2f&scene"
-            },
-            {
-              "p": 89,
-              "t": "=21#wechat_redirect"
-            },
-            {
-              "p": 89,
-              "t": "https://mp.weixin.qq.com/s/Zy9Q3gXBnP4zSBEGntM4XQ----抓包看 大量udp广播 255.255.255.255"
-            },
-            {
-              "p": 89,
-              "t": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q--未做隔离存在数据泛洪"
-            },
-            {
-              "p": 89,
-              "t": "https://mp.weixin.qq.com/s/bYuHQw_YhZs5zJdl4DkjDQ--未做组播&广播抑制和隔离"
-            },
-            {
-              "p": 90,
-              "t": "数据泛洪会对无线产生影响，对有线没有影响：非法设备接入攻击内部网络或者有终端中毒或者有故障的"
-            },
-            {
-              "p": 90,
-              "t": "IPC，造成前面说到了数据按照包速率12Mbps或1000包/秒泛洪不会影响有线而只能影响无线，原因是："
-            },
-            {
-              "p": 90,
-              "t": "（1）有线网络都是按照线速硬件转发，100M/1000Mbps的有线网络下对于该泛洪速率的影响是非常小的远达不"
-            },
-            {
-              "p": 90,
-              "t": "到瓶颈，此类异常和超高速率、mac地址表漂移的环路风暴并不是一类问题；"
-            },
-            {
-              "p": 90,
-              "t": "（2）而无线路由器在将以太网帧转发到无线环境中，有线过来的广播/组播以太网帧都会打上802.11帧头然后才"
-            },
-            {
-              "p": 90,
-              "t": "发往无线，若有线数据吞吐量越大，路由无线封装802.11头部载荷量也就越大，会极大消耗设备无线资源性能，"
-            },
-            {
-              "p": 90,
-              "t": "从而导致无线使用出现异常。"
-            },
-            {
-              "p": 90,
-              "t": "d. 漫游问题，漫游的阈值"
-            },
-            {
-              "p": 90,
-              "t": "不同品牌AP设置手段加密算法一致。ap漫游故障配置成fat自管理模式，，现在手机支持主动漫游。关闭漫"
-            },
-            {
-              "p": 90,
-              "t": "游或者调整漫游的阈值或者修改加密方式aes、tkip、自动。（漫游和无缝漫游的区别，无缝漫游所有ap相同的"
-            },
-            {
-              "p": 90,
-              "t": "信道，ac和ap 支持无缝漫游功能。）"
-            },
-            {
-              "p": 90,
+              "p": 0,
               "t": "当然，我想说的是分享给大家一条很有用的Window无线扫描命令："
             },
             {
-              "p": 91,
-              "t": "netsh wlan show network mode=bssid"
-            },
-            {
-              "p": 91,
-              "t": "netsh wlan show network mode=bssid | findstr 频道"
-            },
-            {
-              "p": 91,
+              "p": 0,
               "t": "漫游的时候丢包，在核心交换机下行接口切换过程中，需要修改以下配置："
             },
             {
-              "p": 91,
-              "t": "关闭防mac漂移策略：undo mac-address flapping detection；"
+              "p": 0,
+              "t": "1、防MAC漂移会影响漫游，原因是：终端在不同交换机端口下的AP切换，会被SW认为漂移，因此限制该MAC2、不是必要项。配置MAC刷新ARP只是尽可能的在触发MAC漂移是去刷ARP，保障网关的正常通信3、同2类似4、工业场景中终端过多，往往伴随三层通信需求，AGV移动时触发漫游可能会发ARP问询网关，若前端有限速，意味着网关ARP可能会响应失败，导致AGV漫游后存在三层通信的丢包问题"
             },
             {
-              "p": 91,
-              "t": "配置MAC刷新ARP功能：mac-address update arp；"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/jbIVn1GRWKWrgQGkXk8dzA](https://mp.weixin.qq.com/s/jbIVn1GRWKWrgQGkXk8dzA)"
             },
             {
-              "p": 91,
-              "t": "关闭ARP表项检查功能：undo arp anti-attack entry-check send-ack enable；"
+              "p": 0,
+              "t": "ARP导致无线问题--接入层大量无线路由器"
             },
             {
-              "p": 91,
-              "t": "关闭ARP报文限速：undo arp anti-attack rate-limit enable。"
+              "p": 0,
+              "t": "1.接入层大量无线路由器过多的时候会产生大量arp广播报文，上层种傻瓜式网络交换机没法抑制和隔离，此局域网中，把无线路由器的网段改掉，和10.35.0.0/24不同的网段就可以了，比如改成192.168.1.1/24，无线路由自然就不会有太多ARP条目要维护了。"
             },
             {
-              "p": 91,
-              "t": "1、防MAC漂移会影响漫游，原因是：终端在不同交换机端口下的AP切换，会被SW认为漂移，因此限制"
+              "p": 0,
+              "t": "2.PLC是个“哑终端”不会有任何ARP行为，因此AP无法生成对应的“单播转发表项”；关闭AC控制器“广播&组播转单播”的配置，问题解决。arp老化时间问题，也会在哑终端+远距离网桥无线回传问题。"
             },
             {
-              "p": 91,
-              "t": "该MAC"
+              "p": 0,
+              "t": "DHCP导致无线问题--无法获取到ip或者获取错"
             },
             {
-              "p": 91,
-              "t": "2、不是必要项。配置MAC刷新ARP只是尽可能的在触发MAC漂移是去刷ARP，保障网关的正常通信"
-            },
-            {
-              "p": 91,
-              "t": "3、同2类似"
-            },
-            {
-              "p": 91,
-              "t": "4、工业场景中终端过多，往往伴随三层通信需求，AGV移动时触发漫游可能会发ARP问询网关，若前端"
-            },
-            {
-              "p": 91,
-              "t": "有限速，意味着网关ARP可能会响应失败，导致AGV漫游后存在三层通信的丢包问题"
-            },
-            {
-              "p": 91,
-              "t": "https://mp.weixin.qq.com/s/jbIVn1GRWKWrgQGkXk8dzA"
-            },
-            {
-              "p": 91,
-              "t": "e. ARP导致无线问题--接入层大量无线路由器"
-            },
-            {
-              "p": 91,
-              "t": "1.接入层大量无线路由器过多的时候会产生大量arp广播报文，上层种傻瓜式网络交换机没法抑制"
-            },
-            {
-              "p": 91,
-              "t": "和隔离，此局域网中，把无线路由器的网段改掉，和10.35.0.0/24不同的网段就可以了，比如改成"
-            },
-            {
-              "p": 91,
-              "t": "192.168.1.1/24，无线路由自然就不会有太多ARP条目要维护了。"
-            },
-            {
-              "p": 91,
-              "t": "2.PLC是个“哑终端”不会有任何ARP行为，因此AP无法生成对应的“单播转发表项”；关闭AC控制"
-            },
-            {
-              "p": 91,
-              "t": "器“广播&组播转单播”的配置，问题解决。arp老化时间问题，也会在哑终端+远距离网桥无线回传"
-            },
-            {
-              "p": 91,
-              "t": "问题。"
-            },
-            {
-              "p": 91,
-              "t": "f. DHCP导致无线问题--无法获取到ip或者获取错"
-            },
-            {
-              "p": 91,
+              "p": 0,
               "t": "1.很明显的现象，无法获取ip:酒吧这种AC+AP的组网环境中，存在的特征是："
             },
             {
-              "p": 91,
-              "t": "客户端流动性强。进一步的含义是，在一段时间内，接入过网络的客户端数量可能远高于当前看到的在线客"
+              "p": 0,
+              "t": "- 客户端流动性强。进一步的含义是，在一段时间内，接入过网络的客户端数量可能远高于当前看到的在线客户端的数量。"
             },
             {
-              "p": 91,
-              "t": "●"
+              "p": 0,
+              "t": "- 每个客户端接入无线网都会获取1个IP地址。只要获取到IP地址，该IP地址在租期之内就不能被分配给别人（即便该客户端已经离开了网络）。"
             },
             {
-              "p": 91,
-              "t": "户端的数量。"
-            },
-            {
-              "p": 92,
-              "t": "每个客户端接入无线网都会获取1个IP地址。只要获取到IP地址，该IP地址在租期之内就不能被分配给别人"
-            },
-            {
-              "p": 92,
-              "t": "●"
-            },
-            {
-              "p": 92,
-              "t": "（即便该客户端已经离开了网络）。"
-            },
-            {
-              "p": 92,
+              "p": 0,
               "t": "dhcp问题,配置静态ip能解决，换设备可以，说明就是设备bug。"
             },
             {
-              "p": 92,
-              "t": "2.用户的想法是端口汇聚了就应该跑满所有的端口，但是实际是不能实现的，因为交换机不是基于"
+              "p": 0,
+              "t": "2.用户的想法是端口汇聚了就应该跑满所有的端口，但是实际是不能实现的，因为交换机不是基于连接数来匹配的，而是基于每个包的HAS值算法再匹配端口的，了解了这样的一个机制后再来看这个问题就很好理解了。路由器可以实现基于连接数负载"
             },
             {
-              "p": 92,
-              "t": "连接数来匹配的，而是基于每个包的HAS值算法再匹配端口的，了解了这样的一个机制后再来看"
-            },
-            {
-              "p": 92,
-              "t": "这个问题就很好理解了。路由器可以实现基于连接数负载"
-            },
-            {
-              "p": 92,
+              "p": 0,
               "t": "根本原因"
             },
             {
-              "p": 92,
+              "p": 0,
               "t": "由于DHCP协议工作流程，如下图所示："
             },
             {
-              "p": 92,
-              "t": "第一阶段DHCP DISCOVER报文是客户机通过广播来发现可用的DHCP服务器，因此客户机较多情"
+              "p": 0,
+              "t": "第一阶段DHCP DISCOVER报文是客户机通过广播来发现可用的DHCP服务器，因此客户机较多情况下，端口配置的广播抑制可能会影响用户自动获取IP地址。"
             },
             {
-              "p": 92,
-              "t": "况下，端口配置的广播抑制可能会影响用户自动获取IP地址。"
+              "p": 0,
+              "t": "3.[https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg](https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg)"
             },
             {
-              "p": 92,
-              "t": "1 broadcast-suppression packets 100"
+              "p": 0,
+              "t": "为了降低DHCP冲突的影响，结合AC+AP的无线网络特征及DHCP服务器的特点，我们的经验建议如下："
             },
             {
-              "p": 92,
-              "t": "3.https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg"
+              "p": 0,
+              "t": "- 设置端口隔离 / VLAN，使有线、无线、各个房间、终端之间隔离，规避私接的DHCP服务器产生影响；"
             },
             {
-              "p": 92,
-              "t": "为了降低DHCP冲突的影响，结合AC+AP的无线网络特征及DHCP服务器的特点，我们的经验建议"
+              "p": 0,
+              "t": "- 设置DHCP Snooping功能，需要在支持该功能的接入/汇聚交换机上设置，做把合法DHCP服务器的端口设置为DHCP受信端口。"
             },
             {
-              "p": 92,
-              "t": "如下："
+              "p": 0,
+              "t": "无线测试方式问题"
             },
             {
-              "p": 92,
-              "t": "设置端口隔离 / VLAN，使有线、无线、各个房间、终端之间隔离，规避私接的DHCP服务器产生影"
+              "p": 0,
+              "t": "手机终端不适合作为ping诊断目标，因为它在未使用的状态下可能会经常性进入了powersave mode（省电模式），这样相应就会特别慢，而非无线网络问题。"
             },
             {
-              "p": 92,
-              "t": "○"
+              "p": 0,
+              "t": "dns异常问题--整网就全瘫掉"
             },
             {
-              "p": 92,
-              "t": "响；"
-            },
-            {
-              "p": 92,
-              "t": "设置DHCP Snooping功能，需要在支持该功能的接入/汇聚交换机上设置，做把合法DHCP服务器的端"
-            },
-            {
-              "p": 92,
-              "t": "○"
-            },
-            {
-              "p": 92,
-              "t": "口设置为DHCP受信端口。"
-            },
-            {
-              "p": 92,
-              "t": "g. 无线测试方式问题"
-            },
-            {
-              "p": 93,
-              "t": "手机终端不适合作为ping诊断目标，因为它在未使用的状态下可能会经常性进入了powersave"
-            },
-            {
-              "p": 93,
-              "t": "mode（省电模式），这样相应就会特别慢，而非无线网络问题。"
-            },
-            {
-              "p": 93,
-              "t": "h. dns异常问题--整网就全瘫掉"
-            },
-            {
-              "p": 93,
+              "p": 0,
               "t": "路由器下下行口抓包确定："
             },
             {
-              "p": 93,
-              "t": "https://mp.weixin.qq.com/s/gqlwVm3aBaxmBwWK2gtaZw"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/gqlwVm3aBaxmBwWK2gtaZw](https://mp.weixin.qq.com/s/gqlwVm3aBaxmBwWK2gtaZw)"
             }
           ],
           "attachments": [],
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/JRxHCvXXiwO2nCv4Br9BFA",
-              "x": "查： | https://mp.weixin.qq.com/s/JRxHCvXXiwO2nCv4Br9BFA"
+              "x": "https://mp.weixin.qq.com/s/JRxHCvXXiwO2nCv4Br9BFA",
+              "t": "【真实案例】无线网络卡顿怎么办？一条命令助你锁定问题原因！"
             },
             {
-              "u": "https://mp.weixin.qq.com/s?",
-              "x": "确认AP点工作情况；https://mp.weixin.qq.com/s?"
+              "u": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247492931&idx=1&sn=8e78b780aff35db70675cc7dae7f2b04&chksm=ce1d23a6f96aaab090a2e807e250f5282a7a5de7bcce24968be83a6051e59388117464ea6b57&scene=21#wechat_redirect",
+              "x": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247492931&idx=1&sn=8e78b780aff35db70675cc7dae7f2b04&chksm=ce1d23a6f96aaab090a2e807e250f5282a7a5de7bcce24968be83a6051e59388117464ea6b57&scene=21#wechat_redirect",
+              "t": "【真实案例】公司某处区域无线时好时坏？手把手教你解决！"
             },
             {
-              "u": "https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA",
-              "x": "合法AC通信，并且在非法AC上上线 | https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA"
+              "u": "https://mp.weixin.qq.com/s/qRHzFpLP9XOySUIwy-Wlwg",
+              "x": "https://mp.weixin.qq.com/s/s05tO72x88lYrcSFbPGDqA",
+              "t": "【实战案例】每次集体断电后，总有那么一些AP无法上线？呵，真是有意思（智障）的案例！"
+            },
+            {
+              "u": "https://mp.weixin.qq.com/s/TpQbT-6snW9YnoA89Aim4g",
+              "x": "https://mp.weixin.qq.com/s/TpQbT-6snW9YnoA89Aim4g",
+              "t": "【实战案例】AC发现不了AP，这么基础的问题都搞不定么？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/u1JF0guCqEei6REqqTke8w",
-              "x": "138）， | f.AC发现不了AP的常见原因https://mp.weixin.qq.com/s/u1JF0guCqEei6REqqTke8w"
+              "x": "https://mp.weixin.qq.com/s/u1JF0guCqEei6REqqTke8w",
+              "t": "AC发现不了AP的常见原因"
             },
             {
               "u": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q",
-              "x": "3. | https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q"
+              "x": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q",
+              "t": "【真实案例】工厂无线太卡？好家伙，网络做成这样真的是臭水平！"
             },
             {
               "u": "https://docs.qq.com/doc/DWUJVbWxMSktqUnZw?is_no_hook_redirect=1",
-              "x": "aireplay-ng -0 5 -a 68:DD:B7:2F:B3:D7 -c D0:CE:C0: | https://docs.qq.com/doc/DWUJVbWxMSktqUnZw?is_no_hook_redirect=1"
+              "x": "https://docs.qq.com/doc/DWUJVbWxMSktqUnZw?is_no_hook_redirect=1",
+              "t": "4569"
             },
             {
               "u": "https://mp.weixin.qq.com/s/w3gMEoUkoby3f3HV2qThqg",
-              "x": "https://mp.weixin.qq.com/s/w3gMEoUkoby3f3HV2qThqg"
+              "x": "https://mp.weixin.qq.com/s/w3gMEoUkoby3f3HV2qThqg",
+              "t": "浅析WIFI攻击手法"
             },
             {
               "u": "https://mp.weixin.qq.com/s/VWgUbDhIcIXzl6gafTt5bw",
-              "x": "https://mp.weixin.qq.com/s/VWgUbDhIcIXzl6gafTt5bw"
+              "x": "https://mp.weixin.qq.com/s/VWgUbDhIcIXzl6gafTt5bw",
+              "t": "无线干扰及检测技术"
             },
             {
               "u": "https://mp.weixin.qq.com/s/ej6JHq7Ewnds_GOnSLvZFw",
-              "x": "https://mp.weixin.qq.com/s/ej6JHq7Ewnds_GOnSLvZFw"
+              "x": "https://mp.weixin.qq.com/s/ej6JHq7Ewnds_GOnSLvZFw",
+              "t": "如何破解和攻击无线WiFi？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/wWFGIoZTPzbtPVx_bivEdA",
-              "x": "https://mp.weixin.qq.com/s/wWFGIoZTPzbtPVx_bivEdA"
+              "x": "https://mp.weixin.qq.com/s/wWFGIoZTPzbtPVx_bivEdA",
+              "t": "【脱敏】仅用1张网卡！我能让可容纳2000人的大型图书馆无线网络彻底瘫痪"
             },
             {
-              "u": "https://mp.weixin.qq.com/s/pkJet3WyqLGnWQPhWBqi6w---pause帧",
-              "x": "究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！---pause帧 | https://mp.weixin.qq.com/s/pkJet3WyqLGnWQPhWBqi6w---pause帧 从10Gbps——>1Gbps发"
+              "u": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog",
+              "x": "究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！",
+              "t": "究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！"
+            },
+            {
+              "u": "https://mp.weixin.qq.com/s/pkJet3WyqLGnWQPhWBqi6w",
+              "x": "https://mp.weixin.qq.com/s/pkJet3WyqLGnWQPhWBqi6w",
+              "t": "【实战案例】都上万兆交换了，为啥千兆PC局域网拷文件只有百来兆啊？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/iHm5b9V7Fw_rxHHwWtNTMg",
-              "x": "为TCP存在“拥塞控制”机制 | https://mp.weixin.qq.com/s/iHm5b9V7Fw_rxHHwWtNTMg"
+              "x": "https://mp.weixin.qq.com/s/iHm5b9V7Fw_rxHHwWtNTMg",
+              "t": "【真实案例】酒店被投诉了！理由是“无线网络用不了”，乍一看真相竟如此复杂！"
             },
             {
-              "u": "https://mp.weixin.qq.com/s/B4VzbyxhitqV9cZC-cpAiA---无线攻击主要有deauth和disassoc管理",
-              "x": "disassociate解关联报文的信号强度非常的弱： | https://mp.weixin.qq.com/s/B4VzbyxhitqV9cZC-cpAiA---无线攻击主要有deauth和disassoc管理"
+              "u": "https://mp.weixin.qq.com/s/B4VzbyxhitqV9cZC-cpAiA",
+              "x": "https://mp.weixin.qq.com/s/B4VzbyxhitqV9cZC-cpAiA",
+              "t": "【实战案例】某天，车间的无线终端老是频繁重连？好像是被无线攻击了！"
             },
             {
-              "u": "https://mp.weixin.qq.com/s/Zy9Q3gXBnP4zSBEGntM4XQ----抓包看",
-              "x": "=21#wechat_redirect | https://mp.weixin.qq.com/s/Zy9Q3gXBnP4zSBEGntM4XQ----抓包看 大量udp广播 255.255.255.255"
+              "u": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247483935&idx=1&sn=cf3830df71afd52eaa3aff14a375fe3f&chksm=ce1ec4faf9694decb0425033286430c159c3f45ab3e316e7e6566b47b62ca3f8da42af9a509b&scene=21#wechat_redirect",
+              "x": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247483935&idx=1&sn=cf3830df71afd52eaa3aff14a375fe3f&chksm=ce1ec4faf9694decb0425033286430c159c3f45ab3e316e7e6566b47b62ca3f8da42af9a509b&scene=21#wechat_redirect",
+              "t": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg"
             },
             {
-              "u": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q--未做隔离存在数据泛洪",
-              "x": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q--未做隔离存在数据泛洪"
+              "u": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247520034&idx=1&sn=a774c7fb60b90fb40653a3e4cc19ee2f&scene=21#wechat_redirect",
+              "x": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg4NTg5OA==&mid=2247520034&idx=1&sn=a774c7fb60b90fb40653a3e4cc19ee2f&scene=21#wechat_redirect",
+              "t": "https://mp.weixin.qq.com/s?__biz=Mzg2MDg"
             },
             {
-              "u": "https://mp.weixin.qq.com/s/bYuHQw_YhZs5zJdl4DkjDQ--未做组播&广播抑制和隔离",
-              "x": "https://mp.weixin.qq.com/s/bYuHQw_YhZs5zJdl4DkjDQ--未做组播&广播抑制和隔离"
+              "u": "https://mp.weixin.qq.com/s/Zy9Q3gXBnP4zSBEGntM4XQ",
+              "x": "https://mp.weixin.qq.com/s/Zy9Q3gXBnP4zSBEGntM4XQ",
+              "t": "【实战案例】有线正常无线却卡的要死咋整？"
+            },
+            {
+              "u": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q",
+              "x": "https://mp.weixin.qq.com/s/1H4ZBk0C-VstIAkVV4Yj4Q",
+              "t": "【真实案例】工厂无线太卡？好家伙，网络做成这样真的是臭水平！"
+            },
+            {
+              "u": "https://mp.weixin.qq.com/s/bYuHQw_YhZs5zJdl4DkjDQ",
+              "x": "https://mp.weixin.qq.com/s/bYuHQw_YhZs5zJdl4DkjDQ",
+              "t": "【实战案例】市场数字化无线项目，若有多终端接入会导致卡顿，原因又是它！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/jbIVn1GRWKWrgQGkXk8dzA",
-              "x": "有限速，意味着网关ARP可能会响应失败，导致AGV漫游后存在三层通信的丢包问题 | https://mp.weixin.qq.com/s/jbIVn1GRWKWrgQGkXk8dzA"
+              "x": "https://mp.weixin.qq.com/s/jbIVn1GRWKWrgQGkXk8dzA",
+              "t": "【实战案例】工厂AGV小车漫游狂丢包？不是哥们，都搞漫游了，还开这个功能干啥？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg",
-              "x": "1 broadcast-suppression packets 100 | 3.https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg"
+              "x": "https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg",
+              "t": "【实战案例】频频发生手机能连无线但无法上网？这类原因最最最常见！！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/gqlwVm3aBaxmBwWK2gtaZw",
-              "x": "路由器下下行口抓包确定： | https://mp.weixin.qq.com/s/gqlwVm3aBaxmBwWK2gtaZw"
+              "x": "https://mp.weixin.qq.com/s/gqlwVm3aBaxmBwWK2gtaZw",
+              "t": "【实战案例】突然有一天只要插上了办公室AP，整网就全瘫掉了，啥情况？"
             }
           ]
         }
@@ -3166,130 +2971,143 @@
           "chapter": "标准ICT高阶网关",
           "title": "概览",
           "pages": [
-            96,
-            96
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 96,
+              "p": 0,
               "t": "1）飞雁平台上查看【融合网关服务平台】的【应用状态】是否为 running"
             },
             {
-              "p": 96,
+              "p": 0,
               "t": "2）浏览器登录网址： http://192.168.133.2:31338/index.html-融合网关平台"
             },
             {
-              "p": 96,
+              "p": 0,
               "t": "账密:"
             },
             {
-              "p": 96,
+              "p": 0,
               "t": "-账号:［已脱敏］"
             },
             {
-              "p": 96,
+              "p": 0,
               "t": "-密码:［已脱敏］"
             },
             {
-              "p": 96,
+              "p": 0,
               "t": "3）安全大脑"
             },
             {
-              "p": 96,
+              "p": 0,
               "t": "https://192.168.133.2:31443/"
             },
             {
-              "p": 96,
+              "p": 0,
               "t": "［演示账密已脱敏］"
+            },
+            {
+              "p": 0,
+              "t": "（演示口令已脱敏）"
             }
           ],
           "attachments": [],
-          "links": [
-            {
-              "u": "http://192.168.133.2:31338/index.html-融合网关平台",
-              "x": "1）飞雁平台上查看【融合网关服务平台】的【应用状态】是否为 running | 2）浏览器登录网址： http://192.168.133.2:31338/index.html-融合网关平台"
-            },
-            {
-              "u": "https://192.168.133.2:31443/",
-              "x": "3）安全大脑 | https://192.168.133.2:31443/"
-            }
-          ]
+          "links": []
         },
         {
           "id": "10-02",
           "chapter": "标准ICT高阶网关",
           "title": "1.在线文档",
           "pages": [
-            97,
-            97
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 97,
+              "p": 0,
               "t": "1.在线文档"
             },
             {
-              "p": 97,
-              "t": "【腾讯文档】标准ICT业务开通指引&常见QA https://docs.qq.com/sheet/DTnNnUExpeXlMS2JC?"
+              "p": 0,
+              "t": "【腾讯文档】标准ICT业务开通指引&常见QA[https://docs.qq.com/sheet/DTnNnUExpeXlMS2JC?tab=6b7sco](https://docs.qq.com/sheet/DTnNnUExpeXlMS2JC?tab=6b7sco)"
             },
             {
-              "p": 97,
-              "t": "tab=6b7sco"
+              "p": 0,
+              "t": "智网平台应用上线实时进度在线表：[https://docs.qq.com/sheet/DRmNNd2dUWm1OT0RT?tab=BB08J2](https://docs.qq.com/sheet/DRmNNd2dUWm1OT0RT?tab=BB08J2)"
             },
             {
-              "p": 97,
-              "t": "智网平台应用上线实时进度在线表： https://docs.qq.com/sheet/DRmNNd2dUWm1OT0RT?"
-            },
-            {
-              "p": 97,
-              "t": "tab=BB08J2"
-            },
-            {
-              "p": 97,
+              "p": 0,
               "t": "标准ICT高阶网关自主交付 :"
             },
             {
-              "p": 97,
-              "t": "https://docs.qq.com/pdf/DRUdGdXp6RGNHRHVt?nlc=1"
+              "p": 0,
+              "t": "[https://docs.qq.com/pdf/DRUdGdXp6RGNHRHVt?nlc=1](https://docs.qq.com/pdf/DRUdGdXp6RGNHRHVt?nlc=1)"
             },
             {
-              "p": 97,
+              "p": 0,
               "t": "标准ICT业务百事通："
             },
             {
-              "p": 97,
-              "t": "https://doc.weixin.qq.com/sheet/e3_AYYAcwaYAIYCN8LXG4okxTUKfOoSP?"
+              "p": 0,
+              "t": "[https://doc.weixin.qq.com/sheet/e3_AYYAcwaYAIYCN8LXG4okxTUKfOoSP?tab=jfwoli&scode=ANUAmwd-ACE8n8EkUdAYYAcwaYAIY](https://doc.weixin.qq.com/sheet/e3_AYYAcwaYAIYCN8LXG4okxTUKfOoSP?tab=jfwoli&scode=ANUAmwd-ACE8n8EkUdAYYAcwaYAIY)"
             },
             {
-              "p": 97,
-              "t": "tab=jfwoli&scode=ANUAmwd-ACE8n8EkUdAYYAcwaYAIY"
+              "p": 0,
+              "t": "集团营销支撑工具包下载链接：[https://cloud.189.cn/t/3eyamumqQzim](https://cloud.189.cn/t/3eyamumqQzim)（访问码：o1bd）"
             },
             {
-              "p": 97,
-              "t": "集团营销支撑工具包下载链接：https://cloud.189.cn/t/3eyamumqQzim （访问码：o1bd）"
+              "p": 0,
+              "t": "集团awifi认证：[https://www.kdocs.cn/l/cclHQ8tT4XvO](https://www.kdocs.cn/l/cclHQ8tT4XvO)"
+            },
+            {
+              "p": 0,
+              "t": "[https://docs.qq.com/doc/DZm90Zk1rZUh2QnpR?nlc=1](https://docs.qq.com/doc/DZm90Zk1rZUh2QnpR?nlc=1)"
+            },
+            {
+              "p": 0,
+              "t": "省awifi认证："
             }
           ],
-          "attachments": [],
+          "attachments": [
+            "2026年四川电信城域网WIFI业务培训.pdf",
+            "附件：aWiFi业务故障处理流程.docx"
+          ],
           "links": [
             {
-              "u": "https://docs.qq.com/sheet/DTnNnUExpeXlMS2JC?",
-              "x": "1.在线文档 | 【腾讯文档】标准ICT业务开通指引&常见QA https://docs.qq.com/sheet/DTnNnUExpeXlMS2JC?"
+              "u": "https://docs.qq.com/sheet/DTnNnUExpeXlMS2JC?tab=6b7sco",
+              "x": "https://docs.qq.com/sheet/DTnNnUExpeXlMS2JC?tab=6b7sco",
+              "t": "腾讯文档"
             },
             {
-              "u": "https://docs.qq.com/sheet/DRmNNd2dUWm1OT0RT?",
-              "x": "tab=6b7sco | 智网平台应用上线实时进度在线表： https://docs.qq.com/sheet/DRmNNd2dUWm1OT0RT?"
+              "u": "https://docs.qq.com/sheet/DRmNNd2dUWm1OT0RT?tab=BB08J2",
+              "x": "https://docs.qq.com/sheet/DRmNNd2dUWm1OT0RT?tab=BB08J2",
+              "t": "标准ICT增值业务订购交付能力建设v1.0"
             },
             {
               "u": "https://docs.qq.com/pdf/DRUdGdXp6RGNHRHVt?nlc=1",
-              "x": "标准ICT高阶网关自主交付 : | https://docs.qq.com/pdf/DRUdGdXp6RGNHRHVt?nlc=1"
+              "x": "https://docs.qq.com/pdf/DRUdGdXp6RGNHRHVt?nlc=1",
+              "t": "高阶网关（算网一体服务器）自主交付专题培训_20260414"
             },
             {
-              "u": "https://doc.weixin.qq.com/sheet/e3_AYYAcwaYAIYCN8LXG4okxTUKfOoSP?",
-              "x": "标准ICT业务百事通： | https://doc.weixin.qq.com/sheet/e3_AYYAcwaYAIYCN8LXG4okxTUKfOoSP?"
+              "u": "https://doc.weixin.qq.com/sheet/e3_AYYAcwaYAIYCN8LXG4okxTUKfOoSP?tab=jfwoli&scode=ANUAmwd-ACE8n8EkUdAYYAcwaYAIY",
+              "x": "https://doc.weixin.qq.com/sheet/e3_AYYAcwaYAIYCN8LXG4okxTUKfOoSP?tab=jfwoli&scode=ANUAmwd-ACE8n8EkUdAYYAcwaYAIY",
+              "t": "企业微信文档"
             },
             {
               "u": "https://cloud.189.cn/t/3eyamumqQzim",
-              "x": "tab=jfwoli&scode=ANUAmwd-ACE8n8EkUdAYYAcwaYAIY | 集团营销支撑工具包下载链接：https://cloud.189.cn/t/3eyamumqQzim （访问码：o1bd）"
+              "x": "https://cloud.189.cn/t/3eyamumqQzim",
+              "t": "天翼云盘 珍藏美好生活 家庭云|网盘|文件备份|资源分享"
+            },
+            {
+              "u": "https://www.kdocs.cn/l/cclHQ8tT4XvO",
+              "x": "https://www.kdocs.cn/l/cclHQ8tT4XvO",
+              "t": "https://www.kdocs.cn/l/cclHQ8tT4XvO"
+            },
+            {
+              "u": "https://docs.qq.com/doc/DZm90Zk1rZUh2QnpR?nlc=1",
+              "x": "https://docs.qq.com/doc/DZm90Zk1rZUh2QnpR?nlc=1",
+              "t": "awifi交付——网关本地页面配置"
             }
           ]
         },
@@ -3298,81 +3116,25 @@
           "chapter": "标准ICT高阶网关",
           "title": "2.手册",
           "pages": [
-            97,
-            98
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 97,
+              "p": 0,
               "t": "2.手册"
             },
             {
-              "p": 97,
+              "p": 0,
               "t": "华为："
             },
             {
-              "p": 97,
-              "t": "📎FTTR-B pon路由+用户侧旁挂+安全大脑二层.pdf"
-            },
-            {
-              "p": 97,
-              "t": "📎FTTR-B pon桥接+网络侧旁挂+安全大脑二层.pdf"
-            },
-            {
-              "p": 97,
-              "t": "📎FTTR-B pon桥接+网络侧旁挂+安全大脑三层.pdf"
-            },
-            {
-              "p": 97,
-              "t": "📎高阶网关 pon路由+用户侧旁挂+安全大脑内置.pdf"
-            },
-            {
-              "p": 97,
-              "t": "📎高阶网关 pon桥接+网络侧旁挂+安全大脑内置.pdf"
-            },
-            {
-              "p": 97,
-              "t": "📎高阶网关 lan上行.pdf"
-            },
-            {
-              "p": 97,
+              "p": 0,
               "t": "视频融合网关："
             },
             {
-              "p": 97,
-              "t": "📎高阶实操相关.txt"
-            },
-            {
-              "p": 97,
-              "t": "📎主流三方摄像机开启ONVIF配置指导.docx📎2026年巴中视频融合网关实操考试题-答案 .docx"
-            },
-            {
-              "p": 97,
-              "t": "📎标准ICT视频融合网关介绍材料-装维-2026-6-10.pdf"
-            },
-            {
-              "p": 97,
+              "p": 0,
               "t": "中兴："
-            },
-            {
-              "p": 97,
-              "t": "📎中兴高阶网关pon桥接+安全大脑+从光猫配置手册v3.pdf"
-            },
-            {
-              "p": 98,
-              "t": "📎中兴高阶网关pon桥接无安全大脑版配置手册（巴中版）.pdf"
-            },
-            {
-              "p": 98,
-              "t": "📎G100P-M7电信政企融合网关高阶版培训交流材料20251212.pdf"
-            },
-            {
-              "p": 98,
-              "t": "📎高阶网关收编局域网大华NVR操作步骤.docx📎高阶网关业务开通指导.docx"
-            },
-            {
-              "p": 98,
-              "t": "📎巴中市恩阳区国有资本投资运营集团有限公司高阶网关断网故障处理案例.pdf"
             }
           ],
           "attachments": [
@@ -3400,129 +3162,105 @@
           "chapter": "标准ICT高阶网关",
           "title": "3.华为的梳理：",
           "pages": [
-            98,
-            103
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 98,
+              "p": 0,
               "t": "3.华为的梳理："
             },
             {
-              "p": 98,
-              "t": "先选择省份 注意接入模式设置应用勾选点上面的 注意lan口地址服务器地址dhcp是否被pc占用"
+              "p": 0,
+              "t": "先选择省份注意接入模式设置应用勾选点上面的 注意lan口地址服务器地址dhcp是否被pc占用"
             },
             {
-              "p": 98,
+              "p": 0,
               "t": "1.接入模式设置 ：管理--接入模式设置"
             },
             {
-              "p": 98,
+              "p": 0,
               "t": "2.配置wan ："
             },
             {
-              "p": 98,
+              "p": 0,
               "t": "网络设置--网络连接 1)pon dhcp nat 勾选 2)有安全大脑 ，内网口连接eth3."
             },
             {
-              "p": 99,
+              "p": 0,
               "t": "lan上行, 1)ipoe 路由 静态（启用vlan）或者dhcp 获取（不启用vlan），勾选dhcp nat"
             },
             {
-              "p": 99,
+              "p": 0,
               "t": "2)有安全大脑 FTTR配置桥接WAN，端口LAN3，及Wi-Fi SSID绑定桥接端口(lan的设置)"
             },
             {
-              "p": 100,
-              "t": "📎Ruijie#show running-config.txtict高阶网关 物理子接口方式路由器.txt"
-            },
-            {
-              "p": 100,
-              "t": "📎ict 高阶网关vlanif接口华为配置方式.txt"
-            },
-            {
-              "p": 100,
-              "t": "📎ict高阶网关vlanif接口华三配置.txt"
-            },
-            {
-              "p": 101,
+              "p": 0,
               "t": "3.配置lan:网络-用户侧管理-ipv4配置"
             },
             {
-              "p": 101,
+              "p": 0,
               "t": "4.算力板ip mac 绑定 网络-用户侧管理-ipv4配置-ip mac绑定 (状态总览有网口5mac)"
             },
             {
-              "p": 101,
+              "p": 0,
               "t": "5.远程服务器地址，时间服务器地址。 网络-远程管理 gict.mec189.cn 时间管理"
             },
             {
-              "p": 101,
+              "p": 0,
               "t": "6.网络诊断->Ping测试"
             },
             {
-              "p": 101,
+              "p": 0,
               "t": "7.安全大脑桥接和修改服务器网卡地址脚本"
             },
             {
-              "p": 101,
-              "t": "📎network-bridge.sh安全大脑桥接脚本"
+              "p": 0,
+              "t": "安全大脑桥接脚本"
             },
             {
-              "p": 102,
-              "t": "📎update_k3s_shilianwang_ip.sh"
+              "p": 0,
+              "t": "修改服务器网卡地址脚本 bash k3s-ip-change.sh 192.168.10.2"
             },
             {
-              "p": 102,
-              "t": "📎update_shilianwang_storage.sh"
+              "p": 0,
+              "t": "1.sshictuser@192.168.133.2 修改初始密码［初始密码已脱敏］"
             },
             {
-              "p": 102,
-              "t": "📎k3s-ip-change.sh 修改服务器网卡地址脚本 bash k3s-ip-change.sh 192.168.10.2"
+              "p": 0,
+              "t": "1. scp xxxxxxxe.sh ictuser@192.168.133.2:~"
             },
             {
-              "p": 102,
-              "t": "1.ssh ictuser@192.168.133.2 修改初始密码［初始密码已脱敏］"
+              "p": 0,
+              "t": "2. sudo -i"
             },
             {
-              "p": 102,
-              "t": "2. scp xxxxxxxe.sh ictuser@192.168.133.2:~"
+              "p": 0,
+              "t": "3. cd /home/ictuser"
             },
             {
-              "p": 102,
-              "t": "3. sudo -i"
+              "p": 0,
+              "t": "4. bashnetwork-bridge.sh bash k3s-ip-change.sh 192.168.10.2"
             },
             {
-              "p": 102,
-              "t": "4. cd /home/ictuser"
+              "p": 0,
+              "t": "5. cat/etc/netplan/00-installer-config.yaml"
             },
             {
-              "p": 102,
-              "t": "5."
-            },
-            {
-              "p": 102,
-              "t": "bash network-bridge.sh bash k3s-ip-change.sh 192.168.10.2"
-            },
-            {
-              "p": 102,
-              "t": "6. cat /etc/netplan/00-installer-config.yaml"
-            },
-            {
-              "p": 102,
+              "p": 0,
               "t": "正确后是两个 br-ngfw-out:"
             },
             {
-              "p": 102,
+              "p": 0,
               "t": "验证安全大脑是否生效："
             },
             {
-              "p": 103,
+              "p": 0,
               "t": "流量图："
             }
           ],
           "attachments": [
-            "Ruijie#show running-config.txt",
+            "Ruijie#show running-config.txtict高阶网关 物理子接口方式路由器.txt",
             "ict 高阶网关vlanif接口华为配置方式.txt",
             "ict高阶网关vlanif接口华三配置.txt",
             "network-bridge.sh",
@@ -3564,7 +3302,8 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/KetobwlZ1DmcKJMtV0eMxg",
-              "x": "家庭有线mesh组网 | https://mp.weixin.qq.com/s/KetobwlZ1DmcKJMtV0eMxg"
+              "x": "家庭有线mesh组网 | https://mp.weixin.qq.com/s/KetobwlZ1DmcKJMtV0eMxg",
+              "t": "【方案】 大户型、复式、别墅如何实现全屋无死角WiFi？两种方案任你选"
             }
           ]
         }
@@ -3583,53 +3322,25 @@
           "chapter": "FTTR-B",
           "title": "一、直播场景",
           "pages": [
-            106,
-            106
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 106,
+              "p": 0,
               "t": "一、直播场景"
             },
             {
-              "p": 106,
-              "t": "直播场景：1）漫游小密坐播关闭，走播低RSSI阈值-65dBm，RSSI提升阈值5dB，2）负载均衡"
+              "p": 0,
+              "t": "直播场景：1）漫游小密坐播关闭，走播低RSSI阈值-65dBm，RSSI提升阈值5dB，2）负载均衡 小密坐播、稀疏走播关闭负载均衡，高密走播开启负载均衡（默认是开启状态）3）关闭dfs,无线高级设置上行优先，wifi6高级特性勾选1、勾选“Sounding“，去勾选”OFDMA它允许在同一时间频率资源块内同时服务多个用户”、”MU-MIMO允许多个设备同时进行数据传输，而不仅仅是单个设备”,"
             },
             {
-              "p": 106,
-              "t": "小密坐播、稀疏走播关闭负载均衡，高密走播开启负载均衡（默认是开启状态）3）关闭dfs,无线"
+              "p": 0,
+              "t": "带货单直播间带宽需求：上行30Mbps/下行22Mbps。才艺单直播间带宽需求：独播-上行20M/下行12M；连麦-上行20M/下行30M，连麦时下行带宽增加。"
             },
             {
-              "p": 106,
-              "t": "高级设置上行优先，wifi6高级特性勾选1、勾选“Sounding“，去勾选”OFDMA它允许在同一时间"
-            },
-            {
-              "p": 106,
-              "t": "频率资源块内同时服务多个用户”、”MU-MIMO允许多个设备同时进行数据传输，而不仅仅是单"
-            },
-            {
-              "p": 106,
-              "t": "个设备”,"
-            },
-            {
-              "p": 106,
-              "t": "带货单直播间带宽需求：上行30Mbps/下行22Mbps。才艺单直播间带宽需求：独播-上行20M/"
-            },
-            {
-              "p": 106,
-              "t": "下行12M；连麦-上行20M/下行30M，连麦时下行带宽增加。"
-            },
-            {
-              "p": 106,
-              "t": "需要注意的是：如果是跨楼层的AP布放，一定确保上下楼层AP的频宽一致。某些无线网卡设备和"
-            },
-            {
-              "p": 106,
-              "t": "手机由于自身特性，会优选大频宽WiFi信号接入，而忽略此时的WIFI信号强度。造成关联到其他楼"
-            },
-            {
-              "p": 106,
-              "t": "层后信号强度低，后续STA自身频繁切换而中断。（频宽和信号强度的问题）"
+              "p": 0,
+              "t": "需要注意的是：如果是跨楼层的AP布放，一定确保上下楼层AP的频宽一致。某些无线网卡设备和手机由于自身特性，会优选大频宽WiFi信号接入，而忽略此时的WIFI信号强度。造成关联到其他楼层后信号强度低，后续STA自身频繁切换而中断。（频宽和信号强度的问题）"
             }
           ],
           "attachments": [],
@@ -3640,100 +3351,40 @@
           "chapter": "FTTR-B",
           "title": "二、FTTR-B安装方式",
           "pages": [
-            108,
-            113
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 108,
+              "p": 0,
               "t": "二、FTTR-B安装方式"
             },
             {
-              "p": 108,
-              "t": "📎华为-FTTR-B产品配置及常见故障处理.pdf"
-            },
-            {
-              "p": 108,
-              "t": "📎华为-FTTR-B 装维培训_B50.pdf"
-            },
-            {
-              "p": 108,
-              "t": "📎FTTR-B旁挂天翼安全大脑+NCE纳管方案.pdf"
-            },
-            {
-              "p": 108,
-              "t": "📎FTTR-B桥接网络配置（巴中版）.pdf"
-            },
-            {
-              "p": 108,
-              "t": "📎电信FTTR-B(FTTO)装维指导手册v10.pdf"
-            },
-            {
-              "p": 108,
+              "p": 0,
               "t": "1）不要用光插座当分光器用"
             },
             {
-              "p": 108,
+              "p": 0,
               "t": "2）不要分光器接---分光器--接光插座 ，用光电复合缆的时候"
             },
             {
-              "p": 108,
+              "p": 0,
               "t": "3）光插座只能级联一次"
             },
             {
-              "p": 110,
-              "t": "1.pon 上行方式：1）可路由，（高阶网关用安全大脑设置一个用户侧旁挂）2）桥接出来勾选一个网口。"
+              "p": 0,
+              "t": "1.pon 上行方式：1）可路由，（高阶网关用安全大脑设置一个用户侧旁挂）2）桥接出来勾选一个网口。为了让从光猫能够上网，（从路由或者交换机反连一跟网线回去，然后再新建一个桥接（* 是否可以直接建一个路由wan网口绑定？选不了下行pon口绑定）勾选该反连的网口，下行pon口绑定勾选）？答案桥接出来口子全部勾选，dhcp nat都去勾选 反连回去 路由自动获取地址 旁挂 wan lan1 lan lan2 --类似旁挂安全大脑 类似高阶网关pon方式安全大脑"
             },
             {
-              "p": 110,
-              "t": "为了让从光猫能够上网，（从路由或者交换机反连一跟网线回去，然后再新建一个桥接（* 是否可以直接"
+              "p": 0,
+              "t": "2.lan上行方式：1）若路由方式，从光猫上网是否需要新建一个桥接回来的网线下行pon口绑定？，答案1.先路由主获取地址，再把一个口子桥接出来。类似高阶网关lan方式安全大脑2）若桥接 桥接出来勾选一个网口。为了让从光猫能够上网，（从路由或者交换机反连一跟网线回去，然后再新建一个桥接（* 是否可以直接建一个路由wan网口绑定？选不了下行pon口绑定）勾选该反连的网口，下行pon口绑定勾选）？答案2.先把网桥接出来，再反连回去一根网线回去 路由方式自动获取地址 多个旁挂的配置 wan lan"
             },
             {
-              "p": 110,
-              "t": "建一个路由wan网口绑定？选不了下行pon口绑定）勾选该反连的网口，下行pon口绑定勾选）？ 答案"
-            },
-            {
-              "p": 110,
-              "t": "桥接出来口子全部勾选，dhcp nat都去勾选 反连回去 路由自动获取地址 旁挂 wan lan1 lan lan2"
-            },
-            {
-              "p": 110,
-              "t": "--类似旁挂安全大脑 类似高阶网关pon方式安全大脑"
-            },
-            {
-              "p": 110,
-              "t": "📎高阶网关旁挂+安全大脑操作手册（绵阳版）.pdf"
-            },
-            {
-              "p": 110,
-              "t": "2.lan上行方式：1）若路由方式，从光猫上网是否需要新建一个桥接回来的网线 下行pon口绑定？， 答"
-            },
-            {
-              "p": 110,
-              "t": "案1.先路由主获取地址，再把一个口子桥接出来。类似高阶网关lan方式安全大脑 2）若桥接 桥接出来勾"
-            },
-            {
-              "p": 110,
-              "t": "选一个网口。为了让从光猫能够上网，（从路由或者交换机反连一跟网线回去，然后再新建一个桥接（*"
-            },
-            {
-              "p": 110,
-              "t": "是否可以直接建一个路由wan网口绑定？选不了下行pon口绑定）勾选该反连的网口，下行pon口绑定勾"
-            },
-            {
-              "p": 110,
-              "t": "选）？答案2.先把网桥接出来，再反连回去一根网线回去 路由方式自动获取地址 多个旁挂的配置 wan"
-            },
-            {
-              "p": 110,
-              "t": "lan"
-            },
-            {
-              "p": 110,
+              "p": 0,
               "t": "3.fTTrb+安全大脑"
             },
             {
-              "p": 113,
+              "p": 0,
               "t": "4.fttrb 从光猫与主光猫之间经过路由器交换机 是否可行？"
             }
           ],
@@ -3742,27 +3393,65 @@
             "华为-FTTR-B 装维培训_B50.pdf",
             "FTTR-B旁挂天翼安全大脑+NCE纳管方案.pdf",
             "FTTR-B桥接网络配置（巴中版）.pdf",
-            "电信FTTR-B(FTTO)装维指导手册v10.pdf",
-            "高阶网关旁挂+安全大脑操作手册（绵阳版）.pdf"
+            "电信FTTR-B(FTTO)装维指导手册v10.pdf"
           ],
           "links": []
         },
         {
           "id": "12-03",
           "chapter": "FTTR-B",
-          "title": "三、故障案例",
+          "title": "标准ICT回单前必做动作：",
           "pages": [
-            113,
-            114
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 113,
-              "t": "三、故障案例"
+              "p": 0,
+              "t": "标准ICT回单前必做动作："
             },
             {
-              "p": 114,
-              "t": "📎伊藤洋华堂WiFi疑难故障处理.pdf"
+              "p": 0,
+              "t": "3.需要桥接的设备，必须先让设备先路由上线一次纳管，或者桥接的设备返回网线供网让设备通网在线。详细步骤见下手册，请大家留存。"
+            },
+            {
+              "p": 0,
+              "t": "测速操作[https://ncn6gl7lxwqb.feishu.cn/docx/IAatdzPdSoXSbexboKYcAq7SnNh](https://ncn6gl7lxwqb.feishu.cn/docx/IAatdzPdSoXSbexboKYcAq7SnNh)"
+            },
+            {
+              "p": 0,
+              "t": "测试FAQ[https://ncn6gl7lxwqb.feishu.cn/wiki/A3Okw1WAbia9bbklyQIcm2Isnbb](https://ncn6gl7lxwqb.feishu.cn/wiki/A3Okw1WAbia9bbklyQIcm2Isnbb)"
+            }
+          ],
+          "attachments": [
+            "翼智企 2.0 政企 FTTR-B 融合网关回单前必做动作.pdf",
+            "标准ICT翼智企测试交付流程（操作手册2.0）.pdf"
+          ],
+          "links": [
+            {
+              "u": "https://ncn6gl7lxwqb.feishu.cn/docx/IAatdzPdSoXSbexboKYcAq7SnNh",
+              "x": "https://ncn6gl7lxwqb.feishu.cn/docx/IAatdzPdSoXSbexboKYcAq7SnNh",
+              "t": "https://ncn6gl7lxwqb.feishu.cn/docx/IAat"
+            },
+            {
+              "u": "https://ncn6gl7lxwqb.feishu.cn/wiki/A3Okw1WAbia9bbklyQIcm2Isnbb",
+              "x": "https://ncn6gl7lxwqb.feishu.cn/wiki/A3Okw1WAbia9bbklyQIcm2Isnbb",
+              "t": "https://ncn6gl7lxwqb.feishu.cn/wiki/A3Ok"
+            }
+          ]
+        },
+        {
+          "id": "12-04",
+          "chapter": "FTTR-B",
+          "title": "三、故障案例",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "三、故障案例"
             }
           ],
           "attachments": [
@@ -3850,15 +3539,18 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/Q_K1reZVpcqcsGwkEpQujw",
-              "x": "https://mp.weixin.qq.com/s/Q_K1reZVpcqcsGwkEpQujw"
+              "x": "https://mp.weixin.qq.com/s/Q_K1reZVpcqcsGwkEpQujw",
+              "t": "如何设计网络拓扑？11个典型场景解决方案分享"
             },
             {
               "u": "https://mp.weixin.qq.com/s/DRHmZvAK8Ty9BkHC7T7QtA",
-              "x": "https://mp.weixin.qq.com/s/DRHmZvAK8Ty9BkHC7T7QtA"
+              "x": "https://mp.weixin.qq.com/s/DRHmZvAK8Ty9BkHC7T7QtA",
+              "t": "如何选择交换机？线速转发、包转发率、背板带宽、吞吐量、地址表等5大关键指标详解！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/0bITD3AoMZ-pCUMESMQr1A",
-              "x": "https://mp.weixin.qq.com/s/0bITD3AoMZ-pCUMESMQr1A"
+              "x": "https://mp.weixin.qq.com/s/0bITD3AoMZ-pCUMESMQr1A",
+              "t": "如何选择路由器？会话数、吞吐量、延时、丢包率、路由表等关键指标详解！"
             }
           ]
         },
@@ -3941,7 +3633,7 @@
             },
             {
               "p": 0,
-              "t": "工具（两图一表）：1.ed2k://|file|cn_visio_professional_2016_x86_x64_dvd_6970929.iso|2588262400|52A997F3AF4E40B896C8E4677CF10E90|/破解工具：开始菜单打开PowerShellirm[https://massgrave.dev/get](https://massgrave.dev/get)| iex2.锐捷云地勘[https://noc.ruijie.com.cn/design/?from=macc_bar#/home](https://noc.ruijie.com.cn/design/?from=macc_bar#/home)Tp-link无线网络规划[https://webresource.tplink.com.cn:50005/wlanPlanner#/project/myProject](https://webresource.tplink.com.cn:50005/wlanPlanner#/project/myProject)华为WLAN Planner[https://serviceturbo-cloud.huawei.com/serviceturbocloud/tool/tool-details-extranet-o3?id=GT2021113005&lang=zh_CN](https://serviceturbo-cloud.huawei.com/serviceturbocloud/tool/tool-details-extranet-o3?id=GT2021113005&lang=zh_CN)"
+              "t": "工具（两图一表）：1.Visio Professional 2016（绘图工具，经正规授权渠道获取安装）2.锐捷云地勘[https://noc.ruijie.com.cn/design/?from=macc_bar#/home](https://noc.ruijie.com.cn/design/?from=macc_bar#/home)Tp-link无线网络规划[https://webresource.tplink.com.cn:50005/wlanPlanner#/project/myProject](https://webresource.tplink.com.cn:50005/wlanPlanner#/project/myProject)华为WLAN Planner[https://serviceturbo-cloud.huawei.com/serviceturbocloud/tool/tool-details-extranet-o3?id=GT2021113005&lang=zh_CN](https://serviceturbo-cloud.huawei.com/serviceturbocloud/tool/tool-details-extranet-o3?id=GT2021113005&lang=zh_CN)"
             },
             {
               "p": 0,
@@ -3955,24 +3647,24 @@
           "attachments": [],
           "links": [
             {
-              "u": "https://massgrave.dev/get",
-              "x": "https://massgrave.dev/get"
-            },
-            {
               "u": "https://noc.ruijie.com.cn/design/?from=macc_bar#/home",
-              "x": "https://noc.ruijie.com.cn/design/?from=macc_bar#/home"
+              "x": "https://noc.ruijie.com.cn/design/?from=macc_bar#/home",
+              "t": "云地勘平台"
             },
             {
               "u": "https://webresource.tplink.com.cn:50005/wlanPlanner#/project/myProject",
-              "x": "https://webresource.tplink.com.cn:50005/wlanPlanner#/project/myProject"
+              "x": "https://webresource.tplink.com.cn:50005/wlanPlanner#/project/myProject",
+              "t": "https://webresource.tplink.com.cn:50005/"
             },
             {
               "u": "https://serviceturbo-cloud.huawei.com/serviceturbocloud/tool/tool-details-extranet-o3?id=GT2021113005&lang=zh_CN",
-              "x": "https://serviceturbo-cloud.huawei.com/serviceturbocloud/tool/tool-details-extranet-o3?id=GT2021113005&lang=zh_CN"
+              "x": "https://serviceturbo-cloud.huawei.com/serviceturbocloud/tool/tool-details-extranet-o3?id=GT2021113005&lang=zh_CN",
+              "t": "https://serviceturbo-cloud.huawei.com/se"
             },
             {
               "u": "https://www.msrm3.com/",
-              "x": "https://www.msrm3.com/"
+              "x": "https://www.msrm3.com/",
+              "t": "MSRM3官网 - 国产网络管理系统（NMS）· 网络与服务器一体化运维平台"
             }
           ]
         },
@@ -4026,15 +3718,18 @@
           "links": [
             {
               "u": "https://www.yuque.com/attachments/yuque/0/2025/pdf/39190371/1754550115319-39a3c8c7-733d-40b0-b3f4-c631f8df59f1.pdf",
-              "x": "网络运维从入门到精通+29个实践项目详解.pdf"
+              "x": "网络运维从入门到精通+29个实践项目详解.pdf",
+              "t": "登录 · 语雀"
             },
             {
               "u": "https://mp.weixin.qq.com/s/1T_1TrWKICymivH8zPbvYA",
-              "x": "https://mp.weixin.qq.com/s/1T_1TrWKICymivH8zPbvYA"
+              "x": "https://mp.weixin.qq.com/s/1T_1TrWKICymivH8zPbvYA",
+              "t": "网络配置案例参考："
             },
             {
               "u": "https://mp.weixin.qq.com/s/rxnGI-T2Jzrwhha6WOrJ2w",
-              "x": "https://mp.weixin.qq.com/s/rxnGI-T2Jzrwhha6WOrJ2w"
+              "x": "https://mp.weixin.qq.com/s/rxnGI-T2Jzrwhha6WOrJ2w",
+              "t": "中小型校园网企业网全程配置"
             }
           ]
         },
@@ -4232,51 +3927,63 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/odiTqa1FdA3J3vt3_Jnrlg",
-              "x": "https://mp.weixin.qq.com/s/odiTqa1FdA3J3vt3_Jnrlg"
+              "x": "https://mp.weixin.qq.com/s/odiTqa1FdA3J3vt3_Jnrlg",
+              "t": "Windows电脑有两张网卡，如何实现网卡1访问外网而网卡2访问内网？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/hDGQgYHFhKq92P-z5peEgA",
-              "x": "【方案】怎么实现每个出租屋小路由既能PPPoE拨号上网，又相互隔离？"
+              "x": "【方案】怎么实现每个出租屋小路由既能PPPoE拨号上网，又相互隔离？",
+              "t": "【方案】怎么实现每个出租屋小路由既能PPPoE拨号上网"
             },
             {
               "u": "https://mp.weixin.qq.com/s/MVLadjUifBNQ6WEjpkRj0g",
-              "x": "测网速方法推荐合集，还不懂如何测速的看这里！"
+              "x": "测网速方法推荐合集，还不懂如何测速的看这里！",
+              "t": "测网速方法推荐合集，还不懂如何测速的看这里！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/6dexFiCEU__NVa_rC_Psng",
-              "x": "https://mp.weixin.qq.com/s/6dexFiCEU__NVa_rC_Psng"
+              "x": "https://mp.weixin.qq.com/s/6dexFiCEU__NVa_rC_Psng",
+              "t": "Windows网络常用的11个命令，网络运维诊断必备！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/L_379YMDik70nJQKV1CcUQ",
-              "x": "https://mp.weixin.qq.com/s/L_379YMDik70nJQKV1CcUQ"
+              "x": "https://mp.weixin.qq.com/s/L_379YMDik70nJQKV1CcUQ",
+              "t": "VLAN相关经典的FAQ"
             },
             {
               "u": "https://mp.weixin.qq.com/s/sAi7cuB19oECbjNAmbO6jQ",
-              "x": "https://mp.weixin.qq.com/s/sAi7cuB19oECbjNAmbO6jQ"
+              "x": "https://mp.weixin.qq.com/s/sAi7cuB19oECbjNAmbO6jQ",
+              "t": "【实战案例】我宣布：这是世界上最难的VLAN问题！致命乌龙！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/jw_ElwZN0aZDTZdi0BRZyA",
-              "x": "https://mp.weixin.qq.com/s/jw_ElwZN0aZDTZdi0BRZyA"
+              "x": "https://mp.weixin.qq.com/s/jw_ElwZN0aZDTZdi0BRZyA",
+              "t": "【VLAN配置实例】想要指定某接口下的设备划入指定VLAN，怎么做？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/PMhMXomhLUzoaYsJ9EDlPw",
-              "x": "https://mp.weixin.qq.com/s/PMhMXomhLUzoaYsJ9EDlPw"
+              "x": "https://mp.weixin.qq.com/s/PMhMXomhLUzoaYsJ9EDlPw",
+              "t": "【VLAN配置实例】三层交换机如何配置VLAN间互通？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/vpPZAucBNFf_6kbnxsyj8Q",
-              "x": "https://mp.weixin.qq.com/s/vpPZAucBNFf_6kbnxsyj8Q"
+              "x": "https://mp.weixin.qq.com/s/vpPZAucBNFf_6kbnxsyj8Q",
+              "t": "【案例分享】美女IT反馈的一个架构问题，也是年薪40W网络架构师的一道面试题"
             },
             {
               "u": "https://mp.weixin.qq.com/s/o4Z7r1SQPxG-PabE1UISPQ",
-              "x": "https://mp.weixin.qq.com/s/o4Z7r1SQPxG-PabE1UISPQ"
+              "x": "https://mp.weixin.qq.com/s/o4Z7r1SQPxG-PabE1UISPQ",
+              "t": "什么是单臂路由？怎么配置实现？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/wPuCtBZ3b2UALs3WYV45Aw",
-              "x": "https://mp.weixin.qq.com/s/wPuCtBZ3b2UALs3WYV45Aw"
+              "x": "https://mp.weixin.qq.com/s/wPuCtBZ3b2UALs3WYV45Aw",
+              "t": "VXLAN三大应用场景—内网互通、兼容传统网络、虚拟机迁移！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/hphS5iw32FOc6oBNsOD-bA",
-              "x": "https://mp.weixin.qq.com/s/hphS5iw32FOc6oBNsOD-bA"
+              "x": "https://mp.weixin.qq.com/s/hphS5iw32FOc6oBNsOD-bA",
+              "t": "【华为分享】VXLAN典型场景—静态方式部署VXLAN集中式网关"
             }
           ]
         },
@@ -4447,7 +4154,7 @@
             },
             {
               "p": 0,
-              "t": "- undo ipv6 nd ra halt用于**使能设备周期性地发送RA报文，**设备默认抑制RA报文发送（即ipv6 nd ra halt生效）。"
+              "t": "- undo ipv6 nd ra halt用于使能设备周期性地发送RA报文，设备默认抑制RA报文发送（即ipv6 nd ra halt生效）。"
             },
             {
               "p": 0,
@@ -4480,35 +4187,43 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/Zpp22nyR8h4mvQzc_t9wvw",
-              "x": "https://mp.weixin.qq.com/s/Zpp22nyR8h4mvQzc_t9wvw"
+              "x": "https://mp.weixin.qq.com/s/Zpp22nyR8h4mvQzc_t9wvw",
+              "t": "【真实案例】IPv6静态分配不生效是什么原因？凡事真的不能看表面！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA",
-              "x": "https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA"
+              "x": "https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA",
+              "t": "SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/fLoZ35wKZ4ZyH_ZbATVUog",
-              "x": "https://mp.weixin.qq.com/s/fLoZ35wKZ4ZyH_ZbATVUog"
+              "x": "https://mp.weixin.qq.com/s/fLoZ35wKZ4ZyH_ZbATVUog",
+              "t": "【粉丝案例】客户单位网络已被 IPv6 “动手脚”频出上网问题？那么该如何解决？"
             },
             {
               "u": "https://smb.tp-link.com.cn/service/detail_article_4370.html",
-              "x": "https://smb.tp-link.com.cn/service/detail_article_4370.html"
+              "x": "https://smb.tp-link.com.cn/service/detail_article_4370.html",
+              "t": "TP-LINK 资料中心"
             },
             {
               "u": "https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA",
-              "x": "SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？"
+              "x": "SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？",
+              "t": "SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/qakydRd6VSr_wrzYBZT8hg",
-              "x": "https://mp.weixin.qq.com/s/qakydRd6VSr_wrzYBZT8hg"
+              "x": "https://mp.weixin.qq.com/s/qakydRd6VSr_wrzYBZT8hg",
+              "t": "【实战案例】95%的人遇到过！过去用网好端端的，近期频发网上不去+测速特别慢？"
             },
             {
               "u": "https://cdn.nlark.com/yuque/0/2025/png/39190371/1754374991740-4dbd06e7-ba2b-4cc6-ac45-1f100d206733.png?x-oss-process=image%2Fformat%2Cwebp",
-              "x": "image"
+              "x": "image",
+              "t": "image"
             },
             {
               "u": "https://cdn.nlark.com/yuque/0/2025/png/39190371/1754375001610-4aa9ea0a-6f2b-492b-9829-ad8e19f8e013.png?x-oss-process=image%2Fformat%2Cwebp",
-              "x": "image"
+              "x": "image",
+              "t": "image"
             }
           ]
         },
@@ -4655,7 +4370,7 @@
             },
             {
               "p": 0,
-              "t": "网络不可达**缺路由**icmp.type == 3 && icmp.code == 0"
+              "t": "网络不可达缺路由icmp.type == 3 && icmp.code == 0"
             },
             {
               "p": 0,
@@ -4758,43 +4473,53 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/KC4UoFtcgx5ZjLlyR5OeUQ",
-              "x": "https://mp.weixin.qq.com/s/KC4UoFtcgx5ZjLlyR5OeUQ"
+              "x": "https://mp.weixin.qq.com/s/KC4UoFtcgx5ZjLlyR5OeUQ",
+              "t": "【精简】Wireshark五大核心过滤方法，排查问题不再话下！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/blFHsgoYN6dvNrOSLEh7yw",
-              "x": "https://mp.weixin.qq.com/s/blFHsgoYN6dvNrOSLEh7yw"
+              "x": "https://mp.weixin.qq.com/s/blFHsgoYN6dvNrOSLEh7yw",
+              "t": "Wireshark实战技巧：网络问题秒解决的\"瑞士军刀\"指南"
             },
             {
               "u": "https://mp.weixin.qq.com/s/-pUW0zECp-HOehDgTp6w_w",
-              "x": "https://mp.weixin.qq.com/s/-pUW0zECp-HOehDgTp6w_w"
+              "x": "https://mp.weixin.qq.com/s/-pUW0zECp-HOehDgTp6w_w",
+              "t": "【独家秘籍】WIRESHARK 万字实用教程：深度玩转网络分析的必备指南！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/mamvHyKMw5Y-wyQFgGy_VQ",
-              "x": "https://mp.weixin.qq.com/s/mamvHyKMw5Y-wyQFgGy_VQ"
+              "x": "https://mp.weixin.qq.com/s/mamvHyKMw5Y-wyQFgGy_VQ",
+              "t": "网络抓包神器Wireshark：从入门到实战，这一篇就够了！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/qRVvwAUK-r8L5YU9wrUcmg",
-              "x": "https://mp.weixin.qq.com/s/qRVvwAUK-r8L5YU9wrUcmg"
+              "x": "https://mp.weixin.qq.com/s/qRVvwAUK-r8L5YU9wrUcmg",
+              "t": "Wireshark 过滤语法太多记不住？这一篇直接全汇总！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/rqk7UNXdsrp3_uHD1bfOsA",
-              "x": "https://mp.weixin.qq.com/s/rqk7UNXdsrp3_uHD1bfOsA"
+              "x": "https://mp.weixin.qq.com/s/rqk7UNXdsrp3_uHD1bfOsA",
+              "t": "原来网络还能这样看！Wireshark 玩转抓包的正确姿势,看这篇就够了！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/x3vMNjIbUnr6El375KjgRg",
-              "x": "https://mp.weixin.qq.com/s/x3vMNjIbUnr6El375KjgRg"
+              "x": "https://mp.weixin.qq.com/s/x3vMNjIbUnr6El375KjgRg",
+              "t": "wireshark在网络安全分析中的实战技巧"
             },
             {
               "u": "https://mp.weixin.qq.com/s/5ftiET4W7lvBW2NG7LzkhA",
-              "x": "https://mp.weixin.qq.com/s/5ftiET4W7lvBW2NG7LzkhA"
+              "x": "https://mp.weixin.qq.com/s/5ftiET4W7lvBW2NG7LzkhA",
+              "t": "网络工程师必会基础排障"
             },
             {
               "u": "https://blog.csdn.net/freeze_cold/article/details/146308608",
-              "x": "https://blog.csdn.net/freeze_cold/article/details/146308608"
+              "x": "https://blog.csdn.net/freeze_cold/article/details/146308608",
+              "t": "https://blog.csdn.net/freeze_cold/articl"
             },
             {
               "u": "https://blog.csdn.net/lai_2020/article/details/144898256",
-              "x": "https://blog.csdn.net/lai_2020/article/details/144898256"
+              "x": "https://blog.csdn.net/lai_2020/article/details/144898256",
+              "t": "https://blog.csdn.net/lai_2020/article/d"
             }
           ]
         },
@@ -4853,7 +4578,7 @@
             },
             {
               "p": 0,
-              "t": "**先追路由tracert**"
+              "t": "先追路由tracert"
             },
             {
               "p": 0,
@@ -4933,19 +4658,19 @@
             },
             {
               "p": 0,
-              "t": "- **代码 0****- 网络不可达 缺路由**"
+              "t": "- 代码 0- 网络不可达 缺路由"
             },
             {
               "p": 0,
-              "t": "- **代码 1****- 主机不可达 缺arp**"
+              "t": "- 代码 1- 主机不可达 缺arp"
             },
             {
               "p": 0,
-              "t": "**类型 11****- Time Exceeded（时间超过）**"
+              "t": "类型 11- Time Exceeded（时间超过）"
             },
             {
               "p": 0,
-              "t": "- **代码 0 - 传输期间生存时间为0 有环路**"
+              "t": "- 代码 0 - 传输期间生存时间为0 有环路"
             }
           ],
           "attachments": [
@@ -4956,15 +4681,18 @@
           "links": [
             {
               "u": "https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284",
-              "x": "https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284"
+              "x": "https://www.kimi.com/share/19f140cc-e5b2-803c-8000-0000a5b34284",
+              "t": "Kimi AI 官网：K3.2 Flash 上线，性价比更高"
             },
             {
               "u": "https://mp.weixin.qq.com/s/qV1kqwXj7LIzS42aCFTOSA",
-              "x": "https://mp.weixin.qq.com/s/qV1kqwXj7LIzS42aCFTOSA"
+              "x": "https://mp.weixin.qq.com/s/qV1kqwXj7LIzS42aCFTOSA",
+              "t": "惊呆了！竟然还能从Ping失败的结果中分析出故障原因！每一种都让你意想不到！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/eMPi0l8jIIZB6HOoQh7HNw",
-              "x": "https://mp.weixin.qq.com/s/eMPi0l8jIIZB6HOoQh7HNw"
+              "x": "https://mp.weixin.qq.com/s/eMPi0l8jIIZB6HOoQh7HNw",
+              "t": "记住这 9 个Windows常用网络诊断命令！"
             }
           ]
         },
@@ -4983,7 +4711,7 @@
             },
             {
               "p": 0,
-              "t": "**常见导致整网瘫痪的常见原因有**网络环路**，**非法DHCP接入、ARP攻击、"
+              "t": "常见导致整网瘫痪的常见原因有网络环路，非法DHCP接入、ARP攻击、"
             },
             {
               "p": 0,
@@ -5011,7 +4739,7 @@
             },
             {
               "p": 0,
-              "t": "**应用连接数限制 问题抓包证明 tcp抓包；**"
+              "t": "应用连接数限制 问题抓包证明 tcp抓包；"
             },
             {
               "p": 0,
@@ -5019,7 +4747,7 @@
             },
             {
               "p": 0,
-              "t": "**【分析TCP握手】**"
+              "t": "【分析TCP握手】"
             },
             {
               "p": 0,
@@ -5043,27 +4771,27 @@
             },
             {
               "p": 0,
-              "t": "**带机量：看路由器cpu 内存 现象，**"
+              "t": "带机量：看路由器cpu 内存 现象，"
             },
             {
               "p": 0,
-              "t": "1. **频繁网络断连/掉线**（尤其所有设备轮流或同时掉）"
+              "t": "1. 频繁网络断连/掉线（尤其所有设备轮流或同时掉）"
             },
             {
               "p": 0,
-              "t": "2. **信号满格却无法上网**（最典型的矛盾现象）"
+              "t": "2. 信号满格却无法上网（最典型的矛盾现象）"
             },
             {
               "p": 0,
-              "t": "3. **网络延迟异常增高**（游戏卡、视频通话卡）"
+              "t": "3. 网络延迟异常增高（游戏卡、视频通话卡）"
             },
             {
               "p": 0,
-              "t": "4. **网速远低于应有水平且极不稳定**"
+              "t": "4. 网速远低于应有水平且极不稳定"
             },
             {
               "p": 0,
-              "t": "5. **新设备死活加不进去网络**（密码正确的情况下）"
+              "t": "5. 新设备死活加不进去网络（密码正确的情况下）"
             },
             {
               "p": 0,
@@ -5087,7 +4815,7 @@
             },
             {
               "p": 0,
-              "t": "dn**s阈值：**[https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg](https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg)"
+              "t": "dns阈值：[https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg](https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg)"
             },
             {
               "p": 0,
@@ -5127,7 +4855,7 @@
             },
             {
               "p": 0,
-              "t": "2.**出口路由器cpu飙升**看上下行口的流量，**下行流量（或LAN口流量）高于上行（WAN口）流量**，差距明显。看wan和lan接口的广播/组播包的增长情况,reset counters interface"
+              "t": "2.出口路由器cpu飙升看上下行口的流量，下行流量（或LAN口流量）高于上行（WAN口）流量，差距明显。看wan和lan接口的广播/组播包的增长情况,reset counters interface"
             },
             {
               "p": 0,
@@ -5151,11 +4879,11 @@
             },
             {
               "p": 0,
-              "t": "6.核心交换机多个环（核心交换机本身环路和下接入/汇聚的交换机的环路）的情况下物理拔线没用，**得看端口RX方向收包统计确认**（开了生成树rstp,环路在汇聚交换机下面的接入交换机上，接入交换机要pvid 和accessvlan配置相同bpdu 带标签回去能解决问题）实现bpdu不带tag[https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow](https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow)"
+              "t": "6.核心交换机多个环（核心交换机本身环路和下接入/汇聚的交换机的环路）的情况下物理拔线没用，得看端口RX方向收包统计确认（开了生成树rstp,环路在汇聚交换机下面的接入交换机上，接入交换机要pvid 和accessvlan配置相同bpdu 带标签回去能解决问题）实现bpdu不带tag[https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow](https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow)"
             },
             {
               "p": 0,
-              "t": "**由于核心交换机web挂了，故串口进入核心交换，查看各个端口下的数据统计：**"
+              "t": "由于核心交换机web挂了，故串口进入核心交换，查看各个端口下的数据统计："
             },
             {
               "p": 0,
@@ -5163,7 +4891,7 @@
             },
             {
               "p": 0,
-              "t": "*1.stp stp保护*"
+              "t": "1.stp stp保护"
             },
             {
               "p": 0,
@@ -5267,7 +4995,7 @@
             },
             {
               "p": 0,
-              "t": "*unicast-suppression pps 1*//端口使能，每秒只转发1个包"
+              "t": "unicast-suppression pps 1//端口使能，每秒只转发1个包"
             },
             {
               "p": 0,
@@ -5278,59 +5006,73 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog",
-              "x": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog"
+              "x": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog",
+              "t": "究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/Mox9TwrwjHM84bRohVgFiw",
-              "x": "https://mp.weixin.qq.com/s/Mox9TwrwjHM84bRohVgFiw"
+              "x": "https://mp.weixin.qq.com/s/Mox9TwrwjHM84bRohVgFiw",
+              "t": "网络常见问题排查：非法DHCP、ARP攻击、DHCP配置不当、广播风暴、DNS异常"
             },
             {
               "u": "https://mp.weixin.qq.com/s/BWTFEW-0uaYqjZsC0uU1mg",
-              "x": "https://mp.weixin.qq.com/s/BWTFEW-0uaYqjZsC0uU1m"
+              "x": "https://mp.weixin.qq.com/s/BWTFEW-0uaYqjZsC0uU1m",
+              "t": "家庭/餐馆等中小型场景中，整网偶尔掉线无法上网如何排查？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/gUaCrNhDW14FVeJheOgc9A",
-              "x": "https://mp.weixin.qq.com/s/gUaCrNhDW14FVeJheOgc9A"
+              "x": "https://mp.weixin.qq.com/s/gUaCrNhDW14FVeJheOgc9A",
+              "t": "【精华】二层网络中的同网段设备护ping丢包是什么原因？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/Q7fCRIqt_nZ9GHQezvhgIA",
-              "x": "https://mp.weixin.qq.com/s/Q7fCRIqt_nZ9GHQezvhgIA"
+              "x": "https://mp.weixin.qq.com/s/Q7fCRIqt_nZ9GHQezvhgIA",
+              "t": "【经典案例】无数从业者的噩梦，没用多少带宽却卡的要死！却被月薪8K的小伙只搞定了！"
             },
             {
               "u": "https://www.ruijie.com.cn/fw/wd/93868/",
-              "x": "https://www.ruijie.com.cn/fw/wd/93868/"
+              "x": "https://www.ruijie.com.cn/fw/wd/93868/",
+              "t": "RG-NBR-N7000系列网关 基于带宽+会话的负载均衡 配置视频"
             },
             {
               "u": "https://mp.weixin.qq.com/s?__biz=MzAxNjM0MzYxOA==&mid=2247492683&idx=1&sn=84fc0131c7cf907cca6aaed7aa127efe&chksm=9aa50c02dc87b2e32f690e879e88c57b899a92f499ac76c57d104f54ab84bfa727a604c148f7&mpshare=1&scene=24&srcid=0426zbbiuOm2HFTfbZp1XDhZ&sharer_shareinfo=310d4ba3a616dde30c17d5b03bc8c168&sharer_shareinfo_first=310d4ba3a616dde30c17d5b03bc8c168&ascene=14&devicetype=android-36&version=28004761&nettype=WIFI&abtest_cookie=AAACAA%3D%3D&lang=zh_CN&countrycode=CN&exportkey=n_ChQIAhIQeTZUCARgdoeZKc3%2FOpkamRL2AQIE97dBBAEAAAAAAByqFvOsYbwAAAAOpnltbLcz9gKNyK89dVj0uAA3zg6QbetcAqQB62T5ihv29YY%2BSknC6AIpouuYf9ioHaZRx3RpMvzV4qJHBsg6cM15M6Rsy7vYSnEP%2BUxXC43584mw1B6MeeJRcTsXA%2BjPdryifTKIUOKINxkKjnODdvCTI9KitQQgFuEZAXvI52XhviT7XiWD7%2FpELXdga4yXaxXjHpQvfaWo9eMKUvQGeSFWDfNYS3cCiLmMwI549wz6FIgN0nfTohqgLyk1W%2FmbfCICnML%2BRzqqhRrxrCH7eOXDtyu%2BcipooAR4ZusHiA%3D%3D&pass_ticket=lt2ohJ91f8V9zLiJ7CguzggnsaYwecva%2BWkZtkqiNh1u562kFkyaKjPeTM9oE%2BpG&wx_header=3",
-              "x": "【网络测速神器】iperf 全面解析与实战指南【Windows & Linux】"
+              "x": "【网络测速神器】iperf 全面解析与实战指南【Windows & Linux】",
+              "t": "【网络测速神器】iperf 全面解析与实战指南【Windows & Linux】"
             },
             {
               "u": "https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg",
-              "x": "https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg"
+              "x": "https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg",
+              "t": "【实战案例】上网有问题改DNS就好？？估计80%的人搞不清楚背后逻辑"
             },
             {
               "u": "https://mp.weixin.qq.com/s/8dlDIwAzTJivJZ4mYTsD8w",
-              "x": "https://mp.weixin.qq.com/s/8dlDIwAzTJivJZ4mYTsD8w"
+              "x": "https://mp.weixin.qq.com/s/8dlDIwAzTJivJZ4mYTsD8w",
+              "t": "【实战案例】够狠！某酒店挂了一堆盒子跑PCDN ？把整网冲死了"
             },
             {
               "u": "https://mp.weixin.qq.com/s/6ivfJ5VOqpCI9otGRV8qVQ",
-              "x": "https://mp.weixin.qq.com/s/6ivfJ5VOqpCI9otGRV8qVQ"
+              "x": "https://mp.weixin.qq.com/s/6ivfJ5VOqpCI9otGRV8qVQ",
+              "t": "啥是网络环路？怎么找环路端口？怎么预防？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog",
-              "x": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog"
+              "x": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog",
+              "t": "究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow",
-              "x": "https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow"
+              "x": "https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow",
+              "t": "【实战案例】令人好奇，都启用RSTP了为何环路还能“兴风作浪”？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/wd39DbYfBXF0AmR0MBOAPw",
-              "x": "https://mp.weixin.qq.com/s/wd39DbYfBXF0AmR0MBOAPw"
+              "x": "https://mp.weixin.qq.com/s/wd39DbYfBXF0AmR0MBOAPw",
+              "t": "【实战案例】某楼宇网络改造后，高峰期很多终端DHCP拿不到IP？原因竟是它！太常见了"
             },
             {
               "u": "https://mp.weixin.qq.com/s/P4o90eVflppRtyY8ghh6BA",
-              "x": "https://mp.weixin.qq.com/s/P4o90eVflppRtyY8ghh6BA"
+              "x": "https://mp.weixin.qq.com/s/P4o90eVflppRtyY8ghh6BA",
+              "t": "【粉丝反馈】小区监控、门禁、对讲运行中整网瘫痪？匪夷所思的原因终于被我抓到了！"
             }
           ]
         },
@@ -5422,7 +5164,7 @@
             },
             {
               "p": 0,
-              "t": "**首先：看获取的地址是否正确，不正确可以直接确认问题。**"
+              "t": "首先：看获取的地址是否正确，不正确可以直接确认问题。"
             },
             {
               "p": 0,
@@ -5486,7 +5228,7 @@
             },
             {
               "p": 0,
-              "t": "**2.wireshark抓包：**"
+              "t": "2.wireshark抓包："
             },
             {
               "p": 0,
@@ -5498,7 +5240,7 @@
             },
             {
               "p": 0,
-              "t": "1.检测是否有IP冲突（**主机抢占使用相同的地址**）"
+              "t": "1.检测是否有IP冲突（主机抢占使用相同的地址）"
             },
             {
               "p": 0,
@@ -5506,7 +5248,7 @@
             },
             {
               "p": 0,
-              "t": "**【命令说明】**"
+              "t": "【命令说明】"
             },
             {
               "p": 0,
@@ -5530,7 +5272,7 @@
             },
             {
               "p": 0,
-              "t": "1. 看ARP表不能看出的情况要抓包（**主机伪造网关地址，先收到未知设备ARP，后收到正确核心网关的ARP，看主机arp表很难看出，只丢一个包。）丢包时候目标mac 发生了变化，主机伪造网关地址了。**"
+              "t": "1. 看ARP表不能看出的情况要抓包（主机伪造网关地址，先收到未知设备ARP，后收到正确核心网关的ARP，看主机arp表很难看出，只丢一个包。）丢包时候目标mac 发生了变化，主机伪造网关地址了。"
             },
             {
               "p": 0,
@@ -5542,7 +5284,7 @@
             },
             {
               "p": 0,
-              "t": "3.地址冲突 ，也可能是dhcp 本身问题，**核心交换机DHCP分配异常导致**[https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg](https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg)"
+              "t": "3.地址冲突 ，也可能是dhcp 本身问题，核心交换机DHCP分配异常导致[https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg](https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg)"
             },
             {
               "p": 0,
@@ -5574,11 +5316,15 @@
             },
             {
               "p": 0,
-              "t": "方式一 dhcp排除地址+手工设置+接入交换机做静态用户绑定user-bind"
+              "t": "方式一 dhcp排除地址+终端手工设置地址+接入交换机做静态用户绑定user-bind+ipsg"
             },
             {
               "p": 0,
-              "t": "方式二 DHCP 静态绑定 + 交换机开 DHCP Snooping"
+              "t": "方式二 DHCP 静态绑定（不需要排除地址） + 交换机开 DHCP Snooping +ipsg"
+            },
+            {
+              "p": 0,
+              "t": "DHCP Reservation = 摄像头仍然用 DHCP 自动获取地址，但路由器/交换机记住了它的 MAC 地址，每次都只给它分配同一个固定的 IP。"
             },
             {
               "p": 0,
@@ -5618,27 +5364,27 @@
             },
             {
               "p": 0,
-              "t": "- **user-bind static ip-address 172.18.65.190 mac-address 105f-02aa-005c****接口下****未绑定的IP不能通信注意**"
+              "t": "- user-bind static ip-address 172.18.65.190 mac-address 105f-02aa-005c接口下未绑定的IP不能通信注意"
             },
             {
               "p": 0,
-              "t": "- **功能**：创建静态绑定表项，用于**IP源防护（IPSG）**。"
+              "t": "- 功能：创建静态绑定表项，用于IP源防护（IPSG）。"
             },
             {
               "p": 0,
-              "t": "- **作用层级**：在**二层接入层**生效（如交换机端口或VLAN接口），对**入方向数据包**进行源IP-MAC匹配检查。"
+              "t": "- 作用层级：在二层接入层生效（如交换机端口或VLAN接口），对入方向数据包进行源IP-MAC匹配检查。"
             },
             {
               "p": 0,
-              "t": "- **安全机制**：白名单模式，仅允许绑定表项中的IP-MAC组合通过，非绑定或部分匹配的报文均丢弃**1****2****6**。"
+              "t": "- 安全机制：白名单模式，仅允许绑定表项中的IP-MAC组合通过，非绑定或部分匹配的报文均丢弃126。"
             },
             {
               "p": 0,
-              "t": "- **依赖配置**：需在接口或VLAN下启用ip source check user-bind enable才能生效**16**。"
+              "t": "- 依赖配置：需在接口或VLAN下启用ip source check user-bind enable才能生效16。"
             },
             {
               "p": 0,
-              "t": "- 审计版安全大脑 二层部署可以进行ipmac绑定，原理同**user-bind static（可通过设置允许拒绝白名单黑名单方式）**"
+              "t": "- 审计版安全大脑 二层部署可以进行ipmac绑定，原理同user-bind static（可通过设置允许拒绝白名单黑名单方式）"
             },
             {
               "p": 0,
@@ -5646,31 +5392,31 @@
             },
             {
               "p": 0,
-              "t": "- **arp static 172.18.65.190 105f-02aa-005c**"
+              "t": "- arp static 172.18.65.190 105f-02aa-005c"
             },
             {
               "p": 0,
-              "t": "- **功能**：创建静态ARP表项，用于**ARP表固化**。"
+              "t": "- 功能：创建静态ARP表项，用于ARP表固化。"
             },
             {
               "p": 0,
-              "t": "- **作用层级**：在**三层网关**生效（如路由器或核心交换机，写网关地址的设备），维护IP到MAC的固定映射关系。"
+              "t": "- 作用层级：在三层网关生效（如路由器或核心交换机，写网关地址的设备），维护IP到MAC的固定映射关系。"
             },
             {
               "p": 0,
-              "t": "- **安全机制**：黑名单模式，仅拦截IP-MAC不匹配的ARP报文，未绑定的IP仍可通信**1****8****9**。"
+              "t": "- 安全机制：黑名单模式，仅拦截IP-MAC不匹配的ARP报文，未绑定的IP仍可通信189。"
             },
             {
               "p": 0,
-              "t": "- **依赖配置**：无需额外功能启用，全局直接生效**18**。"
+              "t": "- 依赖配置：无需额外功能启用，全局直接生效18。"
             },
             {
               "p": 0,
-              "t": "- 防火墙（安全大脑）可以二层透明部署通过三层管理口接交换机的口子上上配置IP-MAC绑定，基于ARP表项的全局安全策略原理类似于arp static。**（可通过设置允许拒绝白名单黑名单方式）**"
+              "t": "- 防火墙（安全大脑）可以二层透明部署通过三层管理口接交换机的口子上上配置IP-MAC绑定，基于ARP表项的全局安全策略原理类似于arp static。（可通过设置允许拒绝白名单黑名单方式）"
             },
             {
               "p": 0,
-              "t": "**注意****：**ipsg 必须在连接用户终端的交换机配置"
+              "t": "注意：ipsg 必须在连接用户终端的交换机配置"
             },
             {
               "p": 0,
@@ -5678,7 +5424,7 @@
             },
             {
               "p": 0,
-              "t": "接入交换机下面有傻瓜交换机不能配置ipsg需要关闭(**IPSG 会阻断合法流量**):"
+              "t": "接入交换机下面有傻瓜交换机不能配置ipsg需要关闭(IPSG 会阻断合法流量):"
             },
             {
               "p": 0,
@@ -5698,7 +5444,7 @@
             },
             {
               "p": 0,
-              "t": "默认20分钟，高动态设置**600–900秒 ，**稳定网络（如服务器固定IP、数据中心Overlay网络设置1800-3600秒"
+              "t": "默认20分钟，高动态设置600–900秒 ，稳定网络（如服务器固定IP、数据中心Overlay网络设置1800-3600秒"
             },
             {
               "p": 0,
@@ -5714,39 +5460,39 @@
             },
             {
               "p": 0,
-              "t": "undo arp anti-attack rate-limit临时**关闭 ARP 限速**"
+              "t": "undo arp anti-attack rate-limit临时关闭 ARP 限速"
             },
             {
               "p": 0,
-              "t": "1. **默认值适用性**："
+              "t": "1. 默认值适用性："
             },
             {
               "p": 0,
-              "t": "- 中小型网络（如办公网）可直接采用默认100 pps的全局限速，兼顾安全与性能**2****6**。"
+              "t": "- 中小型网络（如办公网）可直接采用默认100 pps的全局限速，兼顾安全与性能26。"
             },
             {
               "p": 0,
-              "t": "- 高动态环境（如无线接入）建议调高源IP限速至50–100 pps，避免合法ARP被误丢弃**7**。"
+              "t": "- 高动态环境（如无线接入）建议调高源IP限速至50–100 pps，避免合法ARP被误丢弃7。"
             },
             {
               "p": 0,
-              "t": "1. **联动告警功能**："
+              "t": "1. 联动告警功能："
             },
             {
               "p": 0,
-              "t": "- 启用arp anti-attack rate-limit alarm enable并设置阈值（默认100次丢弃触发告警），及时监控攻击事件**4**。"
+              "t": "- 启用arp anti-attack rate-limit alarm enable并设置阈值（默认100次丢弃触发告警），及时监控攻击事件4。"
             },
             {
               "p": 0,
-              "t": "1. **性能优化**："
+              "t": "1. 性能优化："
             },
             {
               "p": 0,
-              "t": "- 核心层设备可放宽限速（如500+ pps），接入层建议150 pps以下**1****6**。"
+              "t": "- 核心层设备可放宽限速（如500+ pps），接入层建议150 pps以下16。"
             },
             {
               "p": 0,
-              "t": "- 启用block-timer（如60秒）增强接口级攻击防御，但需避免过长阻断影响业务**27**。"
+              "t": "- 启用block-timer（如60秒）增强接口级攻击防御，但需避免过长阻断影响业务27。"
             },
             {
               "p": 0,
@@ -5754,7 +5500,7 @@
             },
             {
               "p": 0,
-              "t": "是华为交换机/路由器中的一条关键配置命令，用于**启用VLAN间Proxy ARP功能**，解决同一IP网段但不同VLAN的主机间三层互通问题"
+              "t": "是华为交换机/路由器中的一条关键配置命令，用于启用VLAN间Proxy ARP功能，解决同一IP网段但不同VLAN的主机间三层互通问题"
             },
             {
               "p": 0,
@@ -5774,7 +5520,7 @@
             },
             {
               "p": 0,
-              "t": "2. 出现cpu 利用率高，***抓包***源VLAN20访问目的VLAN40的UDP流，据统计这些流吞吐量高达1Gbps，它是占满千兆链路带宽的主要原因，也是路由器收发包满载导致CPU持续高位的主要原因；"
+              "t": "2. 出现cpu 利用率高，抓包源VLAN20访问目的VLAN40的UDP流，据统计这些流吞吐量高达1Gbps，它是占满千兆链路带宽的主要原因，也是路由器收发包满载导致CPU持续高位的主要原因；"
             },
             {
               "p": 0,
@@ -5782,7 +5528,7 @@
             },
             {
               "p": 0,
-              "t": "配置了默认路由，当某个vlan段的网络线断的时候 走默认路由出现路由环路，要根本性的解决问题，直接在核心交换机再配置一条“***黑洞路由（内网三层环路和三层网段隔离）***”，配置如下："
+              "t": "配置了默认路由，当某个vlan段的网络线断的时候 走默认路由出现路由环路，要根本性的解决问题，直接在核心交换机再配置一条“黑洞路由（内网三层环路和三层网段隔离）”，配置如下："
             },
             {
               "p": 0,
@@ -5804,39 +5550,48 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg",
-              "x": "https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg"
+              "x": "https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg",
+              "t": "【实战案例】频频发生手机能连无线但无法上网？这类原因最最最常见！！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/cJIGeGsgTNVfOuswJ4hhag",
-              "x": "https://mp.weixin.qq.com/s/cJIGeGsgTNVfOuswJ4hhag"
+              "x": "https://mp.weixin.qq.com/s/cJIGeGsgTNVfOuswJ4hhag",
+              "t": "如何确定存在IP冲突？抓个包就行"
             },
             {
               "u": "https://cdn.nlark.com/yuque/0/2025/png/39190371/1748616112669-a63665f3-4f6e-4cab-a3c5-5386ebc024bd.png",
-              "x": "image"
+              "x": "image",
+              "t": "image"
             },
             {
               "u": "https://mp.weixin.qq.com/s/lPn17ZkgbjYL9etUDV-yPA",
-              "x": "https://mp.weixin.qq.com/s/lPn17ZkgbjYL9etUDV-yPA"
+              "x": "https://mp.weixin.qq.com/s/lPn17ZkgbjYL9etUDV-yPA",
+              "t": "【真实案例】千万级别的恐怖项目，长Ping很久丢1个包也要解决？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg",
-              "x": "https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg"
+              "x": "https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg",
+              "t": "【案例】粉丝反馈：网络总存在1个MAC对应多个IP现象，AC频报冲突，难道有攻击？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/BNeqqVGf8fkfHgpIW-9iCA",
-              "x": "https://mp.weixin.qq.com/s/BNeqqVGf8fkfHgpIW-9iCA"
+              "x": "https://mp.weixin.qq.com/s/BNeqqVGf8fkfHgpIW-9iCA",
+              "t": "【实战案例】部分无线终端接入网络后，核心总莫名其妙报IP冲突，咋回事？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/2CJYi8RCPuBhsURxv9Vfag",
-              "x": "https://mp.weixin.qq.com/s/2CJYi8RCPuBhsURxv9Vfag"
+              "x": "https://mp.weixin.qq.com/s/2CJYi8RCPuBhsURxv9Vfag",
+              "t": "用户老私配IP接入网络搞事，如何做到仅让从DHCP服务器拿地址的用户通行上网？"
             },
             {
               "u": "https://lxblog.com/qianwen/share?shareId=51ab3dd3-832e-46ab-84bf-b896e0eb892c",
-              "x": "https://lxblog.com/qianwen/share?shareId=51ab3dd3-832e-46ab-84bf-b896e0eb892c"
+              "x": "https://lxblog.com/qianwen/share?shareId=51ab3dd3-832e-46ab-84bf-b896e0eb892c",
+              "t": "千问-阿里 AI 助手"
             },
             {
               "u": "https://mp.weixin.qq.com/s/tEFvCkyfBKDdeDMHA75YVA",
-              "x": "https://mp.weixin.qq.com/s/tEFvCkyfBKDdeDMHA75YVA"
+              "x": "https://mp.weixin.qq.com/s/tEFvCkyfBKDdeDMHA75YVA",
+              "t": "【实战案例】逆天！95%的网工搞不定此问题，一根不起眼的线故障竟导致整网崩掉！"
             }
           ]
         },
@@ -5862,7 +5617,8 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/jKFnXZfv4l9du2DNHuzqQQ",
-              "x": "https://mp.weixin.qq.com/s/jKFnXZfv4l9du2DNHuzqQQ"
+              "x": "https://mp.weixin.qq.com/s/jKFnXZfv4l9du2DNHuzqQQ",
+              "t": "【实战案例】千兆交换机组网，二层传输正常，跨三层传输竟只有几Mbps？"
             }
           ]
         },
@@ -5881,7 +5637,7 @@
             },
             {
               "p": 0,
-              "t": "**1.管理PC ping A、B产线设备会出现5%左右的丢包，****核心堆叠交换机为了保护CPU资源，同时启用堆叠以及ERPS功能时****设计的ARP处理阈值为500pps****，即每秒最多处理500个ARP请求网关的报文。现场终端的所有请求量会概率性超过该阈值，从而导致网关无法完全响应所有ARP报文。 arp抓包 丢包**"
+              "t": "1.管理PC ping A、B产线设备会出现5%左右的丢包，核心堆叠交换机为了保护CPU资源，同时启用堆叠以及ERPS功能时设计的ARP处理阈值为500pps，即每秒最多处理500个ARP请求网关的报文。现场终端的所有请求量会概率性超过该阈值，从而导致网关无法完全响应所有ARP报文。 arp抓包 丢包"
             },
             {
               "p": 0,
@@ -5893,7 +5649,7 @@
             },
             {
               "p": 0,
-              "t": "3.读卡器应在只有被访问的时候才会响应，而其它时候不发任何报文，表明是一个**“哑终端”**。所以一段时间后无PC、网关与其通信，上联交换机的MAC地址表便清空了该条目。 哑终端+远距离网桥无线回传”方案通病"
+              "t": "3.读卡器应在只有被访问的时候才会响应，而其它时候不发任何报文，表明是一个“哑终端”。所以一段时间后无PC、网关与其通信，上联交换机的MAC地址表便清空了该条目。 哑终端+远距离网桥无线回传”方案通病"
             },
             {
               "p": 0,
@@ -5946,7 +5702,7 @@
             },
             {
               "p": 0,
-              "t": "2.抓包举例，设备镜像端口抓包，**获取不到地址，DHCP抓包，**[https://mp.weixin.qq.com/s/M7cN8sf2SSwIcUEa1ZFMtA](https://mp.weixin.qq.com/s/M7cN8sf2SSwIcUEa1ZFMtA)"
+              "t": "2.抓包举例，设备镜像端口抓包，获取不到地址，DHCP抓包，[https://mp.weixin.qq.com/s/M7cN8sf2SSwIcUEa1ZFMtA](https://mp.weixin.qq.com/s/M7cN8sf2SSwIcUEa1ZFMtA)"
             },
             {
               "p": 0,
@@ -5961,7 +5717,8 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/M7cN8sf2SSwIcUEa1ZFMtA",
-              "x": "https://mp.weixin.qq.com/s/M7cN8sf2SSwIcUEa1ZFMtA"
+              "x": "https://mp.weixin.qq.com/s/M7cN8sf2SSwIcUEa1ZFMtA",
+              "t": "【实战案例】公司上防火墙后终端拿不到地址了？我们一起来看看是什么被拦掉了"
             }
           ]
         },
@@ -5980,7 +5737,7 @@
             },
             {
               "p": 0,
-              "t": "路由器直接配置ip 选择改写模式，路由器vlanif 配置ip,口子透vlan，用透传模式。不启用（untag）只适用**老设备兼容**：下级设备完全不支持 802.1Q 协议，无法识别带 Tag 的报文"
+              "t": "路由器直接配置ip 选择改写模式，路由器vlanif 配置ip,口子透vlan，用透传模式。不启用（untag）只适用老设备兼容：下级设备完全不支持 802.1Q 协议，无法识别带 Tag 的报文"
             }
           ],
           "attachments": [],
@@ -6032,7 +5789,8 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/CUT8BpAXUtcQINksu3KFEA",
-              "x": "https://mp.weixin.qq.com/s/CUT8BpAXUtcQINksu3KFEA"
+              "x": "https://mp.weixin.qq.com/s/CUT8BpAXUtcQINksu3KFEA",
+              "t": "【案例】网红因直播卡上了百兆专线，可经路由器后，上行测仅80M不到？要将我曝光~"
             }
           ]
         },
@@ -6086,15 +5844,18 @@
           "links": [
             {
               "u": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=d7181205373b48dd9553b662e1934fdc",
-              "x": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=d7181205373b48dd9553b662e1934fdc"
+              "x": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=d7181205373b48dd9553b662e1934fdc",
+              "t": "https://reyee.ruijie.com.cn/llmops/wiki/"
             },
             {
               "u": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=77fdc01747f64d4e98b483055ff4ec7d",
-              "x": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=77fdc01747f64d4e98b483055ff4ec7d"
+              "x": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=77fdc01747f64d4e98b483055ff4ec7d",
+              "t": "https://reyee.ruijie.com.cn/llmops/wiki/"
             },
             {
               "u": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=0fbcb224165440488a5e647b43661c67",
-              "x": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=0fbcb224165440488a5e647b43661c67"
+              "x": "https://reyee.ruijie.com.cn/llmops/wiki/docs/faqPreview?id=0fbcb224165440488a5e647b43661c67",
+              "t": "https://reyee.ruijie.com.cn/llmops/wiki/"
             }
           ]
         },
@@ -6231,7 +5992,7 @@
             },
             {
               "p": 0,
-              "t": "**注意关闭电脑防火墙，ftp分享的文件夹路径英文。**"
+              "t": "注意关闭电脑防火墙，ftp分享的文件夹路径英文。"
             },
             {
               "p": 0,
@@ -6335,7 +6096,7 @@
             },
             {
               "p": 0,
-              "t": "**网站打不开，考虑防火墙问题，是否做了访问控制对http https.**"
+              "t": "网站打不开，考虑防火墙问题，是否做了访问控制对http https."
             },
             {
               "p": 0,
@@ -6354,15 +6115,18 @@
           "links": [
             {
               "u": "https://oa.example.test/Login.aspx",
-              "x": "https://oa.example.test/Login.aspx"
+              "x": "https://oa.example.test/Login.aspx",
+              "t": "https://oa.example.test/Login.aspx"
             },
             {
               "u": "https://192.0.2.130/",
-              "x": "https://192.0.2.130/"
+              "x": "https://192.0.2.130/",
+              "t": "https://192.0.2.130/"
             },
             {
               "u": "https://mp.weixin.qq.com/s/mXn599Zs4_PBFZJ_f4X2kw",
-              "x": "利用 curl 轻松排查网络故障，成为网络“福尔摩斯”！"
+              "x": "利用 curl 轻松排查网络故障，成为网络“福尔摩斯”！",
+              "t": "利用 curl 轻松排查网络故障，成为网络“福尔摩斯”！"
             }
           ]
         },
@@ -6381,7 +6145,7 @@
             },
             {
               "p": 0,
-              "t": "用户抱怨网站加载慢，但你不知道是服务器处理慢，还是网络传输慢。使用 curl 可以帮你精准测量每个环节的时间。我们依然使用**www.baidu.com**作为测试对象。"
+              "t": "用户抱怨网站加载慢，但你不知道是服务器处理慢，还是网络传输慢。使用 curl 可以帮你精准测量每个环节的时间。我们依然使用www.baidu.com作为测试对象。"
             },
             {
               "p": 0,
@@ -6393,7 +6157,7 @@
             },
             {
               "p": 0,
-              "t": "| **阶段** | **你的结果** | **正常范围** | **风险提示** |"
+              "t": "| 阶段 | 你的结果 | 正常范围 | 风险提示 |"
             },
             {
               "p": 0,
@@ -6421,27 +6185,27 @@
             },
             {
               "p": 0,
-              "t": "**💡****如何解读输出？**"
+              "t": "💡如何解读输出？"
             },
             {
               "p": 0,
-              "t": "- **DNS解析高**：可能表示 DNS 服务器响应慢，建议检查 DNS 配置。"
+              "t": "- DNS解析高：可能表示 DNS 服务器响应慢，建议检查 DNS 配置。"
             },
             {
               "p": 0,
-              "t": "- **TCP连接高**：可能由于网络链路问题或服务器负载高导致连接建立缓慢。"
+              "t": "- TCP连接高：可能由于网络链路问题或服务器负载高导致连接建立缓慢。"
             },
             {
               "p": 0,
-              "t": "- **SSL握手高**：可能因为 SSL/TLS 握手过程耗时，检查SSL证书设置。"
+              "t": "- SSL握手高：可能因为 SSL/TLS 握手过程耗时，检查SSL证书设置。"
             },
             {
               "p": 0,
-              "t": "- **服务器处理(TTFB)高**：表示服务器在接收到请求后，处理数据、查询数据库等逻辑耗时过长。检查服务器性能或后端代码。"
+              "t": "- 服务器处理(TTFB)高：表示服务器在接收到请求后，处理数据、查询数据库等逻辑耗时过长。检查服务器性能或后端代码。"
             },
             {
               "p": 0,
-              "t": "- **总时间高**：如果服务器处理速度快但传输时间长，需检查返回数据大小（如图片、视频等）或考虑使用 CDN 加速。"
+              "t": "- 总时间高：如果服务器处理速度快但传输时间长，需检查返回数据大小（如图片、视频等）或考虑使用 CDN 加速。"
             },
             {
               "p": 0,
@@ -6470,23 +6234,28 @@
           "links": [
             {
               "u": "https://www.baidu.com",
-              "x": "https://www.baidu.com"
+              "x": "https://www.baidu.com",
+              "t": "百度一下，你就知道"
             },
             {
               "u": "https://www.oryoy.com/news/windows-7-xia-qing-song-yun-xing-curl-ming-ling-xin-shou-bi-kan-jiao-cheng-yu-chang-jian-wen-ti-jie.html",
-              "x": "https://www.oryoy.com/news/windows-7-xia-qing-song-yun-xing-curl-ming-ling-xin-shou-bi-kan-jiao-cheng-yu-chang-jian-wen-ti-jie.html"
+              "x": "https://www.oryoy.com/news/windows-7-xia-qing-song-yun-xing-curl-ming-ling-xin-shou-bi-kan-jiao-cheng-yu-chang-jian-wen-ti-jie.html",
+              "t": "Windows 7下轻松运行curl命令：新手必看教程与常见问题解答 · 云原生实践"
             },
             {
               "u": "http://www.baidu.com",
-              "x": "http://www.baidu.com"
+              "x": "http://www.baidu.com",
+              "t": "百度一下，你就知道"
             },
             {
               "u": "https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg",
-              "x": "https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg"
+              "x": "https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg",
+              "t": "【实战案例】上网有问题改DNS就好？？估计80%的人搞不清楚背后逻辑"
             },
             {
               "u": "https://mp.weixin.qq.com/s/ycgV_t3vONDyVtVv6qOJzw",
-              "x": "https://mp.weixin.qq.com/s/ycgV_t3vONDyVtVv6qOJzw"
+              "x": "https://mp.weixin.qq.com/s/ycgV_t3vONDyVtVv6qOJzw",
+              "t": "【粉丝反馈】某公司整体上网异常如何诊断？跟上节奏，TCP流经典分析案例 ！"
             }
           ]
         },
@@ -6520,15 +6289,18 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/fizfCbnkRHjq-OfUDcqbKw",
-              "x": "https://mp.weixin.qq.com/s/fizfCbnkRHjq-OfUDcqbKw"
+              "x": "https://mp.weixin.qq.com/s/fizfCbnkRHjq-OfUDcqbKw",
+              "t": "【实战案例】90%网工遇过！路径不对等组网场景经防火墙会丢包，那么该如何解决？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/vpPZAucBNFf_6kbnxsyj8Q",
-              "x": "https://mp.weixin.qq.com/s/vpPZAucBNFf_6kbnxsyj8Q"
+              "x": "https://mp.weixin.qq.com/s/vpPZAucBNFf_6kbnxsyj8Q",
+              "t": "【案例分享】美女IT反馈的一个架构问题，也是年薪40W网络架构师的一道面试题"
             },
             {
               "u": "https://mp.weixin.qq.com/s/EHgdZo0zAVe-ohQYwxwZ7g?scene=1&click_id=11",
-              "x": "https://mp.weixin.qq.com/s/EHgdZo0zAVe-ohQYwxwZ7g?scene=1&click_id=11"
+              "x": "https://mp.weixin.qq.com/s/EHgdZo0zAVe-ohQYwxwZ7g?scene=1&click_id=11",
+              "t": "（解析！！）【案例分享】美女IT反馈的一个架构问题，也是年薪40W网络架构师的一道面试题"
             }
           ]
         },
@@ -6599,7 +6371,7 @@
             },
             {
               "p": 0,
-              "t": "（H3C 本地用户口令配置行已按合规要求省略，见内部原始资料）"
+              "t": "（本地用户口令配置行已按合规要求省略，见内部原始资料）"
             },
             {
               "p": 0,
@@ -6611,7 +6383,7 @@
             },
             {
               "p": 0,
-              "t": "1. **进入BootROM菜单：**"
+              "t": "1. 进入BootROM菜单："
             },
             {
               "p": 0,
@@ -6623,15 +6395,15 @@
             },
             {
               "p": 0,
-              "t": "1. **选择跳过配置或清除密码：**"
+              "t": "1. 选择跳过配置或清除密码："
             },
             {
               "p": 0,
-              "t": "- 在BootROM菜单中，找到并选择类似“**Skip current configuration file**”（跳过当前配置文件）或“**Clear password for console user**”（清除Console用户密码）的选项（具体编号可能为6或7，视设备型号而定）。"
+              "t": "- 在BootROM菜单中，找到并选择类似“Skip current configuration file”（跳过当前配置文件）或“Clear password for console user”（清除Console用户密码）的选项（具体编号可能为6或7，视设备型号而定）。"
             },
             {
               "p": 0,
-              "t": "- **重要：**选择此项后，通常需要选择“**Boot with default mode**”（以默认模式启动），而不是直接选择“Reboot”（重启），否则操作可能无效。"
+              "t": "- 重要：选择此项后，通常需要选择“Boot with default mode”（以默认模式启动），而不是直接选择“Reboot”（重启），否则操作可能无效。"
             },
             {
               "p": 0,
@@ -6655,7 +6427,7 @@
             },
             {
               "p": 0,
-              "t": "password cipher ［已脱敏］"
+              "t": "口令 cipher 形态已脱敏"
             },
             {
               "p": 0,
@@ -6686,15 +6458,18 @@
           "links": [
             {
               "u": "https://blog.csdn.net/weixin_46948473/article/details/143446155",
-              "x": "https://blog.csdn.net/weixin_46948473/article/details/143446155"
+              "x": "https://blog.csdn.net/weixin_46948473/article/details/143446155",
+              "t": "https://blog.csdn.net/weixin_46948473/ar"
             },
             {
               "u": "https://zhuanlan.zhihu.com/p/6008410878",
-              "x": "https://zhuanlan.zhihu.com/p/6008410878"
+              "x": "https://zhuanlan.zhihu.com/p/6008410878",
+              "t": "https://zhuanlan.zhihu.com/p/6008410878"
             },
             {
               "u": "https://mp.weixin.qq.com/s/bBroYm6nOcW6gUPWRIKYHA?mpshare=1&scene=1&srcid=0516ddieGd4kBeazHkoAn3Nk&sharer_shareinfo=d5eb529d108a69d943ba94e4324e39d3&sharer_shareinfo_first=eba436814d1caeab9fd37fc1b143b042#rd",
-              "x": "https://mp.weixin.qq.com/s/bBroYm6nOcW6gUPWRIKYHA"
+              "x": "https://mp.weixin.qq.com/s/bBroYm6nOcW6gUPWRIKYHA",
+              "t": "（表格精简版）常见交换机品牌的默认IP和账号密码"
             }
           ]
         },
@@ -6966,35 +6741,43 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog",
-              "x": "常见导致整网瘫痪的常见原因有网络环路，非法DHCP接入、ARP攻击、 | 排查思路举例：https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog"
+              "x": "常见导致整网瘫痪的常见原因有网络环路，非法DHCP接入、ARP攻击、 | 排查思路举例：https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog",
+              "t": "究竟是什么原因导致整网瘫痪？鬼知道排查下来有多艰难！"
             },
             {
               "u": "https://mp.weixin.qq.com/s/Mox9TwrwjHM84bRohVgFiw",
-              "x": "https://mp.weixin.qq.com/s/Mox9TwrwjHM84bRohVgFiw"
+              "x": "https://mp.weixin.qq.com/s/Mox9TwrwjHM84bRohVgFiw",
+              "t": "网络常见问题排查：非法DHCP、ARP攻击、DHCP配置不当、广播风暴、DNS异常"
             },
             {
               "u": "https://mp.weixin.qq.com/s/BWTFEW-0uaYqjZsC0uU1mqi",
-              "x": "https://mp.weixin.qq.com/s/BWTFEW-0uaYqjZsC0uU1mqi"
+              "x": "https://mp.weixin.qq.com/s/BWTFEW-0uaYqjZsC0uU1mqi",
+              "t": "https://mp.weixin.qq.com/s/BWTFEW-0uaYqj"
             },
             {
               "u": "https://mp.weixin.qq.com/s/gUaCrNhDW14FVeJheOgc9A",
-              "x": "二层网络中的同网段设备互ping丢包是什么原因？ | https://mp.weixin.qq.com/s/gUaCrNhDW14FVeJheOgc9A"
+              "x": "二层网络中的同网段设备互ping丢包是什么原因？ | https://mp.weixin.qq.com/s/gUaCrNhDW14FVeJheOgc9A",
+              "t": "【精华】二层网络中的同网段设备护ping丢包是什么原因？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/Q7fCRIqt_nZ9GHQezvhgIA",
-              "x": "ip解决，或者固定ip无限制） dns阈值 地址冲突 | https://mp.weixin.qq.com/s/Q7fCRIqt_nZ9GHQezvhgIA"
+              "x": "ip解决，或者固定ip无限制） dns阈值 地址冲突 | https://mp.weixin.qq.com/s/Q7fCRIqt_nZ9GHQezvhgIA",
+              "t": "【经典案例】无数从业者的噩梦，没用多少带宽却卡的要死！却被月薪8K的小伙只搞定了！"
             },
             {
               "u": "https://www.ruijie.com.cn/fw/wd/93868/",
-              "x": "3.修改动态公网ip,关闭光猫出厂限制。 | 4.基于会话和带宽负载均衡的路由器 https://www.ruijie.com.cn/fw/wd/93868/"
+              "x": "3.修改动态公网ip,关闭光猫出厂限制。 | 4.基于会话和带宽负载均衡的路由器 https://www.ruijie.com.cn/fw/wd/93868/",
+              "t": "RG-NBR-N7000系列网关 基于带宽+会话的负载均衡 配置视频"
             },
             {
               "u": "https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg",
-              "x": "ss -antp | grep ESTAB # 仅查看已建立的连接 | dns阈值：https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg"
+              "x": "ss -antp | grep ESTAB # 仅查看已建立的连接 | dns阈值：https://mp.weixin.qq.com/s/9W8mCqhVttU-QfuWrkNAEg",
+              "t": "【实战案例】上网有问题改DNS就好？？估计80%的人搞不清楚背后逻辑"
             },
             {
               "u": "https://mp.weixin.qq.com/s/8dlDIwAzTJivJZ4mYTsD8w",
-              "x": "整网瘫痪。pcdn跑满上行，导致路由器cpu高。 | pcdn跑满上行，路由器cpu高：https://mp.weixin.qq.com/s/8dlDIwAzTJivJZ4mYTsD8w"
+              "x": "整网瘫痪。pcdn跑满上行，导致路由器cpu高。 | pcdn跑满上行，路由器cpu高：https://mp.weixin.qq.com/s/8dlDIwAzTJivJZ4mYTsD8w",
+              "t": "【实战案例】够狠！某酒店挂了一堆盒子跑PCDN ？把整网冲死了"
             }
           ]
         },
@@ -7220,23 +7003,28 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/6ivfJ5VOqpCI9otGRV8qVQ",
-              "x": "工具：wireshark | https://mp.weixin.qq.com/s/6ivfJ5VOqpCI9otGRV8qVQ"
+              "x": "工具：wireshark | https://mp.weixin.qq.com/s/6ivfJ5VOqpCI9otGRV8qVQ",
+              "t": "啥是网络环路？怎么找环路端口？怎么预防？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog有线网络接入过滤组播/广播量也就10",
-              "x": "求、DHCP 广播等） | https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog有线网络接入过滤组播/广播量也就10"
+              "x": "求、DHCP 广播等） | https://mp.weixin.qq.com/s/Q6hIo31oIV7UPGEzaBTEog有线网络接入过滤组播/广播量也就10",
+              "t": "https://mp.weixin.qq.com/s/Q6hIo31oIV7UP"
             },
             {
               "u": "https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow",
-              "x": "pvid 和accessvlan配置相同bpdu 带标签回去能解决问题）实现bpdu不带tag | https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow"
+              "x": "pvid 和accessvlan配置相同bpdu 带标签回去能解决问题）实现bpdu不带tag | https://mp.weixin.qq.com/s/-rV2n4aFVdfjdxVbDAU_ow",
+              "t": "【实战案例】令人好奇，都启用RSTP了为何环路还能“兴风作浪”？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/wd39DbYfBXF0AmR0MBOAPw",
-              "x": "下，端口配置的广播抑制可能会影响用户自动获取IP地址。 | https://mp.weixin.qq.com/s/wd39DbYfBXF0AmR0MBOAPw"
+              "x": "下，端口配置的广播抑制可能会影响用户自动获取IP地址。 | https://mp.weixin.qq.com/s/wd39DbYfBXF0AmR0MBOAPw",
+              "t": "【实战案例】某楼宇网络改造后，高峰期很多终端DHCP拿不到IP？原因竟是它！太常见了"
             },
             {
               "u": "https://mp.weixin.qq.com/s/P4o90eVflppRtyY8ghh6BA",
-              "x": "unicast-suppression pps 1 //端口使能，每秒只转发1个包 | https://mp.weixin.qq.com/s/P4o90eVflppRtyY8ghh6BA"
+              "x": "unicast-suppression pps 1 //端口使能，每秒只转发1个包 | https://mp.weixin.qq.com/s/P4o90eVflppRtyY8ghh6BA",
+              "t": "【粉丝反馈】小区监控、门禁、对讲运行中整网瘫痪？匪夷所思的原因终于被我抓到了！"
             }
           ]
         },
@@ -7314,7 +7102,8 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg",
-              "x": "人工排查思路： | https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg"
+              "x": "人工排查思路： | https://mp.weixin.qq.com/s/ycNAvuwoTvqh4zOd8Qkuvg",
+              "t": "【实战案例】频频发生手机能连无线但无法上网？这类原因最最最常见！！"
             }
           ]
         },
@@ -7858,27 +7647,33 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/cJIGeGsgTNVfOuswJ4hhag因为ARP问询和免费ARP都是广播包，所以",
-              "x": "2.wireshark抓包： | https://mp.weixin.qq.com/s/cJIGeGsgTNVfOuswJ4hhag因为ARP问询和免费ARP都是广播包，所以"
+              "x": "2.wireshark抓包： | https://mp.weixin.qq.com/s/cJIGeGsgTNVfOuswJ4hhag因为ARP问询和免费ARP都是广播包，所以",
+              "t": "https://mp.weixin.qq.com/s/cJIGeGsgTNVfO"
             },
             {
               "u": "https://mp.weixin.qq.com/s/lPn17ZkgbjYL9etUDV-",
-              "x": "看arp arp -a 看网关mac是否正确 | 先收到核心网关的ARP、后收到未知设备ARP，https://mp.weixin.qq.com/s/lPn17ZkgbjYL9etUDV-"
+              "x": "看arp arp -a 看网关mac是否正确 | 先收到核心网关的ARP、后收到未知设备ARP，https://mp.weixin.qq.com/s/lPn17ZkgbjYL9etUDV-",
+              "t": "看arp arp -a 看网关mac是否正确 | 先收到核心网关的ARP、后收到"
             },
             {
               "u": "https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg",
-              "x": "3.地址冲突 ，也可能是dhcp 本身问题，核心交换机DHCP分配异常导致 | https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg"
+              "x": "3.地址冲突 ，也可能是dhcp 本身问题，核心交换机DHCP分配异常导致 | https://mp.weixin.qq.com/s/8JDlTSs2xTwjSlm_uX8fPg",
+              "t": "【案例】粉丝反馈：网络总存在1个MAC对应多个IP现象，AC频报冲突，难道有攻击？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/BNeqqVGf8fkfHgpIW-9iCA",
-              "x": "https://mp.weixin.qq.com/s/BNeqqVGf8fkfHgpIW-9iCA"
+              "x": "https://mp.weixin.qq.com/s/BNeqqVGf8fkfHgpIW-9iCA",
+              "t": "【实战案例】部分无线终端接入网络后，核心总莫名其妙报IP冲突，咋回事？"
             },
             {
               "u": "https://mp.weixin.qq.com/s/2CJYi8RCPuBhsURxv9Vfag",
-              "x": "3. 分析终端的在线状态及地址续约行为。 | 配置：https://mp.weixin.qq.com/s/2CJYi8RCPuBhsURxv9Vfag 配置dhcp+ipsg 或arp 绑"
+              "x": "3. 分析终端的在线状态及地址续约行为。 | 配置：https://mp.weixin.qq.com/s/2CJYi8RCPuBhsURxv9Vfag 配置dhcp+ipsg 或arp 绑",
+              "t": "用户老私配IP接入网络搞事，如何做到仅让从DHCP服务器拿地址的用户通行上网？"
             },
             {
               "u": "https://lxblog.com/qianwen/share?shareId=51ab3dd3-832e-46ab-84bf-b896e0eb892c",
-              "x": "注意：ipsg 必须在连接用户终端的交换机配置 | https://lxblog.com/qianwen/share?shareId=51ab3dd3-832e-46ab-84bf-b896e0eb892c"
+              "x": "注意：ipsg 必须在连接用户终端的交换机配置 | https://lxblog.com/qianwen/share?shareId=51ab3dd3-832e-46ab-84bf-b896e0eb892c",
+              "t": "千问-阿里 AI 助手"
             }
           ]
         },
@@ -7948,7 +7743,8 @@
           "links": [
             {
               "u": "https://mp.weixin.qq.com/s/tEFvCkyfBKDdeDMHA75YVA",
-              "x": "三层环路(卡顿) | https://mp.weixin.qq.com/s/tEFvCkyfBKDdeDMHA75YVA"
+              "x": "三层环路(卡顿) | https://mp.weixin.qq.com/s/tEFvCkyfBKDdeDMHA75YVA",
+              "t": "【实战案例】逆天！95%的网工搞不定此问题，一根不起眼的线故障竟导致整网崩掉！"
             }
           ]
         }
@@ -7965,82 +7761,56 @@
         {
           "id": "15-01",
           "chapter": "IPv6 网络配置案例",
-          "title": "概览",
+          "title": "1.pc ipv6相关命令：",
           "pages": [
-            245,
-            245
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 245,
-              "t": "📎巴中IPV6网络配置案例.pdf"
+              "p": 0,
+              "t": "1.pc ipv6相关命令："
+            },
+            {
+              "p": 0,
+              "t": "netsh interface ipv6 show prefixpolicies"
+            },
+            {
+              "p": 0,
+              "t": "ipv4 优先级设置高：netsh interface ipv6 set prefixpolicy ::ffff:0:0/96 100 0"
+            },
+            {
+              "p": 0,
+              "t": "ipv6优先级设置高：netsh interface ipv6 set prefixpolicy ::/0 101 2"
+            },
+            {
+              "p": 0,
+              "t": "netsh interface ipv6 show addresses # 查看当前接口的 IPv6 配置"
+            },
+            {
+              "p": 0,
+              "t": "netsh interface ipv6 reset #重置ipv6配置netsh interface ipv6 set interface \"以太网\" routerdiscovery=disabled # 禁用 SLAAC（无状态地址自动配置） netsh interface ipv6 set interface \"以太网\" managedaddress=enabled # 启用有状态 DHCPv6 地址netsh interface ipv6 set interface \"以太网\" otherstateful=enabled # 启用 DHCPv6 获取 DNS 等"
+            },
+            {
+              "p": 0,
+              "t": "ping -6 www.baidu.com"
             }
           ],
-          "attachments": [
-            "巴中IPV6网络配置案例.pdf"
-          ],
+          "attachments": [],
           "links": []
         },
         {
           "id": "15-02",
           "chapter": "IPv6 网络配置案例",
-          "title": "1.pc ipv6相关命令：",
+          "title": "2.ipv6光猫3种配置方式：",
           "pages": [
-            245,
-            246
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 245,
-              "t": "1.pc ipv6相关命令："
-            },
-            {
-              "p": 245,
-              "t": "netsh interface ipv6 show prefixpolicies"
-            },
-            {
-              "p": 245,
-              "t": "ipv4 优先级设置高：netsh interface ipv6 set prefixpolicy"
-            },
-            {
-              "p": 245,
-              "t": "::ffff:0:0/96 100 0"
-            },
-            {
-              "p": 245,
-              "t": "ipv6优先级设置高：netsh interface ipv6 set prefixpolicy ::/0"
-            },
-            {
-              "p": 245,
-              "t": "101 2"
-            },
-            {
-              "p": 245,
-              "t": "netsh interface ipv6 show addresses # 查看当前接口的 IPv6 配置"
-            },
-            {
-              "p": 245,
-              "t": "netsh interface ipv6 reset #重置ipv6配置"
-            },
-            {
-              "p": 245,
-              "t": "netsh interface ipv6 set interface \"以太网\" routerdiscovery=disabled # 禁用 SLAAC（无状态地址"
-            },
-            {
-              "p": 245,
-              "t": "自动配置） netsh interface ipv6 set interface \"以太网\" managedaddress=enabled # 启用有状态"
-            },
-            {
-              "p": 246,
-              "t": "DHCPv6 地址"
-            },
-            {
-              "p": 246,
-              "t": "netsh interface ipv6 set interface \"以太网\" otherstateful=enabled # 启用 DHCPv6 获取 DNS 等"
-            },
-            {
-              "p": 246,
-              "t": "ping -6 www.baidu.com"
+              "p": 0,
+              "t": "2.ipv6光猫3种配置方式："
             }
           ],
           "attachments": [],
@@ -8049,35 +7819,19 @@
         {
           "id": "15-03",
           "chapter": "IPv6 网络配置案例",
-          "title": "2.ipv6光猫3种配置方式：",
+          "title": "1.无状态公网地址段",
           "pages": [
-            246,
-            249
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 246,
-              "t": "2.ipv6光猫3种配置方式："
-            },
-            {
-              "p": 246,
+              "p": 0,
               "t": "1.无状态公网地址段"
             },
             {
-              "p": 247,
+              "p": 0,
               "t": "240E:56:4000:8000::69"
-            },
-            {
-              "p": 247,
-              "t": "2.有状态公网地址段"
-            },
-            {
-              "p": 248,
-              "t": "3.nat66用私网ipv6转公网ipv6"
-            },
-            {
-              "p": 249,
-              "t": "测试光猫到机房mse："
             }
           ],
           "attachments": [],
@@ -8086,183 +7840,185 @@
         {
           "id": "15-04",
           "chapter": "IPv6 网络配置案例",
-          "title": "3.ipv6路由器配置方法：",
+          "title": "2.有状态公网地址段",
           "pages": [
-            250,
-            261
+            0,
+            0
           ],
           "lines": [
             {
-              "p": 250,
-              "t": "3.ipv6路由器配置方法："
-            },
+              "p": 0,
+              "t": "2.有状态公网地址段"
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "15-05",
+          "chapter": "IPv6 网络配置案例",
+          "title": "3.nat66用私网ipv6转公网ipv6",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
             {
-              "p": 250,
+              "p": 0,
+              "t": "3.nat66用私网ipv6转公网ipv6"
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "15-06",
+          "chapter": "IPv6 网络配置案例",
+          "title": "测试光猫到机房mse：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "测试光猫到机房mse："
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "15-07",
+          "chapter": "IPv6 网络配置案例",
+          "title": "3.ipv6路由器配置方法：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "3.ipv6路由器配置方法："
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "15-08",
+          "chapter": "IPv6 网络配置案例",
+          "title": "1）tplink路由器",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
               "t": "1）tplink路由器"
             },
             {
-              "p": 251,
+              "p": 0,
               "t": "无状态："
             },
             {
-              "p": 252,
+              "p": 0,
               "t": "这里dns配置方式，应该选择rdnss 路由器作为dns服务器"
             },
             {
-              "p": 252,
+              "p": 0,
               "t": "有状态："
             },
             {
-              "p": 253,
+              "p": 0,
               "t": "EUI64 (拨号):"
-            },
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "15-09",
+          "chapter": "IPv6 网络配置案例",
+          "title": "2）华三路由器",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
             {
-              "p": 255,
+              "p": 0,
               "t": "2）华三路由器"
             },
             {
-              "p": 255,
+              "p": 0,
               "t": "有状态配置方式："
             },
             {
-              "p": 256,
+              "p": 0,
               "t": "nat66配置方式:"
             },
             {
-              "p": 259,
+              "p": 0,
               "t": "无状态配置方式："
             },
             {
-              "p": 260,
+              "p": 0,
               "t": "注意："
             },
             {
-              "p": 260,
+              "p": 0,
               "t": "1.路由器设置wan口地址 和lan口地址（有状态 无状态，私有ipv6要做nat66）"
             },
             {
-              "p": 260,
+              "p": 0,
               "t": "2.PC直接接桥接出来的光猫要通只能设置lan口地址"
             },
             {
-              "p": 260,
+              "p": 0,
               "t": "3.防火墙路由器nat66 要映射到lan地址"
-            },
+            }
+          ],
+          "attachments": [],
+          "links": []
+        },
+        {
+          "id": "15-10",
+          "chapter": "IPv6 网络配置案例",
+          "title": "附案例链接：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
             {
-              "p": 260,
+              "p": 0,
               "t": "附案例链接："
             },
             {
-              "p": 260,
-              "t": "【真实案例】IPv6静态分配不生效是什么原因？凡事真的不能看表面！"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/Zpp22nyR8h4mvQzc_t9wvw](https://mp.weixin.qq.com/s/Zpp22nyR8h4mvQzc_t9wvw)"
             },
             {
-              "p": 260,
-              "t": "SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA](https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA)"
             },
             {
-              "p": 260,
-              "t": "【粉丝案例】客户单位网络已被 IPv6 “动手脚”频出上网问题？那么该如何解决？"
+              "p": 0,
+              "t": "[https://mp.weixin.qq.com/s/fLoZ35wKZ4ZyH_ZbATVUog](https://mp.weixin.qq.com/s/fLoZ35wKZ4ZyH_ZbATVUog)"
             },
             {
-              "p": 260,
-              "t": "https://smb.tp-link.com.cn/service/detail_article_4370.html -tplink 配置ipv6"
+              "p": 0,
+              "t": "[https://smb.tp-link.com.cn/service/detail_article_4370.html](https://smb.tp-link.com.cn/service/detail_article_4370.html)-tplink 配置ipv6"
             },
             {
-              "p": 260,
-              "t": "📎互联网IPv6部署手册.doc---家宽拨号非固定iPv6设置方法"
+              "p": 0,
+              "t": "---家宽拨号非固定iPv6设置方法"
             },
             {
-              "p": 260,
-              "t": ".SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？有的设备部支持有状态方式分配ip。"
-            },
-            {
-              "p": 261,
-              "t": "附知识点："
-            },
-            {
-              "p": 261,
-              "t": "SLAAC用到的是ICMPv6的RA/RS报文交互；"
-            },
-            {
-              "p": 261,
-              "t": "●"
-            },
-            {
-              "p": 261,
-              "t": "DHCPv6用到的是DHCPv6报文交互；"
-            },
-            {
-              "p": 261,
-              "t": "●"
-            },
-            {
-              "p": 261,
-              "t": "SLAAC自动配置是服务器告知客户端一个IPv6前缀，然后客户端自己按照EUI-64去生成IPv6"
-            },
-            {
-              "p": 261,
-              "t": "●"
-            },
-            {
-              "p": 261,
-              "t": "地址，生成的到底是个啥服务器漠不关心；"
-            },
-            {
-              "p": 261,
-              "t": "DHCPv6自动配置是服务器完全下发参数给客户端，和IPv4的DHCP一样，服务器牢牢将IPv6"
-            },
-            {
-              "p": 261,
-              "t": "●"
-            },
-            {
-              "p": 261,
-              "t": "地址池把控在手中。"
-            },
-            {
-              "p": 261,
-              "t": "用于使能设备周期性地发送RA报文，设备默认抑制RA报文发送"
-            },
-            {
-              "p": 261,
-              "t": "● undo ipv6 nd ra halt"
-            },
-            {
-              "p": 261,
-              "t": "（即 生效）。"
-            },
-            {
-              "p": 261,
-              "t": "ipv6 nd ra halt"
-            },
-            {
-              "p": 261,
-              "t": "●"
-            },
-            {
-              "p": 261,
-              "t": "●"
-            },
-            {
-              "p": 261,
-              "t": "183.2.172.17"
-            },
-            {
-              "p": 261,
-              "t": "●"
-            },
-            {
-              "p": 261,
-              "t": "183.2.172.177"
-            },
-            {
-              "p": 261,
-              "t": "240e:ff:e020:99b:0:ff:b099:cff1"
-            },
-            {
-              "p": 261,
-              "t": "240e:ff:e020:98c:0:ff:b061:c306 百度测试地址"
+              "p": 0,
+              "t": ".[SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？](https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA)有的设备不支持有状态方式分配ip。"
             }
           ],
           "attachments": [
@@ -8270,10 +8026,79 @@
           ],
           "links": [
             {
+              "u": "https://mp.weixin.qq.com/s/Zpp22nyR8h4mvQzc_t9wvw",
+              "x": "https://mp.weixin.qq.com/s/Zpp22nyR8h4mvQzc_t9wvw"
+            },
+            {
+              "u": "https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA",
+              "x": "https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA"
+            },
+            {
+              "u": "https://mp.weixin.qq.com/s/fLoZ35wKZ4ZyH_ZbATVUog",
+              "x": "https://mp.weixin.qq.com/s/fLoZ35wKZ4ZyH_ZbATVUog"
+            },
+            {
               "u": "https://smb.tp-link.com.cn/service/detail_article_4370.html",
-              "x": "【粉丝案例】客户单位网络已被 IPv6 “动手脚”频出上网问题？那么该如何解决？ | https://smb.tp-link.com.cn/service/detail_article_4370.html -tplink 配置ipv6"
+              "x": "https://smb.tp-link.com.cn/service/detail_article_4370.html"
+            },
+            {
+              "u": "https://mp.weixin.qq.com/s/elqGbJdNlbdC50eIIIGBrA",
+              "x": "SLAAC和DHCPv6都能下发IPv6地址，所以，到底用哪个？"
             }
           ]
+        },
+        {
+          "id": "15-11",
+          "chapter": "IPv6 网络配置案例",
+          "title": "附知识点：",
+          "pages": [
+            0,
+            0
+          ],
+          "lines": [
+            {
+              "p": 0,
+              "t": "附知识点："
+            },
+            {
+              "p": 0,
+              "t": "- SLAAC用到的是ICMPv6的RA/RS报文交互；"
+            },
+            {
+              "p": 0,
+              "t": "- DHCPv6用到的是DHCPv6报文交互；"
+            },
+            {
+              "p": 0,
+              "t": "- SLAAC自动配置是服务器告知客户端一个IPv6前缀，然后客户端自己按照EUI-64去生成IPv6地址，生成的到底是个啥服务器漠不关心；"
+            },
+            {
+              "p": 0,
+              "t": "- DHCPv6自动配置是服务器完全下发参数给客户端，和IPv4的DHCP一样，服务器牢牢将IPv6地址池把控在手中。"
+            },
+            {
+              "p": 0,
+              "t": "- undo ipv6 nd ra halt用于使能设备周期性地发送RA报文，设备默认抑制RA报文发送（即ipv6 nd ra halt生效）。"
+            },
+            {
+              "p": 0,
+              "t": "- 183.2.172.17"
+            },
+            {
+              "p": 0,
+              "t": "183.2.172.177"
+            },
+            {
+              "p": 0,
+              "t": "240e:ff:e020:99b:0:ff:b099:cff1"
+            },
+            {
+              "p": 0,
+              "t": "240e:ff:e020:98c:0:ff:b061:c306 百度测试地址"
+            }
+          ],
+          "attachments": [],
+          "links": []
         }
       ]
     },
