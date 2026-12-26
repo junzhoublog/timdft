@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Go build + backend tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build (production tags, CGO off)
+        env:
+          CGO_ENABLED: "0"
+        run: go build -tags production -trimpath -buildvcs=false ./...
+      - name: Backend tests
+        env:
+          CGO_ENABLED: "0"
+        run: go test ./backend/...
+
+  frontend:
+    name: Type baseline gate + production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+      - name: Type baseline gate (no new errors allowed)
+        run: node ../scripts/check-type-baseline.mjs
+      - name: Production build
+        run: npm run build
+
+  skills:
+    name: Skill golden + KB smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: NetCfg golden cases
+        run: python skills/netcfg-studio/tests/test_golden.py
+      - name: KB stats smoke
+        env:
+          PYTHONIOENCODING: utf-8
+          PYTHONUTF8: "1"
+        run: python skills/survey-delivery-fault-kb/scripts/kb.py stats

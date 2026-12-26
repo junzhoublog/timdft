@@ -21,6 +21,11 @@
 - `go test ./backend/kb/...` ok、`tests/test_golden.py` 24 用例 ok、`go test ./backend/netops/...` ok；根包两个失败为环境性既有问题（wireshark-mcp 临时文件清理被占用、MCP 后台连接依赖运行时），与本次数据同步无关。
 - wails3 build VERSION=1.5.21 + UPX + NSIS 重打，checksums 更新；首启清磁盘层（%APPDATA%\TIMDFT\kb 与 .system 技能缓存）让新内嵌基线生效（发布链同款动作）。
 
+**工程门禁（本次新增）**
+- `.github/workflows/ci.yml`：backend（windows runner：production 标签构建 + `go test ./backend/...`）、frontend（ubuntu：npm ci + 类型基线门禁 + vite build）、skills（NetCfg golden 24 用例 + KB stats 冒烟）。
+- `scripts/check-type-baseline.mjs` + `frontend/type-baseline.json`：冻结 193 条错误签名（对应 603 行历史报错），新增类型错误即门禁失败；入口 `npm run typecheck:ci`，`--update` 收紧基线需人工评审。
+- `update_kb.ps1` 路径参数化：`-SkillRef/-ToolsDir/-Wails3/-NsisDir/-GhExe/-NoPush/-NoRelease` + 环境变量 + 自动探测，移除旧机器硬编码；附件分片经 `scripts/merge_kb_docs.py` 合并为单文件；脚本转 UTF-8 BOM 兼容 PS 5.1；实测母本无变化时幂等退出 0。
+
 ## v1.5.20（2026-12-26）
 
 网络工具箱界面逐页对齐参考程序《网络测试工具箱》V9.2。基线为参考 exe 内嵌前端资产（122 个 js/css，与安装版同 SHA256 `172c8531…`），仅改显示层与只读接口，不新增写操作与后端能力。
