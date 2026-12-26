@@ -22,10 +22,13 @@ try {
 }
 
 const re = /^(\S+)\((\d+),(\d+)\): error (TS\d+): (.*)$/;
+// 错误消息里可能带仓库绝对路径（本机盘符 / CI runner 路径），归一化后再比签名，
+// 否则同一条错误在不同平台会被判成“新增”。
+const norm = (s) => s.replace(/(?:[A-Za-z]:[\/\\]TIMDFT|\/home\/runner\/work\/[^\/\\]+\/[^\/\\]+)[\/\\]/g, '<root>/');
 const current = new Set();
 for (const line of out.split(/\r?\n/)) {
   const m = line.match(re);
-  if (m) current.add(`${m[1]}|${m[4]}|${m[5]}`);
+  if (m) current.add(`${m[1]}|${m[4]}|${norm(m[5])}`);
 }
 
 if (update) {
