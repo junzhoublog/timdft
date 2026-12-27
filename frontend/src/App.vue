@@ -282,7 +282,7 @@ import { useDuplicateSession } from './composables/useDuplicateSession'
 import { useTunnelCredentials } from './composables/useTunnelCredentials'
 import type { ShortcutAction } from './types/settings'
 import { useI18n } from './i18n'
-import { CreateSession, CloseSession, RecordRecentConnection, GetPlatform, GetBackgroundImage, SessionStart, RelaunchApp, ResolveMCPApproval, SessionGetCwd } from '../bindings/github.com/junzhoublog/timdft/app'
+import { CreateSession, CloseSession, RecordRecentConnection, GetPlatform, GetBackgroundImage, SessionStart, RelaunchApp, ResolveMCPApproval, SessionGetCwd, EmbeddedWebviewDestroy } from '../bindings/github.com/junzhoublog/timdft/app'
 import { waitForTerminalSize } from './services/terminalManager'
 import { msg } from './services/message'
 import { unregisterTransferRoute } from './services/transferTaskCenter'
@@ -1560,6 +1560,16 @@ async function closeTab(tabId: string, opts: { skipConfirm?: boolean } = {}) {
   }
   // Close redis session
   if (tab && (tab.type === 'redis' || tab.type === 'mongodb' || tab.type === 'elasticsearch' || tab.type === 'opensearch')) {
+    const p = panelStore.getPanel(tab.panelId)
+    if (p?.sessionId) {
+      try { await CloseSession(p.sessionId) } catch (_) {}
+    }
+  }
+  // Close embedded browser: destroy the WebView2 child control AND its session
+  // (F19 — previously relied on the component unmount hook alone, which left
+  // the CDP listener and embedded session alive after the tab was closed).
+  if (tab && tab.type === 'browser') {
+    try { await EmbeddedWebviewDestroy(tab.panelId) } catch (_) {}
     const p = panelStore.getPanel(tab.panelId)
     if (p?.sessionId) {
       try { await CloseSession(p.sessionId) } catch (_) {}

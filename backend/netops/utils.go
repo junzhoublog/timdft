@@ -1,6 +1,7 @@
 package netops
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"net"
@@ -453,7 +454,15 @@ func (s *Service) RouteTableFull() map[string]any {
 // DnsLookup resolves a domain with the system resolver.
 func (s *Service) DnsLookup(domain string) map[string]any {
 	t0 := time.Now()
-	ips, err := net.LookupIP(strings.TrimSpace(domain))
+	domain = strings.TrimSpace(domain)
+	if domain == "" {
+		return map[string]any{"domain": domain, "elapsedMs": 0, "records": []map[string]string{}, "message": "请输入要解析的域名", "ok": false}
+	}
+	// 带超时的解析：空域名或解析异常不得让前端按钮永久停在「查询中」（F24）。
+	r := net.Resolver{}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	ips, err := r.LookupIP(ctx, "ip", domain)
 	ms := float64(time.Since(t0).Microseconds()) / 1000
 	rows := []map[string]string{}
 	for _, ip := range ips {

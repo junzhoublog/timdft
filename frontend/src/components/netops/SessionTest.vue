@@ -21,7 +21,8 @@
         <label class="st-check"><input v-model="confirmLoad" type="checkbox" :disabled="loading" />已获授权（ConfirmLoad）</label>
         <span class="st-actions">
           <button type="button" class="st-btn" :disabled="!result" @click="exportReport">导出</button>
-          <button type="button" class="st-btn primary" :disabled="loading" @click="run">{{ loading ? '测试中…' : '开始测试' }}</button>
+          <button v-if="loading" type="button" class="st-btn" @click="stop">停止</button>
+          <button v-else type="button" class="st-btn primary" @click="run">开始测试</button>
         </span>
       </div>
       <p class="st-hint">最大并发 TCP 连接数压测。高并发可能耗尽本机临时端口/句柄并影响对端业务，建议分段提高（1000 → 5000 → 20000）；未勾选授权时脚本会拒绝执行。</p>
@@ -42,7 +43,7 @@
     <section v-else-if="loading && !d" class="st-panel st-hero">
       <span class="st-spinner" aria-hidden="true"></span>
       <p class="t">正在执行并发连接压测…</p>
-      <p class="s">步进 {{ step }} · 每档 {{ stepSeconds }}s · 最高 {{ maxConn }} 连接</p>
+      <p class="s">步进 {{ step }} · 每档 {{ stepSeconds }}s · 最高 {{ maxConn }} 连接 · 预计≤{{ estimate }}s · 已用时 {{ elapsed }}s</p>
     </section>
 
     <template v-if="d">
@@ -123,8 +124,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { NetopsPSRun } from '../../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, onUnmounted, ref } from 'vue'
+import { NetopsPSStart, NetopsPSStatus, NetopsPSStop } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { parseSession } from './parse'
 import { downloadText, stamp } from './export'
 
@@ -136,6 +137,10 @@ const randomPool = ref(false)
 const confirmLoad = ref(false)
 const loading = ref(false)
 const elapsed = ref(0)
+const estimate = computed(() => Math.max(1, Math.ceil((maxConn.value || 1) / Math.max(1, step.value)) * (stepSeconds.value || 1)))
+let jobId = ''
+let timer: ReturnType<typeof setInterval> | null = null
+function stopTimer() { if (timer) { clearInterval(timer); timer = null } }
 const error = ref('')
 const result = ref<any>(null)
 const d = computed(() => (result.value && !result.value.error ? parseSession(result.value) : null))
@@ -163,21 +168,43 @@ async function run() {
   error.value = ''
   result.value = null
   elapsed.value = 0
-  const t0 = Date.now()
+  stopTimer()
+  let extra = `-MaxConnections ${maxConn.value} -Step ${step.value} -StepSeconds ${stepSeconds.value}`
+  if (randomPool.value) extra += ' -RandomPool'
+  if (confirmLoad.value) extra += ' -ConfirmLoad'
   try {
-    let extra = `-MaxConnections ${maxConn.value} -Step ${step.value} -StepSeconds ${stepSeconds.value}`
-    if (randomPool.value) extra += ' -RandomPool'
-    if (confirmLoad.value) extra += ' -ConfirmLoad'
-    const r = await NetopsPSRun('session', target.value.trim(), extra)
-    result.value = r
-    if (r.error) error.value = r.error
+    jobId = await NetopsPSStart('session', target.value.trim(), extra)
+    timer = setInterval(poll, 800)
+    await poll()
   } catch (e: any) {
     error.value = e?.message || String(e)
-  } finally {
-    elapsed.value = Math.round((Date.now() - t0) / 100) / 10
     loading.value = false
+    stopTimer()
   }
 }
+
+async function poll() {
+  if (!jobId) return
+  try {
+    const st = await NetopsPSStatus(jobId)
+    elapsed.value++
+    if (!st.done) return
+    stopTimer()
+    result.value = st.result
+    if (st.result?.error) error.value = st.result.error
+    loading.value = false
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    loading.value = false
+    stopTimer()
+  }
+}
+
+function stop() {
+  if (jobId) NetopsPSStop(jobId).catch(() => {})
+}
+
+onUnmounted(() => { stopTimer(); if (jobId) NetopsPSStop(jobId).catch(() => {}) })
 
 function exportReport() {
   if (!d.value) return

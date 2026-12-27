@@ -633,6 +633,7 @@ const dnsHistBars = computed(() => vbarLayout([...dnsHistory.value].reverse().ma
   label: h.domain.length > 8 ? h.domain.slice(0, 8) + '…' : h.domain, value: h.ms, color: 'var(--ct-cyan)', title: h.domain,
 }))))
 async function dns() {
+  if (!domain.value.trim()) { error.value = '请输入要解析的域名'; return }
   await guard(async () => {
     dnsRes.value = await NetopsDnsLookup(domain.value.trim())
     if (dnsRes.value?.ok) {

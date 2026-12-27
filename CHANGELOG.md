@@ -2,6 +2,20 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.23（2026-12-27）
+
+按干净虚拟机冒烟记录（F11/F2/F12/F19/F23/F24/F25）修复 P0 缺陷。
+
+- **F12（高·安全）本地 shell 与设备终端隔离**：内置 AI 的「执行命令」命中 python/node/powershell/cmd/bash 等本地解释器且目标为设备 CLI（无 shell）时，改投本机 local 终端执行（新增 `backend/mcp/tools_local.go`，`execNetdevCommand` 与 `exec_command` 双入口），不再把 `validate_config.py`、知识库脚本逐行写进在网设备；SSH 到 Linux/Windows 主机保持远端解释器语义。
+- **F11「全部确认」策略被降级修复**：`internalBrowserPolicy` 不再把 confirm_all 全局降为 confirm_write，改为仅在 gateExec 内对 `browser_*` 只读工具豁免；display 等只读命令在「全部确认」下也逐条审批，browser 只读仍免审。
+- **F2 桥接只读误审修复**：`bridgeRisk` 只读名单补齐 wireshark_status / list_interfaces / capture_guide / get_protocols / analyze_* / get_packet_statistics / conversation_stats / io_stat / extract_fields；`capture_live` 保持写级审批。
+- **F19 浏览器标签关闭资源释放**：`closeTab` 对 browser 类型显式 `EmbeddedWebviewDestroy` + `CloseSession`，不再只依赖组件卸载钩子，CDP 端口与内嵌会话随标签关闭释放。
+- **F23 抓包落盘**：`wireshark_capture_live` 在返回解码 JSON 的同时以 `-w` 落盘 pcapng（`%TEMP%\timdft-captures\capture-*.pcapng`）并返回 `file_path`，可直接交 `wireshark_analyze_pcap` 复读。
+- **F24 DNS 卡「查询中」**：后端 `DnsLookup` 空域名立即返回提示、解析加 6s 超时；前端空域名直接提示，按钮状态不再永久 disabled。
+- **F25 会话测试可停止**：新增异步 PS 作业三件套 `NetopsPSStart/PSStatus/PSStop`（backend/netops/psjob.go），前端会话测试改为轮询 + 停止按钮 + 预计/已用时显示与卸载清理；实测自然完成（done/admin/ready）与中途停止（kill 后 done）均正确。
+
+验证：backend 全量构建与 netops/mcp/wireshark 测试通过、根包 `go test .` 通过、类型基线门禁 193 签名 0 新增、vite build 通过。
+
 ## v1.5.22（2026-12-27）
 
 架构优化与工程门禁打包发布（对应 commit 498c585…ab7e592，全部经 CI 三 job 全绿验证）。

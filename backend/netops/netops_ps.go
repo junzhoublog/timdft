@@ -29,6 +29,19 @@ var psAllowed = map[string]bool{
 	"camera": true, "mtu": true, "mac": true, "check": true, "lanprobe": true,
 }
 
+// psScriptPathFor materializes the embedded netops.ps1 under <dataDir>/netops
+// (rewritten only when missing or changed) and returns its path. Shared by the
+// synchronous RunPS and the async PSStart job.
+func psScriptPathFor(dataDir string) string {
+	dir := filepath.Join(dataDir, "netops")
+	_ = os.MkdirAll(dir, 0o755)
+	script := filepath.Join(dir, "netops.ps1")
+	if b, err := os.ReadFile(script); err != nil || !bytes.Equal(b, psScript) {
+		_ = os.WriteFile(script, psScript, 0o644)
+	}
+	return script
+}
+
 // RunPS runs the embedded netops.ps1 (the common-netops-toolbox CLI, which
 // covers the full 0-10 set incl. Npcap-backed loop/dhcp/port/camera) with the
 // given action/target/extra switches and returns parsed key=value output.
@@ -47,17 +60,7 @@ func (s *Service) RunPS(dataDir, action, target, extra string) PSResult {
 		out.Error = "no data dir"
 		return out
 	}
-	dir := filepath.Join(dataDir, "netops")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		out.Error = err.Error()
-		return out
-	}
-	script := filepath.Join(dir, "netops.ps1")
-	if b, err := os.ReadFile(script); err != nil || !bytes.Equal(b, psScript) {
-		_ = os.WriteFile(script, psScript, 0o644)
-	}
-
-	args := []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, action}
+	args := []string{"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", psScriptPathFor(dataDir), action}
 	if strings.TrimSpace(target) != "" {
 		args = append(args, target)
 	}

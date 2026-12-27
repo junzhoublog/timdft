@@ -62,6 +62,18 @@ func (a *App) NetopsPSRun(action, target, extra string) netops.PSResult {
 	return netopsSvc.RunPS(a.dataDir, action, target, extra)
 }
 
+// NetopsPSStart 以异步作业运行内嵌 CLI（会话压测等长耗时动作可轮询与停止，F25）。
+func (a *App) NetopsPSStart(action, target, extra string) string {
+	return netopsSvc.PSStart(a.dataDir, action, target, extra)
+}
+
+func (a *App) NetopsPSStatus(id string) netops.PSJobState {
+	st, _ := netopsSvc.PSStatus(id)
+	return st
+}
+
+func (a *App) NetopsPSStop(id string) { netopsSvc.PSStop(id) }
+
 // Host discovery (主机发现) bindings.
 func (a *App) NetopsHostScanStart(cidr, mode string, threads, timeoutMs int) string {
 	return netopsSvc.StartHostScan(cidr, mode, threads, timeoutMs)

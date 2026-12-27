@@ -31,14 +31,12 @@ import (
 // external process required. The human opens a browser connection (a real
 // browser window with an address bar) and then simply talks to the AI.
 
-// internalBrowserPolicy keeps read-only browsing prompt-free for the built-in
-// AI even when the external MCP endpoint is set to confirm every command.
-// Write and dangerous actions still follow the configured approval policy.
+// internalBrowserPolicy returns the configured approval policy unchanged.
+// Read-only browsing is exempted from confirm_all inside gateExec (browser_*
+// read tools only); other tool families must NOT be downgraded, otherwise
+// confirm_all silently becomes confirm_write for every built-in AI command.
 func (a *App) internalBrowserPolicy() mcp.Policy {
-	if p := a.mcpPolicy(); p != mcp.PolicyConfirmAll {
-		return p
-	}
-	return mcp.PolicyConfirmWrite
+	return a.mcpPolicy()
 }
 
 func (a *App) registerBuiltinBrowserTools() error {

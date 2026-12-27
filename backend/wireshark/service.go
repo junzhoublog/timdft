@@ -34,6 +34,7 @@ type Result struct {
 	Status     string      `json:"status"`
 	Operation  string      `json:"operation"`
 	Message    string      `json:"message,omitempty"`
+	FilePath   string      `json:"file_path,omitempty"`
 	TSharkPath string      `json:"tshark_path,omitempty"`
 	Version    string      `json:"version,omitempty"`
 	InstallURL string      `json:"install_url,omitempty"`
@@ -235,13 +236,20 @@ func (s *Service) CaptureLive(ctx context.Context, iface string, duration int, f
 	if err != nil {
 		return Result{}, err
 	}
-	args := []string{"-i", iface, "-a", "duration:" + strconv.Itoa(duration), "-T", "json", "-c", strconv.Itoa(limit)}
+	args := []string{"-i", iface, "-a", "duration:" + strconv.Itoa(duration)}
+	// 同时落盘 pcapng（与 -T json 解码输出并存），便于 wireshark_analyze_pcap
+	// 直接复读同一份抓包（F23）。
+	dir := filepath.Join(os.TempDir(), "timdft-captures")
+	_ = os.MkdirAll(dir, 0o755)
+	pcap := filepath.Join(dir, fmt.Sprintf("capture-%d.pcapng", time.Now().UnixMilli()))
+	args = append(args, "-w", pcap, "-T", "json", "-c", strconv.Itoa(limit))
 	if filter = strings.TrimSpace(filter); filter != "" {
 		args = append(args, "-f", filter)
 	}
 	r := s.run(ctx, "capture_live", time.Duration(duration+8)*time.Second, args...)
 	if r.Status == "success" {
-		r.Message = "抓包已结束。先基于本次结果做统计/摘要；如需再次抓包，先让用户继续复现故障。"
+		r.FilePath = pcap
+		r.Message = "抓包已结束并保存到 " + pcap + "，可用 wireshark_analyze_pcap 复读该文件；如需再次抓包，先让用户继续复现故障。"
 	}
 	return r, nil
 }

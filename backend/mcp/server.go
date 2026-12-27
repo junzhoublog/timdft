@@ -296,6 +296,7 @@ type Server struct {
 	tokens  map[string]TokenInfo // keyed by sha256(token)
 	handler *mcp.StreamableHTTPHandler
 	sdk     *mcp.Server // live SDK server, for dynamic tool bridging
+	localID string      // cached local-shell terminal id (F12 本地/设备隔离)
 	ln      net.Listener
 	httpSrv *http.Server
 	port    int

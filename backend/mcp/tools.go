@@ -239,6 +239,13 @@ func (s *Server) toolExecCommand(ctx context.Context, req *mcp.CallToolRequest, 
 		return nil, execOut{}, fmt.Errorf("command is required")
 	}
 
+	// 本地 shell 与设备终端隔离（F12）：设备 CLI 上的本地解释器命令改投本机
+	// local 终端执行，避免把脚本/配置文本写进在网设备。
+	if s.shouldUseLocalShell(in.SessionID, in.Command) {
+		out, err := s.execLocalShell(ctx, req, in.Command)
+		return nil, execOut{Stdout: out, Stderr: "", ExitCode: 0}, err
+	}
+
 	exec, ok := s.env.Sessions(in.SessionID)
 	if !ok {
 		return nil, execOut{}, fmt.Errorf("session %s not found (use list_sessions)", in.SessionID)
@@ -342,6 +349,11 @@ func (s *Server) gateExec(ctx context.Context, req *mcp.CallToolRequest, session
 		// Bypass all: no dialogs, not even for dangerous commands — same
 		// semantics as the built-in AI panel's 全部免确认 (agent.ts returns
 		// false for every risk class).
+		needsDialog = false
+	}
+	// confirm_all 下只读浏览（browser_* 的读取类工具）免审批，其它只读命令仍逐条审批。
+	// 这样「全部确认」不会被内部策略降级为「写指令确认」（F11）。
+	if policy == PolicyConfirmAll && risk == RiskRead && strings.HasPrefix(command, "browser_") {
 		needsDialog = false
 	}
 	// Echoed rule (anti-injection): a command copied out of recently observed

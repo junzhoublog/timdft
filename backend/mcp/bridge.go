@@ -53,9 +53,20 @@ func (s *Server) BridgeRemoteTools(prefix string, tools []RemoteToolSpec, call B
 
 // bridgeRisk grades bridged tools: read-only inspection tools are read-level,
 // everything else (interaction / navigation / evaluation) is write-level so the
-// approval policy still guards state changes.
+// approval policy still guards state changes. The Wireshark read-only status and
+// analysis helpers are read-level too; capture_live remains write-level.
 func bridgeRisk(name string) RiskClass {
 	switch {
+	case name == "status",
+		name == "list_interfaces",
+		name == "capture_guide",
+		name == "get_protocols",
+		name == "get_packet_statistics",
+		name == "conversation_stats",
+		name == "io_stat",
+		name == "extract_fields",
+		strings.HasPrefix(name, "analyze_"):
+		return RiskRead
 	case strings.Contains(name, "snapshot"),
 		strings.Contains(name, "screenshot"),
 		strings.Contains(name, "console_messages"),

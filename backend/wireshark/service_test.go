@@ -71,9 +71,17 @@ func TestCaptureLiveBuildsBoundedShellFreeArguments(t *testing.T) {
 	if err != nil || got.Status != "success" {
 		t.Fatalf("capture = %+v, %v", got, err)
 	}
-	want := []string{"-i", "2", "-a", "duration:10", "-T", "json", "-c", "20", "-f", "host 192.0.2.10"}
+	// 落盘 pcapng（F23）：参数里应带 -w <path>，且返回值回传同一路径供复读。
+	gotPath := (*args)[5]
+	if gotPath == "" || !strings.HasSuffix(gotPath, ".pcapng") {
+		t.Fatalf("pcap path = %q", gotPath)
+	}
+	want := []string{"-i", "2", "-a", "duration:10", "-w", gotPath, "-T", "json", "-c", "20", "-f", "host 192.0.2.10"}
 	if !reflect.DeepEqual(*args, want) {
 		t.Fatalf("args = %v, want %v", *args, want)
+	}
+	if got.FilePath != gotPath {
+		t.Fatalf("result file_path = %q, want %q", got.FilePath, gotPath)
 	}
 	if _, err := s.CaptureLive(context.Background(), "2", 46, "", 20); err == nil {
 		t.Fatal("duration above 45 seconds must be rejected")

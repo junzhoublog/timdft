@@ -219,6 +219,11 @@ func (s *Server) tryAfter(ctx context.Context, sessionID, preamble, cmd string) 
 //     "return" or "system-view" sent at an unidentified prompt is taken
 //     as input (a password attempt), not as navigation.
 func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest, sessionID, cmd string) (string, error) {
+	// 本地 shell 与设备终端隔离（F12）：设备 CLI（无 shell）上收到 python/node/
+	// powershell 等本地解释器命令时，改投本机 local 终端，不逐行写进设备。
+	if s.shouldUseLocalShell(sessionID, cmd) {
+		return s.execLocalShell(ctx, req, cmd)
+	}
 	// One prompt capture serves the risk gate, the view parse and the retry
 	// navigation. The CLI family decides whether an ambiguous abbreviation
 	// ("sh") is a read command, so it must be known before the gate.
