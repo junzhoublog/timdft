@@ -25,6 +25,10 @@
 - 主 chunk 4,281.66 kB → 400.49 kB（gzip 1,283.59 → 112.98 kB）：vite `manualChunks` 将 element-plus / codemirror / xterm / novnc / spice / ironrdp / vue 核心拆为独立缓存 chunk；21 个大视图（Settings/Tools/Monitor/DB/RDP/Browser/K8s/Container/ConnectionForm 等）改 `defineAsyncComponent` 按需加载，首屏不再解析未打开功能的代码。
 - 遗留：element-plus 整包 chunk（987 kB）仍随壳加载，后续可改组件级按需引入进一步压缩首屏。
 
+**第 5 项（评估结论 + 首片拆分）**
+- Node 内嵌运行时维持现状：装维现场常离线，内嵌 Node 正是离线 Playwright 的保障；分发包已 UPX 压缩（201MB→48MB），再改内嵌压缩或按需下载收益小、离线回归风险大，故不实施。
+- 组件拆分首片：SettingsTab「关于」区块抽为 `SettingsAboutPanel.vue`（模板 + 样式 + 更新检查逻辑同迁；`updateCheck` 实例由父组件注入，与 UpdateDialog 自动检查共用）；顺带修复 lucide `size` 字符串→数字的类型错误。SettingsTab 仍约 3.9k 行，快捷键/AI/MCP 等更大区块的拆分列为持续项，建议配合一次人工 UI 验收再做。
+
 **结构（第 4 项）**
 - netops 流式 job 生命周期收口到泛型 `jobRegistry[J]`（`backend/netops/jobregistry.go`）：id 分配 / 查找 / stop 分发 / 保留期清理统一实现；ping / hostscan / portscan / tracert / speed / lan / lanServers 七套注册表全部迁移，删除各自重复的 map+mutex+seq+cleanup；行为逐字等价，netops 测试与根包测试全绿。
 - App 业务下沉首片：代理解析索引与禁用判定下沉为 `store.ProxyStore.Resolver()/DisabledName()`；系统代理解析下沉为 `session.SystemProxyFor(host, port, resolve)`（注入 App 的 llmProxy，保持 session 包不依赖 App 缓存/设置）；app.go 对应方法变为薄委托，净减约 60 行 App 层逻辑。

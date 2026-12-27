@@ -1054,53 +1054,7 @@
       <!-- 关于 -->
       <div v-if="settingsStore.activeCategory === 'about'" class="settings-section">
         <h2 class="section-title">{{ t('settings.about') }}</h2>
-        <div class="about-content">
-          <div class="about-appname">TIMDFT</div>
-          <p class="about-desc">{{ t('settings.aboutDesc') }}</p>
-          <div class="about-version">
-            {{ t('settings.version') }}: {{ updateCheck.updateInfo?.current || '...' }}
-          </div>
-          <div class="about-links">
-            <a href="#" class="about-link" @click.prevent="openExternalUrl('https://github.com/junzhoublog/timdft#readme')">
-              <BookOpen :size="'0.875rem'" class="about-link-icon" />
-              {{ t('settings.userManual') }}
-            </a>
-            <a href="#" class="about-link" @click.prevent="openExternalUrl('https://github.com/junzhoublog/timdft')">
-              <GitHubLogo class="about-link-icon" />
-              GitHub
-            </a>
-          </div>
-          <!-- In-app update download is desktop-only; mobile updates via APK and
-               server (Docker) deployments update by pulling a new image, so the
-               update UI stays hidden there (the backend refuses the calls). -->
-          <div v-if="!isMobile && !webServerMode" class="about-update-actions">
-            <el-button
-
-              :loading="updateCheck.checking"
-              @click="handleCheckUpdate"
-            >
-              {{ updateCheck.checking ? t('settings.checking') : t('settings.checkUpdate') }}
-            </el-button>
-          </div>
-          <div v-if="!isMobile && !webServerMode" class="about-auto-check">
-            <el-checkbox
-              v-model="updateCheck.autoCheck"
-            >
-              {{ t('settings.autoCheckUpdate') }}
-            </el-checkbox>
-          </div>
-          <div v-if="!isMobile && !webServerMode" class="about-update-source">
-            <span class="about-update-source-label">{{ t('settings.updateSource') }}</span>
-            <el-select
-              v-model="updateCheck.source"
-              size="small"
-              class="about-update-source-select"
-              @change="(v: 'github') => updateCheck.setSource(v)"
-            >
-              <el-option :label="t('settings.updateSourceGithub')" value="github" />
-            </el-select>
-          </div>
-        </div>
+        <SettingsAboutPanel :update-check="updateCheck" :is-mobile="isMobile" :web-server-mode="webServerMode" />
       </div>
 
       <!-- 快捷键设置 -->
@@ -1863,9 +1817,9 @@
 
 <script setup lang="ts">
 import { ref, reactive, watch, computed, onMounted, onUnmounted, onActivated, onDeactivated, onBeforeUnmount } from 'vue'
-import { Settings, Monitor, MessageCircleMore, Info, RefreshCw, Pencil, Copy, Trash2, Globe, Keyboard, Plus, BookOpen, Wrench, SquareSlash, FolderOpen, Key, Network, ArrowRightLeft, ChevronLeft, ChevronRight, ChevronDown, Plug, Server, HardDrive } from '@lucide/vue'
+import { Settings, Monitor, MessageCircleMore, Info, RefreshCw, Pencil, Copy, Trash2, Globe, Keyboard, Plus, Wrench, SquareSlash, FolderOpen, Key, Network, ArrowRightLeft, ChevronLeft, ChevronRight, ChevronDown, Plug, Server, HardDrive } from '@lucide/vue'
 import { msg } from '../services/message'
-import { isWebServerMode, openExternalUrl, pickAndStageLocalFileInBrowser } from '../services/webSftpBridge'
+import { isWebServerMode, pickAndStageLocalFileInBrowser } from '../services/webSftpBridge'
 
 // Headless server deployments hide OS-bound features (window controls,
 // MCP server exposure); resolve once at setup and reuse in templates.
@@ -1883,12 +1837,12 @@ import { formatFontFamily, normalizeFontFamilyValue } from '../utils/formatFontF
 import { backendErrorText } from '../utils/backendError'
 import { getShellLabel as getShellLabelBase } from '../utils/shellLabel'
 import SkillsManager from './SkillsManager.vue'
+import SettingsAboutPanel from './SettingsAboutPanel.vue'
 import Menu from './Menu.vue'
 import MenuItem from './MenuItem.vue'
 import MenuSubmenu from './MenuSubmenu.vue'
 import MenuDivider from './MenuDivider.vue'
 import CommandsManager from './CommandsManager.vue'
-import GitHubLogo from './icons/GitHubLogo.vue'
 import type { AIModelConfig, ShortcutAction, KeyBinding, KeyboardSettings } from '../types/settings'
 import { DEFAULT_MCP_SETTINGS } from '../types/mcp'
 import type { MCPStatus } from '../types/mcp'
@@ -2122,10 +2076,6 @@ async function handleScopeChange(v: string[]) {
   } catch (e) {
     console.error('Failed to save sync scope:', e)
   }
-}
-
-async function handleCheckUpdate() {
-  await updateCheck.checkForUpdate(true)
 }
 
 syncStore.loadConfig()
@@ -4022,54 +3972,6 @@ async function onToggleSystemTitleBar(v: boolean) {
   align-items: center;
 }
 
-.about-content {
-  text-align: left;
-  padding: 1.25rem 0;
-}
-.about-appname {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: 0.75rem;
-}
-.about-desc {
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-  margin: 0 0 1.5rem 0;
-  line-height: 1.6;
-  max-width: 25rem;
-}
-.about-version {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-}
-.about-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-top: 0.75rem;
-}
-.about-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: 0.75rem;
-  color: var(--accent);
-  text-decoration: none;
-  transition: opacity 0.12s ease;
-}
-.about-link:hover {
-  opacity: 0.8;
-  text-decoration: underline;
-}
-.about-link-icon {
-  width: 0.875rem;
-  height: 0.875rem;
-  flex-shrink: 0;
-  opacity: 0.7;
-}
-
 .section-desc {
   font-size: 0.8125rem;
   color: var(--text-secondary);
@@ -4291,26 +4193,6 @@ async function onToggleSystemTitleBar(v: boolean) {
   width: 2rem;
   height: 2rem;
   padding: 0;
-}
-
-.about-update-actions {
-  margin-top: 1.25rem;
-}
-.about-auto-check {
-  margin-top: 0.75rem;
-  font-size: 0.8125rem;
-  font-family: var(--font-ui);
-}
-.about-update-source {
-  margin-top: 0.625rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.8125rem;
-  font-family: var(--font-ui);
-}
-.about-update-source-select {
-  width: 11.875rem;
 }
 
 .kb-key {
