@@ -204,7 +204,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide, h } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide, h, defineAsyncComponent } from 'vue'
 import { remoteDesktopOwnsKey } from './utils/remoteKeyboard'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import enUs from 'element-plus/es/locale/lang/en'
@@ -215,29 +215,29 @@ import MobileKeyBar from './components/MobileKeyBar.vue'
 import { isMobilePlatform } from './utils/platform'
 import { startAndroidKeepAlive, stopAndroidKeepAlive } from './utils/androidKeepAlive'
 import { writeClipboard } from './composables/useClipboardWrite'
-import SettingsTabContent from './components/SettingsTabContent.vue'
-import ToolsTabContent from './components/ToolsTabContent.vue'
-import NetworkScanTabContent from './components/netscan/NetworkScanTabContent.vue'
-import PacketCaptureTabContent from './components/packetcap/PacketCaptureTabContent.vue'
-import FirewallTabContent from './components/firewall/FirewallTabContent.vue'
+const SettingsTabContent = defineAsyncComponent(() => import('./components/SettingsTabContent.vue'))
+const ToolsTabContent = defineAsyncComponent(() => import('./components/ToolsTabContent.vue'))
+const NetworkScanTabContent = defineAsyncComponent(() => import('./components/netscan/NetworkScanTabContent.vue'))
+const PacketCaptureTabContent = defineAsyncComponent(() => import('./components/packetcap/PacketCaptureTabContent.vue'))
+const FirewallTabContent = defineAsyncComponent(() => import('./components/firewall/FirewallTabContent.vue'))
 import HostKeyChangedDialog from './components/HostKeyChangedDialog.vue'
-import LocalServices from './components/localsrv/LocalServices.vue'
-import WorkspaceContent from './components/WorkspaceContent.vue'
-import FileTabContent from './components/FileTabContent.vue'
-import RDPTabContent from './components/RDPTabContent.vue'
-import BrowserTabContent from './components/BrowserTabContent.vue'
-import VNCTabContent from './components/VNCTabContent.vue'
-import SPICETabContent from './components/SPICETabContent.vue'
-import X11DesktopTabContent from './components/X11DesktopTabContent.vue'
-import DBTabContent from './components/DBTabContent.vue'
-import RedisTabContent from './components/RedisTabContent.vue'
-import MongoDBTabContent from './components/MongoDBTabContent.vue'
-import ElasticsearchTabContent from './components/ElasticsearchTabContent.vue'
-import MonitorTabContent from './components/MonitorTabContent.vue'
-import K8sTabContent from './components/K8sTabContent.vue'
-import ContainerTabContent from './components/ContainerTabContent.vue'
+const LocalServices = defineAsyncComponent(() => import('./components/localsrv/LocalServices.vue'))
+const WorkspaceContent = defineAsyncComponent(() => import('./components/WorkspaceContent.vue'))
+const FileTabContent = defineAsyncComponent(() => import('./components/FileTabContent.vue'))
+const RDPTabContent = defineAsyncComponent(() => import('./components/RDPTabContent.vue'))
+const BrowserTabContent = defineAsyncComponent(() => import('./components/BrowserTabContent.vue'))
+const VNCTabContent = defineAsyncComponent(() => import('./components/VNCTabContent.vue'))
+const SPICETabContent = defineAsyncComponent(() => import('./components/SPICETabContent.vue'))
+const X11DesktopTabContent = defineAsyncComponent(() => import('./components/X11DesktopTabContent.vue'))
+const DBTabContent = defineAsyncComponent(() => import('./components/DBTabContent.vue'))
+const RedisTabContent = defineAsyncComponent(() => import('./components/RedisTabContent.vue'))
+const MongoDBTabContent = defineAsyncComponent(() => import('./components/MongoDBTabContent.vue'))
+const ElasticsearchTabContent = defineAsyncComponent(() => import('./components/ElasticsearchTabContent.vue'))
+const MonitorTabContent = defineAsyncComponent(() => import('./components/MonitorTabContent.vue'))
+const K8sTabContent = defineAsyncComponent(() => import('./components/K8sTabContent.vue'))
+const ContainerTabContent = defineAsyncComponent(() => import('./components/ContainerTabContent.vue'))
 import StartTabContent from './components/StartTabContent.vue'
-import ConnectionForm from './components/ConnectionForm.vue'
+const ConnectionForm = defineAsyncComponent(() => import('./components/ConnectionForm.vue'))
 import SidebarPanels from './components/SidebarPanels.vue'
 import SplitterCrossings from './components/SplitterCrossings.vue'
 import SyncConflictDialog from './components/SyncConflictDialog.vue'

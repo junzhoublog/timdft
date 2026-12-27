@@ -16,7 +16,23 @@ export default defineConfig({
   // top-level await (used by @novnc/novnc). `build.target` alone only affects
   // the production bundle; without this the `wails3 dev` Vite server crashes.
   build: {
-    target: 'esnext'
+    target: 'esnext',
+    rollupOptions: {
+      output: {
+        // 重型依赖独立成 chunk：首屏只加载 vue 核心 + 壳，终端/编辑器/远程协议按需缓存
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('element-plus')) return 'vendor-element'
+          if (id.includes('@xterm') || id.includes('xterm')) return 'vendor-xterm'
+          if (id.includes('codemirror') || id.includes('@lezer')) return 'vendor-codemirror'
+          if (id.includes('@novnc')) return 'vendor-novnc'
+          if (id.includes('spice-html5')) return 'vendor-spice'
+          if (id.includes('ironrdp')) return 'vendor-rdp'
+          if (id.includes('@vue') || id.includes('/vue/') || id.includes('pinia')) return 'vendor-vue'
+          return 'vendor-misc'
+        }
+      }
+    }
   },
   esbuild: {
     target: 'esnext'

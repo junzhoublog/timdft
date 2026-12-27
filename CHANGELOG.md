@@ -21,6 +21,10 @@
 - `go test ./backend/kb/...` ok、`tests/test_golden.py` 24 用例 ok、`go test ./backend/netops/...` ok；根包两个失败为环境性既有问题（wireshark-mcp 临时文件清理被占用、MCP 后台连接依赖运行时），与本次数据同步无关。
 - wails3 build VERSION=1.5.21 + UPX + NSIS 重打，checksums 更新；首启清磁盘层（%APPDATA%\TIMDFT\kb 与 .system 技能缓存）让新内嵌基线生效（发布链同款动作）。
 
+**性能（第 2 项）**
+- 主 chunk 4,281.66 kB → 400.49 kB（gzip 1,283.59 → 112.98 kB）：vite `manualChunks` 将 element-plus / codemirror / xterm / novnc / spice / ironrdp / vue 核心拆为独立缓存 chunk；21 个大视图（Settings/Tools/Monitor/DB/RDP/Browser/K8s/Container/ConnectionForm 等）改 `defineAsyncComponent` 按需加载，首屏不再解析未打开功能的代码。
+- 遗留：element-plus 整包 chunk（987 kB）仍随壳加载，后续可改组件级按需引入进一步压缩首屏。
+
 **工程门禁（本次新增）**
 - `.github/workflows/ci.yml`：backend（windows runner：production 标签构建 + `go test ./backend/...`）、frontend（ubuntu：npm ci + 类型基线门禁 + vite build）、skills（NetCfg golden 24 用例 + KB stats 冒烟）。
 - `scripts/check-type-baseline.mjs` + `frontend/type-baseline.json`：冻结 193 条错误签名（对应 603 行历史报错），新增类型错误即门禁失败；入口 `npm run typecheck:ci`，`--update` 收紧基线需人工评审。
