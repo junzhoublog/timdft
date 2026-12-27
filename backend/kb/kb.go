@@ -218,10 +218,20 @@ func Show(id string) (Section, error) {
 	}
 	for _, s := range secs {
 		if s.ID == id {
+			s.Pages = cleanPages(s.Pages)
 			return s, nil
 		}
 	}
 	return Section{}, fmt.Errorf("section %s not found", id)
+}
+
+// cleanPages normalizes a missing page range ([0,0]) to nil so MCP/JSON 输出
+// 不再出现误导性的「[0,0]」（F5：页码缺失而非第 0 页）。
+func cleanPages(p []int) []int {
+	if len(p) == 2 && p[0] == 0 && p[1] == 0 {
+		return nil
+	}
+	return p
 }
 
 // ── Synonyms ─────────────────────────────────────────────────────────
@@ -324,7 +334,7 @@ func Search(query, mode, chapter string, limit int) ([]SearchHit, error) {
 		}
 		hits = append(hits, SearchHit{
 			SectionID: s.ID, Chapter: s.Chapter, Title: s.Title,
-			Pages: s.Pages, Matched: matched, Snippet: snippet(s.Text, terms),
+			Pages: cleanPages(s.Pages), Matched: matched, Snippet: snippet(s.Text, terms),
 		})
 	}
 	// F4：多关键词 AND 在自然短语下容易 0 命中（如「FTTR-B 收编」），

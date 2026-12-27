@@ -243,6 +243,9 @@ func (s *Service) CaptureLive(ctx context.Context, iface string, duration int, f
 	_ = os.MkdirAll(dir, 0o755)
 	pcap := filepath.Join(dir, fmt.Sprintf("capture-%d.pcapng", time.Now().UnixMilli()))
 	args = append(args, "-w", pcap, "-T", "json", "-c", strconv.Itoa(limit))
+	// R1：本机装有 Wireshark GUI 时自动拉起并尾随显示本次抓包（未运行才启动，
+	// 避免重复开窗；停止后窗口保留供回看，pcap 路径同时返回供 analyze 复读）。
+	launchWiresharkGui(pcap)
 	if filter = strings.TrimSpace(filter); filter != "" {
 		args = append(args, "-f", filter)
 	}
@@ -267,6 +270,30 @@ func validatePCAP(path string) (string, error) {
 		return "", fmt.Errorf("file_path 指向目录，不是 pcap/pcapng 文件")
 	}
 	return path, nil
+}
+
+// launchWiresharkGui starts Wireshark in tail-read mode on the freshly written
+// pcapng. Only starts when the GUI is installed and not already running (so
+// repeated captures don't open duplicate windows); the window stays open for
+// review after capture stops. Missing GUI simply means tshark-only output.
+func launchWiresharkGui(pcap string) {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	gui := `C:\Program Files\Wireshark\Wireshark.exe`
+	if _, err := os.Stat(gui); err != nil {
+		return
+	}
+	if wiresharkGuiRunning() {
+		return
+	}
+	_ = exec.Command(gui, "-k", "-r", pcap).Start()
+}
+
+// wiresharkGuiRunning reports whether a Wireshark.exe GUI process exists.
+func wiresharkGuiRunning() bool {
+	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq Wireshark.exe", "/NH").Output()
+	return err == nil && strings.Contains(string(out), "Wireshark.exe")
 }
 
 func packetLimit(value, fallback int) (int, error) {

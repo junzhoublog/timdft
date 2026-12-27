@@ -1627,7 +1627,7 @@ onMounted(() => {
         // cursor line, the list floats beside it); Tab/Enter still apply a
         // selected popup item. readline does nothing for → at end of line, so
         // swallowing the key costs bash/zsh nothing either.
-        if (data === '\x1b[C') {
+        if (data === '\x1b[C' || data === '\x1b[F') {
           const ghost = ghostSuggestion()
           if (ghost) {
             acceptGhostSuggestion(ghost)
@@ -1760,6 +1760,7 @@ onMounted(() => {
     if (!suggestions.isVisible()) return
     const baseTerminalEl = terminalRef.value?.closest('.base-terminal')
     const popupEl = baseTerminalEl?.querySelector('.terminal-suggestion-popup')
+    if (popupEl) popupEl.setAttribute('title', '↑↓ 选择 · Tab/Enter 采纳 · End/→ 接受行内提示 · Esc 关闭')
     if (popupEl && !popupEl.contains(event.target as Node)) {
       suggestions.close()
     }
@@ -1790,6 +1791,9 @@ onMounted(() => {
     })
   }
   document.addEventListener('auxclick', onTerminalAuxClick)
+
+  // 历史清空：设置页清空磁盘后，终端从磁盘重读为空（R3）。
+  const unsubHistoryCleared = Events.On('terminal:history-cleared', () => { void suggestions.loadHistory() })
 
   // Session data
   unsubscribe =Events.On('session:data', (ev) => { const payload: { id: string; data: string } = ev.data;
@@ -2456,6 +2460,7 @@ onUnmounted(() => {
 
   unsubscribe?.()
   statusUnsubscribe?.()
+  unsubHistoryCleared?.()
   if (onDocumentMouseDown) {
     document.removeEventListener('mousedown', onDocumentMouseDown)
     onDocumentMouseDown = null

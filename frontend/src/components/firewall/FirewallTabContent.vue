@@ -37,6 +37,7 @@
           <el-button class="flat-btn" :disabled="!selectedRemoteConn || loading || busy" @click="refreshConfig">
             {{ t('firewall.refresh') }}
           </el-button>
+          <el-button v-if="noPermission" class="flat-btn" @click="elevate">以管理员身份重启</el-button>
         </div>
         <div class="fw-host-switches">
           <div class="fw-switch-cell" :class="{ on: !!status && !!status.active }">
@@ -226,7 +227,8 @@ import {
   FirewallSetAutoStart,
   FirewallSaveConfig,
   FirewallApplyConfig,
-  FirewallListRules
+  FirewallListRules,
+  ElevateSelf
 } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { ElMessageBox } from 'element-plus'
 import { msg } from '../../services/message'
@@ -536,6 +538,16 @@ async function applyConfig() {
   } finally {
     applying.value = false
     busy.value = false
+  }
+}
+
+// F27：非管理员上下文提供提权入口（UAC 确认后以管理员身份重启 TIMDFT）。
+async function elevate() {
+  try {
+    await ElevateSelf()
+    msg.success('已请求以管理员身份重启。UAC 通过后请关闭当前实例，使用新启动的管理员实例。')
+  } catch (e: any) {
+    msg.error(e?.message || String(e))
   }
 }
 

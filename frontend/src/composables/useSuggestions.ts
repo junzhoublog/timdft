@@ -263,7 +263,7 @@ export function useSuggestions() {
           type: 'history',
           label: cmd,
           value: cmd,
-          description: t('terminal.suggestionHistory'),
+          description: '历史',
           matchIndices: indices,
           id: entry.id,
           readonly: entry.readonly,
@@ -271,8 +271,11 @@ export function useSuggestions() {
       }
     }
 
-    // Second pass: fuzzy matches (like Ctrl+R)
+    // Second pass: fuzzy matches (like Ctrl+R)。仅在单 token 输入时启用，
+    // 整行命令输入（含空格）只走整行前缀匹配，避免 display ech 误推 echo（R3）。
+    const allowFuzzy = lowerPrefix.length >= 2 && !lowerPrefix.includes(' ')
     for (const entry of entries) {
+      if (!allowFuzzy) break
       const cmd = entry.command
       if (cmd.length > MAX_COMMAND_LENGTH) continue
       if (matches.some(m => m.value === cmd)) continue
@@ -282,7 +285,7 @@ export function useSuggestions() {
           type: 'history',
           label: cmd,
           value: cmd,
-          description: t('terminal.suggestionHistory'),
+          description: '历史',
           matchIndices: indices,
           id: entry.id,
           readonly: entry.readonly,
@@ -473,6 +476,14 @@ export function useSuggestions() {
     return state.value.visible
   }
 
+  // R3：历史命令清空（含磁盘文件与旧脏数据）。
+  function clearHistory() {
+    historyCache.clear()
+    state.value.items = []
+    state.value.visible = false
+    saveHistory([])
+  }
+
   return {
     state,
     historyEntries,
@@ -490,5 +501,6 @@ export function useSuggestions() {
     suppress,
     isVisible,
     resetSuppress,
+    clearHistory,
   }
 }

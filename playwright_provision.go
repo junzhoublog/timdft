@@ -102,6 +102,10 @@ func (a *App) provisionChromium(node string) {
 	// 下载 316MB Chromium，避免受限网络下反复失败/耗时。仅无内嵌窗口
 	// （server/headless）时才需要独立内核。
 	if !serverMode && a.window != nil {
+		// 清掉历史失败下载留下的 .links/__dirlock 残留（R4 收尾）。
+		_, _, _, browsers := a.playwrightPaths()
+		_ = os.RemoveAll(filepath.Join(browsers, ".links"))
+		_ = os.RemoveAll(filepath.Join(browsers, "__dirlock"))
 		log.Writef("playwright provision: chromium skipped (embedded WebView2 CDP)")
 		return
 	}

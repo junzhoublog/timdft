@@ -672,6 +672,16 @@
 
           <div class="setting-card">
             <div class="setting-info">
+              <div class="setting-title">清空历史命令</div>
+              <div class="setting-desc">清空本机保存的命令历史（同时清理磁盘文件，终端重新读取后为空）</div>
+            </div>
+            <div class="setting-control">
+              <el-button size="small" @click="clearTerminalHistory">清空历史命令</el-button>
+            </div>
+          </div>
+
+          <div class="setting-card">
+            <div class="setting-info">
               <div class="setting-title">{{ t('settings.aiTranscription') }}</div>
               <div class="setting-desc">{{ t('settings.aiTranscriptionDesc') }}</div>
             </div>
@@ -1825,7 +1835,7 @@ import { isWebServerMode, pickAndStageLocalFileInBrowser } from '../services/web
 // MCP server exposure); resolve once at setup and reuse in templates.
 const webServerMode = ref(false)
 isWebServerMode().then((v) => { webServerMode.value = v })
-import { FetchModels, ChatCompletion, GetChatGPTAccounts, SignInWithChatGPT, DisconnectChatGPTAccount, GetPlatform, GetAllFonts, GetDefaultSessionLogDir, OpenDirectoryDialog, OpenFileDialogFiltered, SetBackgroundImage, ClearBackgroundImage, GetBackgroundImage, RelaunchApp, ListExternalEditors, GenerateMCPToken, RevokeMCPToken, ListMCPTokens, GetMCPStatus, ListMCPClients, SaveMCPClient, UpdateMCPClient, RemoveMCPClient, TestMCPClient, MCPClientStatuses } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { FetchModels, ChatCompletion, GetChatGPTAccounts, SignInWithChatGPT, DisconnectChatGPTAccount, GetPlatform, GetAllFonts, GetDefaultSessionLogDir, OpenDirectoryDialog, OpenFileDialogFiltered, SetBackgroundImage, ClearBackgroundImage, GetBackgroundImage, RelaunchApp, ListExternalEditors, GenerateMCPToken, RevokeMCPToken, ListMCPTokens, GetMCPStatus, ListMCPClients, SaveMCPClient, UpdateMCPClient, RemoveMCPClient, TestMCPClient, MCPClientStatuses, SaveTerminalHistory } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSyncStore, SYNC_FILE_ITEMS, LEGACY_SCOPE } from '../stores/syncStore'
 import { useLocalStateStore } from '../stores/localStateStore'
@@ -2210,6 +2220,11 @@ async function refreshMcpState() {
 function normalizeMcpConcurrency(value: number | undefined): number {
   if (!Number.isFinite(value) || !value || value < 1) return 8
   return Math.min(64, Math.floor(value))
+}
+
+async function clearTerminalHistory() {
+  await SaveTerminalHistory([])
+  ElMessage.success('历史命令已清空（磁盘与内存中的旧记录已移除）')
 }
 
 async function saveMcp() {

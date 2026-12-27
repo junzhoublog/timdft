@@ -2,6 +2,19 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.27（2026-12-27）
+
+R3/R1/F27/F5/R4/F8 收尾。
+
+- **R3 输入增强**：建议匹配改为「整行前缀优先 + 单 token 模糊」（含空格的整行不再走模糊子序列，避免 display ech 误推 echo）；End/→ 接受行内提示、Esc 关闭与快捷键 title 说明；历史项标注「历史」；设置页新增「清空历史命令」（清磁盘 + 终端重读为空）。
+- **R1 抓包自动拉起 Wireshark GUI**：`capture_live` 在装有 Wireshark 且未运行时以 `Wireshark.exe -k -r <pcapng>` 尾随显示本次抓包，停止后窗口保留供回看；pcap 路径仍可 analyze_pcap 复读。
+- **F27 防火墙提权入口**：非管理员时出现「以管理员身份重启」按钮（`ElevateSelf` 经 PowerShell RunAs 触发 UAC），解决仅显示「需管理员」标题的死角。
+- **F5 页码显示健壮化**：`[0,0]` 归一化为 nil（不再误显示为第 0 页），检索与 show 输出一致。
+- **R4 残留清理**：跳过 Chromium 下载时清理 `.links/__dirlock` 残留。
+- **F8 NSIS 版本资源**：RCedit 对 NSIS 自解压安装包会稳定截断覆盖数据（实测两次均截为 174KB），不采用；NSIS 本机两个 makensis 亦不产版本资源，故安装包仅作分发器、无版本元数据（主程序 TIMDFT.exe 版本资源正常）。
+
+验证：agent 62 例全绿、backend 全量构建与 netops/mcp/wireshark 测试通过、类型基线门禁 193 签名 0 新增、vite build 通过、rcedit 版本资源实测。
+
 ## v1.5.26（2026-12-27）
 
 按 8 张参考截图对齐诊断检测各页界面。
