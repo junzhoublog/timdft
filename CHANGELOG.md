@@ -16,7 +16,7 @@
 - **F18 save 确认行**：脚本中紧随 save 的 `y` 行不再单独下发，由保存流程内联回答，消除 `% Unrecognized command`。
 - **F22 AI 转写**：加 25s 超时，模型无响应不再永久滞留「AI 转写…」，超时给失败提示并复位。
 - **F3 Chromium 预置**：有内嵌 WebView2 CDP 时跳过 316MB 内核下载（playwright 走 `--cdp-endpoint`），仅 headless/server 才下载。
-- **F8 安装器版本资源**：`project.nsi` 增加 `VIProductVersion/VIFileVersion`，安装包带版本元数据。
+- **F8 安装器版本资源**：`project.nsi` 已加 `VIProductVersion/VIFileVersion`（四段数字格式），但本机两个 NSIS 二进制产出仍无版本资源（最小脚本复现），属工具链问题未闭环；主程序 TIMDFT.exe 与卸载项 DisplayVersion 正常。
 - 另：F5（部分子节 pages=[0,0]）属知识库源数据缺页码，已记录给作者补数，未臆造；F27 防火墙配置非管理员仅标题属预期权限提示。
 
 验证：backend 全量构建与 netops/mcp/wireshark/discipline 测试通过、根包 go test 通过、类型基线门禁 193 签名 0 新增、vite build 通过。
