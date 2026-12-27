@@ -405,6 +405,8 @@ async function poll() {
   try {
     const snapshot = await NetopsHostScanStatus(id)
     if (id !== jobId.value) return
+    // 非法 CIDR（F1）：后端直接出错误态，前端展示而不再当成功。
+    if (snapshot.error) { error.value = snapshot.error; stopPolling(); return }
     state.value = {
       done: 0,
       total: 0,
@@ -430,7 +432,7 @@ async function start() {
   error.value = ''
   const t = cidr.value.trim()
   if (!t) { error.value = '请输入网络范围（IP 或网段）'; return }
-  if (t.includes('/') && !/^\d/.test(t)) { error.value = 'CIDR 格式无效'; return }
+  if (t.includes('/') && !/^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/.test(t)) { error.value = 'CIDR 格式无效（应为 a.b.c.d/prefix）'; return }
   try {
     const id = await NetopsHostScanStart(t, mode.value, threads.value, timeout.value)
     jobId.value = id

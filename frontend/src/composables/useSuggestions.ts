@@ -349,13 +349,18 @@ export function useSuggestions() {
 
     try {
       let aiResult = ''
-      await chat({
-        system: '你是终端命令助手。用户正在 SSH 终端中输入命令。请根据当前输入上下文，补全或改写为一个完整、正确的命令。只返回命令本身，不要添加解释、不要添加 markdown 代码块。',
-        messages: [{ role: 'user', content: `当前输入: ${currentInput}` }],
-        onChunk: (chunk: string) => {
-          aiResult += chunk
-        },
-      })
+      // F22：转写请求加 25s 超时，避免模型无响应时占位「AI 转写…」永久滞留；
+      // 超时走下方失败提示并复位 loading。
+      await Promise.race([
+        chat({
+          system: '你是终端命令助手。用户正在 SSH 终端中输入命令。请根据当前输入上下文，补全或改写为一个完整、正确的命令。只返回命令本身，不要添加解释、不要添加 markdown 代码块。',
+          messages: [{ role: 'user', content: `当前输入: ${currentInput}` }],
+          onChunk: (chunk: string) => {
+            aiResult += chunk
+          },
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('AI 转写超时')), 25000)),
+      ])
       const cleaned = aiResult.trim().replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '')
       if (cleaned) {
         const finalItems = state.value.items.filter(item => item.type !== 'ai-preview')

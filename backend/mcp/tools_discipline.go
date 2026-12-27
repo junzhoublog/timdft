@@ -3,6 +3,8 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -365,8 +367,26 @@ func (s *Server) toolTimdftAudit(ctx context.Context, req *mcp.CallToolRequest, 
 		return nil, auditOut{}, fmt.Errorf("operation log directory not configured")
 	}
 	log := discipline.NewOpsLog(dir).ReadTail(n)
+	// F9：把外接 MCP 与审批（mcp-audit.log）并入同一审计出口，避免两本账。
+	if ext := readExternalAuditTail(filepath.Join(filepath.Dir(dir), "mcp-audit.log"), n); ext != "" {
+		log += "\n\n── 外接 MCP 与审批 ──\n" + ext
+	}
 	s.opsAppend("timdft_audit", fmt.Sprintf("last %d lines", n), "ok")
 	return nil, auditOut{Log: log}, nil
+}
+
+// readExternalAuditTail returns the last n lines of the external MCP audit log
+// (tool calls + approval verdicts), or "" when absent.
+func readExternalAuditTail(path string, n int) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
 }
 
 // toolTimdftSaveGate implements timdft_save_gate.

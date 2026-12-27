@@ -34,6 +34,7 @@ type HostScanState struct {
 	Gateway   string     `json:"gateway,omitempty"`
 	ElapsedMs int64      `json:"elapsedMs"`
 	Running   bool       `json:"running"`
+	Error     string     `json:"error,omitempty"`
 	Hosts     []HostInfo `json:"hosts"`
 	Log       []string   `json:"log"`
 }
@@ -67,7 +68,15 @@ func (s *Service) StartHostScan(cidr, mode string, threads, timeoutMs int) strin
 		mode = "tcp"
 	}
 	ips, err := cidrHosts(cidr)
-	if err != nil || len(ips) == 0 {
+	if err != nil {
+		// 非法 CIDR（F1：如 999.1.1.1/33）不再按单主机静默执行，直接出错误态。
+		id := hostReg.nextID()
+		j := &hostJob{stop: make(chan struct{})}
+		j.state = HostScanState{ID: id, CIDR: cidr, Mode: mode, Running: false, Error: "非法网段: " + cidr, Hosts: []HostInfo{}, Log: []string{}}
+		hostReg.put(id, j)
+		return id
+	}
+	if len(ips) == 0 {
 		ips = []string{cidr}
 	}
 	id := hostReg.nextID()

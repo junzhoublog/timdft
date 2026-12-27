@@ -327,6 +327,11 @@ func Search(query, mode, chapter string, limit int) ([]SearchHit, error) {
 			Pages: s.Pages, Matched: matched, Snippet: snippet(s.Text, terms),
 		})
 	}
+	// F4：多关键词 AND 在自然短语下容易 0 命中（如「FTTR-B 收编」），
+	// 未显式指定 or 时按 OR 重试一次，避免用户误以为知识库没有该主题。
+	if len(hits) == 0 && !strings.EqualFold(mode, "or") && len(terms) > 1 {
+		return Search(query, "or", chapter, limit)
+	}
 	// Rank: more matched terms first, then shorter sections (denser match).
 	sort.Slice(hits, func(i, j int) bool {
 		if hits[i].Matched != hits[j].Matched {

@@ -32,13 +32,13 @@ func (s *Server) registerKBTools(srv *mcp.Server) {
 	}, s.toolKBQuery)
 
 	addTool(s, srv, &mcp.Tool{
-		Name: "timdft_kb_docs",
-		Description: "Search the 83 attachment manuals' full texts (deployment guides, fault case PDFs) by keyword. Returns matching manuals with content snippets.",
+		Name:        "timdft_kb_docs",
+		Description: "Search the 107 attachment manuals' full texts (deployment guides, fault case PDFs) by keyword. Returns matching manuals with content snippets.",
 	}, s.toolKBDocs)
 
 	addTool(s, srv, &mcp.Tool{
-		Name: "timdft_kb_images",
-		Description: "Semantic image search over the 375 knowledge-base screenshots (topologies, configuration UIs, device photos) by description keywords. Returns image descriptions and page locations.",
+		Name:        "timdft_kb_images",
+		Description: "Semantic image search over the 844 knowledge-base screenshot descriptions (topologies, configuration UIs, device photos) by description keywords. Returns image descriptions and page locations.",
 	}, s.toolKBImages)
 }
 

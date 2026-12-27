@@ -104,8 +104,13 @@ func isSaveLine(line string) bool {
 // by the executor; save lines are excluded entirely).
 func CommandLines(lines []ScriptLine) []ScriptLine {
 	var out []ScriptLine
-	for _, l := range lines {
+	for i, l := range lines {
 		if l.Kind == KindSave {
+			continue
+		}
+		// save 紧随的 y 确认行由 saveWithPromptAnswer 在保存流程内联回答，
+		// 不能再当普通命令单独发送（F18：否则设备报 Unrecognized command）。
+		if l.Kind == KindConfirm && i > 0 && lines[i-1].Kind == KindSave {
 			continue
 		}
 		out = append(out, l)

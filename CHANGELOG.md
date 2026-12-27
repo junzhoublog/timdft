@@ -2,6 +2,25 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.24（2026-12-27）
+
+按冒烟记录修复 P1 小项。
+
+- **F1 非法 CIDR**：主机发现后端对非法网段直接出错误态（新增 `HostScanState.error`），前端展示；输入框同步格式校验，不再把 `999.1.1.1/33` 当单主机执行。
+- **F6 工具描述口径**：`timdft_kb_docs` 附件数 83→107、`timdft_kb_images` 375→844，与数据一致。
+- **F20 依赖提示位置**：`DependencyBanner` 由「设置 → TIMDFT MCP」移至「设置 → AI → MCP 客户端（MCP 服务器）」区块。
+- **F21 终端历史误收输出**：`getCurrentCommandFromTerminal` 增加提示词前缀形态过滤（长度≤48、不含括号/Hardware/Ver.）与命令首字符校验，`XSFP…(Hardware)Ver.B`、`Redirect it to a file…` 等输出行不再进入历史候选。
+- **F26 Npcap 提示增强**：已装 wpcap.dll 但设备不可用时，明确提示需勾选 WinPcap 兼容模式并以管理员运行。
+- **F4 检索回退**：多关键词 AND 检索在知识库无命中时按 OR 重试（保留显式 mode 参数），避免自然短语 0 命中。
+- **F9 审计合并**：`timdft_audit` 在外置 operations 日志后追加 `mcp-audit.log`（外接调用与审批）尾部，单一审计出口。
+- **F18 save 确认行**：脚本中紧随 save 的 `y` 行不再单独下发，由保存流程内联回答，消除 `% Unrecognized command`。
+- **F22 AI 转写**：加 25s 超时，模型无响应不再永久滞留「AI 转写…」，超时给失败提示并复位。
+- **F3 Chromium 预置**：有内嵌 WebView2 CDP 时跳过 316MB 内核下载（playwright 走 `--cdp-endpoint`），仅 headless/server 才下载。
+- **F8 安装器版本资源**：`project.nsi` 增加 `VIProductVersion/VIFileVersion`，安装包带版本元数据。
+- 另：F5（部分子节 pages=[0,0]）属知识库源数据缺页码，已记录给作者补数，未臆造；F27 防火墙配置非管理员仅标题属预期权限提示。
+
+验证：backend 全量构建与 netops/mcp/wireshark/discipline 测试通过、根包 go test 通过、类型基线门禁 193 签名 0 新增、vite build 通过。
+
 ## v1.5.23（2026-12-27）
 
 按干净虚拟机冒烟记录（F11/F2/F12/F19/F23/F24/F25）修复 P0 缺陷。

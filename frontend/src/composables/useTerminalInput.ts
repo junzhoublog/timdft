@@ -85,6 +85,11 @@ export function useTerminalInput(terminal: Terminal | null, options: UseTerminal
         const match = cleanText.match(PROMPT_RE)
         if (!match) continue
         const command = match[2].trim()
+        // F21：别把设备输出当命令。提示词前缀必须短且不含括号/Hardware/Ver.，
+        // 且提取出的内容要像命令（字母数字或常见命令标点开头），否则跳过。
+        const promptPart = match[1]
+        if (promptPart.length > 48 || /[()]/.test(promptPart) || /Hardware|Ver\./i.test(promptPart)) continue
+        if (!/^[A-Za-z0-9_\-./:=\[\]]/.test(command)) continue
         if (!command || command.includes('__AI_DONE_')) continue
         // A long command that overflows the panel width wraps onto the rows
         // below the prompt. Walk down while each row is marked as a wrapped

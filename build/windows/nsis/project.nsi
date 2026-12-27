@@ -9,6 +9,9 @@ ManifestDPIAware true
 !endif
 
 Name "${PRODUCT_NAME}"
+; NSIS 版本资源要求四段数字版本号（三段应用版本补 .0）。
+VIProductVersion "${VERSION}.0"
+VIFileVersion "${VERSION}.0"
 !ifdef ARG_WAILS_AMD64_BINARY
   OutFile "..\..\..\bin\TIMDFT-amd64-installer.exe"
 !else

@@ -1358,7 +1358,6 @@
       <div v-if="settingsStore.activeCategory === 'mcp'" class="settings-section">
         <h2 class="section-title">{{ t('settings.mcpSection') }}</h2>
         <p class="section-desc">{{ t('settings.mcpSectionDesc') }}</p>
-        <DependencyBanner scope="mcp" />
 
         <div class="settings-group">
           <div class="setting-card">
@@ -1490,6 +1489,7 @@
       <div v-if="settingsStore.activeCategory === 'mcp-client'" class="settings-section">
         <h2 class="section-title">{{ t('settings.mcpClientSection') }}</h2>
         <p class="section-desc">{{ t('settings.mcpClientSectionDesc') }}</p>
+        <DependencyBanner scope="mcp" />
 
         <div class="settings-group">
           <div class="setting-card">

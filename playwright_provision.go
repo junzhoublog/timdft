@@ -98,6 +98,13 @@ func (a *App) provisionMcp(node, npmCli string) {
 // provisionChromium fetches the Playwright Chromium kernel into
 // dataDir/runtime/ms-playwright (large, background).
 func (a *App) provisionChromium(node string) {
+	// 内嵌 WebView2 的 CDP 端点已可满足 playwright_* 工具（F3）：不再后台
+	// 下载 316MB Chromium，避免受限网络下反复失败/耗时。仅无内嵌窗口
+	// （server/headless）时才需要独立内核。
+	if !serverMode && a.window != nil {
+		log.Writef("playwright provision: chromium skipped (embedded WebView2 CDP)")
+		return
+	}
 	_, _, pwCli, browsers := a.playwrightPaths()
 	if !runtimeFileExists(pwCli) || chromiumInstalled(browsers) {
 		return
