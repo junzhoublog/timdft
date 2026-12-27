@@ -2,24 +2,9 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
-## v1.5.21（2026-12-26）
+## v1.5.22（2026-12-27）
 
-知识层同步技能母本 2026-12-26 增量；配置生成层保持程序强化版（差异见下）。
-
-**知识层（survey-delivery-fault-kb）**
-- 主库 `kb_data.json`、附件索引 `attachments_index.json`（111 条目）、图片索引 `images_index.json`、图片语义 `image_desc.json`（844 条描述）同步母本；`synonyms.json` 无变化。
-- 附件全文母本已改三分片形态（part1/2/3，107 篇 28003 行）；合并为单文件 `attachments_docs.json` 以兼容程序内嵌（`backend/kb/kb.go` 六文件 embed 不变），仓库技能副本同置单文件形态。
-- 检索 CLI `scripts/kb.py` 与 SKILL.md 同步母本：联合检索 `query`（主库+附件全文+图片语义）、`search-images`、分片/整体双形态兼容。
-- 同步后实测 `kb.py stats`：19 章/102 子节、111 附件链接、107/107 附件全文、844 图片语义；`query FTTR-B 收编` 联合检索命中附件手册。
-
-**配置生成层（netcfg-studio）——本次不合并广场 v2 增量**
-- 程序内嵌为 V2 强化版（v1.5.19 已含 NetCfg V2 fixes），24 个 golden 用例编码真机手册纠偏。
-- 广场 netcfg-studio-v2 于 12-26 更新的 4 个华为示例、syntax-rules、validate_config 直接覆盖会导致 30 处断言失败：厂商自动识别错判、`no shutdown` 危险告警缺失、OLT 流量表回退为 `traffic-table index` 写法、未验证命令（如 `ssh server-source all-interface`）重回正例块、迈普/中兴占位口令回潮。
-- 结论：保持程序强化版；广场增量与真机纠偏的取舍留待作者逐条决策，不做盲目覆盖。
-
-**验证与分发**
-- `go test ./backend/kb/...` ok、`tests/test_golden.py` 24 用例 ok、`go test ./backend/netops/...` ok；根包两个失败为环境性既有问题（wireshark-mcp 临时文件清理被占用、MCP 后台连接依赖运行时），与本次数据同步无关。
-- wails3 build VERSION=1.5.21 + UPX + NSIS 重打，checksums 更新；首启清磁盘层（%APPDATA%\TIMDFT\kb 与 .system 技能缓存）让新内嵌基线生效（发布链同款动作）。
+架构优化与工程门禁打包发布（对应 commit 498c585…ab7e592，全部经 CI 三 job 全绿验证）。
 
 **性能（第 2 项）**
 - 主 chunk 4,281.66 kB → 400.49 kB（gzip 1,283.59 → 112.98 kB）：vite `manualChunks` 将 element-plus / codemirror / xterm / novnc / spice / ironrdp / vue 核心拆为独立缓存 chunk；21 个大视图（Settings/Tools/Monitor/DB/RDP/Browser/K8s/Container/ConnectionForm 等）改 `defineAsyncComponent` 按需加载，首屏不再解析未打开功能的代码。
@@ -39,6 +24,25 @@
 - `scripts/check-type-baseline.mjs` + `frontend/type-baseline.json`：冻结 193 条错误签名（对应 603 行历史报错），新增类型错误即门禁失败；入口 `npm run typecheck:ci`，`--update` 收紧基线需人工评审。
 - `update_kb.ps1` 路径参数化：`-SkillRef/-ToolsDir/-Wails3/-NsisDir/-GhExe/-NoPush/-NoRelease` + 环境变量 + 自动探测，移除旧机器硬编码；附件分片经 `scripts/merge_kb_docs.py` 合并为单文件；脚本转 UTF-8 BOM 兼容 PS 5.1；实测母本无变化时幂等退出 0。
 - 根包测试隔离修复（第 3 项）：`TestMCPBackgroundConnectStartsWithoutTerminalView` 显式置 background 执行模式（v1.5.15 起默认前台，旧测试隐式依赖默认值导致会话不启动）；`TestBuiltinBrowserToolsRegisteredForAI` 注册 `mgr.CloseAll` 与 `log.Close` 清理（先于 TempDir 删除，避免 Windows 锁定 wireshark-mcp exe / 日志文件）。`go test .` 全绿（42.6s），CI backend job 扩为 `go test . ./backend/...`。
+
+## v1.5.21（2026-12-26）
+
+知识层同步技能母本 2026-12-26 增量；配置生成层保持程序强化版（差异见下）。
+
+**知识层（survey-delivery-fault-kb）**
+- 主库 `kb_data.json`、附件索引 `attachments_index.json`（111 条目）、图片索引 `images_index.json`、图片语义 `image_desc.json`（844 条描述）同步母本；`synonyms.json` 无变化。
+- 附件全文母本已改三分片形态（part1/2/3，107 篇 28003 行）；合并为单文件 `attachments_docs.json` 以兼容程序内嵌（`backend/kb/kb.go` 六文件 embed 不变），仓库技能副本同置单文件形态。
+- 检索 CLI `scripts/kb.py` 与 SKILL.md 同步母本：联合检索 `query`（主库+附件全文+图片语义）、`search-images`、分片/整体双形态兼容。
+- 同步后实测 `kb.py stats`：19 章/102 子节、111 附件链接、107/107 附件全文、844 图片语义；`query FTTR-B 收编` 联合检索命中附件手册。
+
+**配置生成层（netcfg-studio）——本次不合并广场 v2 增量**
+- 程序内嵌为 V2 强化版（v1.5.19 已含 NetCfg V2 fixes），24 个 golden 用例编码真机手册纠偏。
+- 广场 netcfg-studio-v2 于 12-26 更新的 4 个华为示例、syntax-rules、validate_config 直接覆盖会导致 30 处断言失败：厂商自动识别错判、`no shutdown` 危险告警缺失、OLT 流量表回退为 `traffic-table index` 写法、未验证命令（如 `ssh server-source all-interface`）重回正例块、迈普/中兴占位口令回潮。
+- 结论：保持程序强化版；广场增量与真机纠偏的取舍留待作者逐条决策，不做盲目覆盖。
+
+**验证与分发**
+- `go test ./backend/kb/...` ok、`tests/test_golden.py` 24 用例 ok、`go test ./backend/netops/...` ok；根包两个失败为环境性既有问题（wireshark-mcp 临时文件清理被占用、MCP 后台连接依赖运行时），与本次数据同步无关。
+- wails3 build VERSION=1.5.21 + UPX + NSIS 重打，checksums 更新；首启清磁盘层（%APPDATA%\TIMDFT\kb 与 .system 技能缓存）让新内嵌基线生效（发布链同款动作）。
 
 ## v1.5.20（2026-12-26）
 
