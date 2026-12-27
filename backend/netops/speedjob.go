@@ -70,11 +70,17 @@ type speedJob struct {
 	up     int64
 }
 
-var (
-	speedJobsMu sync.Mutex
-	speedJobs   = map[string]*speedJob{}
-	speedSeq    int
-)
+var speedReg = newJobRegistry[*speedJob]("speed", func(j *speedJob) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	c := j.cancel
+	j.mu.Unlock()
+	if c != nil {
+		c()
+	}
+})
 
 // SpeedStart launches a WAN speed test: TCP latency/jitter, multi-stream
 // download sampling, optional upload. uploadURL may be empty (upload skipped).
@@ -98,21 +104,16 @@ func (s *Service) SpeedStart(nodeKey, uploadURL string, streams int) string {
 			}
 		}
 	}
-	speedSeq++
-	id := fmt.Sprintf("speed-%d-%d", time.Now().UnixMilli(), speedSeq)
+	id := speedReg.nextID()
 	j := &speedJob{}
 	j.st = SpeedState{ID: id, Node: nodeKey, Running: true, Phase: "初始化…", Samples: []SpeedSample{}, Lines: []string{}}
-	speedJobsMu.Lock()
-	speedJobs[id] = j
-	speedJobsMu.Unlock()
+	speedReg.put(id, j)
 	go j.run(chosen, uploadURL, streams)
 	return id
 }
 
 func (s *Service) SpeedStatus(id string) SpeedState {
-	speedJobsMu.Lock()
-	j := speedJobs[id]
-	speedJobsMu.Unlock()
+	j := speedReg.get(id)
 	if j == nil {
 		return SpeedState{ID: id, Samples: []SpeedSample{}, Lines: []string{}}
 	}
@@ -125,12 +126,7 @@ func (s *Service) SpeedStatus(id string) SpeedState {
 }
 
 func (s *Service) SpeedStop(id string) {
-	speedJobsMu.Lock()
-	j := speedJobs[id]
-	speedJobsMu.Unlock()
-	if j != nil && j.cancel != nil {
-		j.cancel()
-	}
+	speedReg.stop(id)
 }
 
 func (j *speedJob) logf(format string, a ...any) {
@@ -419,11 +415,5 @@ func (j *speedJob) finish(start time.Time, stopped bool) {
 	j.mu.Unlock()
 	j.logf("完成 · %.1f Mbps · %s", d, g)
 	id := j.st.ID
-	scheduleJobCleanup(func() {
-		speedJobsMu.Lock()
-		if speedJobs[id] == j {
-			delete(speedJobs, id)
-		}
-		speedJobsMu.Unlock()
-	})
+	speedReg.cleanup(id, j)
 }

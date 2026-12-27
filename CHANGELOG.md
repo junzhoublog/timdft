@@ -25,6 +25,11 @@
 - 主 chunk 4,281.66 kB → 400.49 kB（gzip 1,283.59 → 112.98 kB）：vite `manualChunks` 将 element-plus / codemirror / xterm / novnc / spice / ironrdp / vue 核心拆为独立缓存 chunk；21 个大视图（Settings/Tools/Monitor/DB/RDP/Browser/K8s/Container/ConnectionForm 等）改 `defineAsyncComponent` 按需加载，首屏不再解析未打开功能的代码。
 - 遗留：element-plus 整包 chunk（987 kB）仍随壳加载，后续可改组件级按需引入进一步压缩首屏。
 
+**结构（第 4 项）**
+- netops 流式 job 生命周期收口到泛型 `jobRegistry[J]`（`backend/netops/jobregistry.go`）：id 分配 / 查找 / stop 分发 / 保留期清理统一实现；ping / hostscan / portscan / tracert / speed / lan / lanServers 七套注册表全部迁移，删除各自重复的 map+mutex+seq+cleanup；行为逐字等价，netops 测试与根包测试全绿。
+- App 业务下沉首片：代理解析索引与禁用判定下沉为 `store.ProxyStore.Resolver()/DisabledName()`；系统代理解析下沉为 `session.SystemProxyFor(host, port, resolve)`（注入 App 的 llmProxy，保持 session 包不依赖 App 缓存/设置）；app.go 对应方法变为薄委托，净减约 60 行 App 层逻辑。
+- 既有提示：`go vet` 对 app_windows.go 两处 Win32 interop 报 unsafe.Pointer 疑似误用（历史代码，非本次引入；CI 不跑 vet）。
+
 **工程门禁（本次新增）**
 - `.github/workflows/ci.yml`：backend（windows runner：production 标签构建 + `go test ./backend/...`）、frontend（ubuntu：npm ci + 类型基线门禁 + vite build）、skills（NetCfg golden 24 用例 + KB stats 冒烟）。
 - `scripts/check-type-baseline.mjs` + `frontend/type-baseline.json`：冻结 193 条错误签名（对应 603 行历史报错），新增类型错误即门禁失败；入口 `npm run typecheck:ci`，`--update` 收紧基线需人工评审。

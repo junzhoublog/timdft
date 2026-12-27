@@ -45,11 +45,11 @@ type hostJob struct {
 	oui   map[string]string
 }
 
-var (
-	hostJobsMu sync.Mutex
-	hostJobs   = map[string]*hostJob{}
-	hostSeq    int
-)
+var hostReg = newJobRegistry[*hostJob]("hs", func(j *hostJob) {
+	if j != nil {
+		closeStop(j.stop)
+	}
+})
 
 // StartHostScan launches a concurrent host-discovery sweep over cidr.
 // mode: tcp | ping | mixed. Returns a job id to poll via HostScanStatus.
@@ -70,23 +70,18 @@ func (s *Service) StartHostScan(cidr, mode string, threads, timeoutMs int) strin
 	if err != nil || len(ips) == 0 {
 		ips = []string{cidr}
 	}
-	hostSeq++
-	id := fmt.Sprintf("hs-%d-%d", time.Now().UnixMilli(), hostSeq)
+	id := hostReg.nextID()
 	j := &hostJob{stop: make(chan struct{}), oui: loadOUI()}
 	j.state = HostScanState{ID: id, CIDR: cidr, Mode: mode, Total: len(ips), Running: true, Hosts: []HostInfo{}, Log: []string{}}
 	j.state.Gateway = defaultGateway()
-	hostJobsMu.Lock()
-	hostJobs[id] = j
-	hostJobsMu.Unlock()
+	hostReg.put(id, j)
 	go j.run(ips, mode, threads, timeoutMs)
 	return id
 }
 
 // HostScanStatus returns a snapshot of the job state.
 func (s *Service) HostScanStatus(id string) HostScanState {
-	hostJobsMu.Lock()
-	j := hostJobs[id]
-	hostJobsMu.Unlock()
+	j := hostReg.get(id)
 	if j == nil {
 		return HostScanState{ID: id}
 	}
@@ -100,9 +95,7 @@ func (s *Service) HostScanStatus(id string) HostScanState {
 
 // StopHostScan cancels a running job.
 func (s *Service) StopHostScan(id string) {
-	hostJobsMu.Lock()
-	j := hostJobs[id]
-	hostJobsMu.Unlock()
+	j := hostReg.get(id)
 	if j != nil {
 		select {
 		case <-j.stop:
@@ -169,13 +162,7 @@ func (j *hostJob) finish(start time.Time) {
 	j.mu.Unlock()
 	j.logf("扫描完成 · 存活 %d · 耗时 %dms", j.state.Alive, j.state.ElapsedMs)
 	id := j.state.ID
-	scheduleJobCleanup(func() {
-		hostJobsMu.Lock()
-		if hostJobs[id] == j {
-			delete(hostJobs, id)
-		}
-		hostJobsMu.Unlock()
-	})
+	hostReg.cleanup(id, j)
 }
 
 func probeHost(ip, mode string, timeoutMs int, gateway string, oui map[string]string) (HostInfo, bool) {

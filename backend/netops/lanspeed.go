@@ -67,14 +67,36 @@ type lanServer struct {
 	requests int64
 }
 
-var (
-	lanJobsMu    sync.Mutex
-	lanJobs      = map[string]*lanJob{}
-	lanSeq       int
-	lanServersMu sync.Mutex
-	lanServers   = map[string]*lanServer{}
-	lanSrvSeq    int
-)
+var lanReg = newJobRegistry[*lanJob]("lan", func(j *lanJob) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	c := j.cancel
+	j.mu.Unlock()
+	if c != nil {
+		c()
+	}
+})
+
+var lanSrvReg = newJobRegistry[*lanServer]("lansrv", func(sv *lanServer) {
+	if sv == nil {
+		return
+	}
+	if sv.cancel != nil {
+		sv.cancel()
+	}
+	if sv.ln != nil {
+		sv.ln.Close()
+	}
+	if sv.udp != nil {
+		sv.udp.Close()
+	}
+	sv.mu.Lock()
+	sv.st.Running = false
+	sv.st.Lines = append(sv.st.Lines, "服务端已停止")
+	sv.mu.Unlock()
+})
 
 // LanEngineReport says whether iperf3 is available on this machine.
 func (s *Service) LanEngineReport() map[string]string {
@@ -98,21 +120,16 @@ func (s *Service) LanServerStart(bind string, port int, engine string) string {
 	if engine == "" {
 		engine = "tcp"
 	}
-	lanSrvSeq++
-	id := fmt.Sprintf("lansrv-%d-%d", time.Now().UnixMilli(), lanSrvSeq)
+	id := lanSrvReg.nextID()
 	sv := &lanServer{}
 	sv.st = LanServerState{ID: id, Bind: bind, Port: port, Engine: engine, Running: true, Lines: []string{}}
-	lanServersMu.Lock()
-	lanServers[id] = sv
-	lanServersMu.Unlock()
+	lanSrvReg.put(id, sv)
 	go sv.run(bind, port, engine)
 	return id
 }
 
 func (s *Service) LanServerStatus(id string) LanServerState {
-	lanServersMu.Lock()
-	sv := lanServers[id]
-	lanServersMu.Unlock()
+	sv := lanSrvReg.get(id)
 	if sv == nil {
 		return LanServerState{ID: id, Lines: []string{}}
 	}
@@ -125,25 +142,7 @@ func (s *Service) LanServerStatus(id string) LanServerState {
 }
 
 func (s *Service) LanServerStop(id string) {
-	lanServersMu.Lock()
-	sv := lanServers[id]
-	lanServersMu.Unlock()
-	if sv == nil {
-		return
-	}
-	if sv.cancel != nil {
-		sv.cancel()
-	}
-	if sv.ln != nil {
-		sv.ln.Close()
-	}
-	if sv.udp != nil {
-		sv.udp.Close()
-	}
-	sv.mu.Lock()
-	sv.st.Running = false
-	sv.st.Lines = append(sv.st.Lines, "服务端已停止")
-	sv.mu.Unlock()
+	lanSrvReg.stop(id)
 }
 
 func (sv *lanServer) logf(format string, a ...any) {
@@ -158,13 +157,7 @@ func (sv *lanServer) logf(format string, a ...any) {
 func (sv *lanServer) run(bind string, port int, engine string) {
 	id := sv.st.ID
 	defer func() {
-		scheduleJobCleanup(func() {
-			lanServersMu.Lock()
-			if lanServers[id] == sv {
-				delete(lanServers, id)
-			}
-			lanServersMu.Unlock()
-		})
+		lanSrvReg.cleanup(id, sv)
 	}()
 	ctx, cancel := context.WithCancel(context.Background())
 	sv.mu.Lock()
@@ -321,21 +314,16 @@ func (s *Service) LanSpeedStart(target string, port, durationS, streams int, mod
 	if engine == "" {
 		engine = "tcp"
 	}
-	lanSeq++
-	id := fmt.Sprintf("lan-%d-%d", time.Now().UnixMilli(), lanSeq)
+	id := lanReg.nextID()
 	j := &lanJob{}
 	j.st = LanState{ID: id, Target: target, Port: port, Engine: engine, Mode: mode, Running: true, Samples: []LanSample{}, Lines: []string{}}
-	lanJobsMu.Lock()
-	lanJobs[id] = j
-	lanJobsMu.Unlock()
+	lanReg.put(id, j)
 	go j.run(target, port, durationS, streams, mode, engine)
 	return id
 }
 
 func (s *Service) LanSpeedStatus(id string) LanState {
-	lanJobsMu.Lock()
-	j := lanJobs[id]
-	lanJobsMu.Unlock()
+	j := lanReg.get(id)
 	if j == nil {
 		return LanState{ID: id, Samples: []LanSample{}, Lines: []string{}}
 	}
@@ -348,12 +336,7 @@ func (s *Service) LanSpeedStatus(id string) LanState {
 }
 
 func (s *Service) LanSpeedStop(id string) {
-	lanJobsMu.Lock()
-	j := lanJobs[id]
-	lanJobsMu.Unlock()
-	if j != nil && j.cancel != nil {
-		j.cancel()
-	}
+	lanReg.stop(id)
 }
 
 func (j *lanJob) logf(format string, a ...any) {
@@ -628,12 +611,5 @@ func (j *lanJob) finish(start time.Time, stopped bool) {
 }
 
 func (j *lanJob) cleanup() {
-	id := j.st.ID
-	scheduleJobCleanup(func() {
-		lanJobsMu.Lock()
-		if lanJobs[id] == j {
-			delete(lanJobs, id)
-		}
-		lanJobsMu.Unlock()
-	})
+	lanReg.cleanup(j.st.ID, j)
 }

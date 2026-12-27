@@ -40,15 +40,11 @@ type pingJob struct {
 	stop  chan struct{}
 }
 
-var (
-	pingJobsMu sync.Mutex
-	pingJobs   = map[string]*pingJob{}
-	pingSeq    int
-)
-
-const finishedJobRetention = 10 * time.Minute
-
-func scheduleJobCleanup(fn func()) { time.AfterFunc(finishedJobRetention, fn) }
+var pingReg = newJobRegistry[*pingJob]("ping", func(j *pingJob) {
+	if j != nil {
+		closeStop(j.stop)
+	}
+})
 
 // StartPing launches a live ping job. count<=0 means continuous until stopped.
 // tcpPort>0 switches to TCP-connect ping. sizeBytes sets ICMP payload size.
@@ -62,25 +58,20 @@ func (s *Service) StartPing(target string, count, intervalMs, timeoutMs, sizeByt
 	if sizeBytes <= 0 {
 		sizeBytes = 32
 	}
-	pingSeq++
-	id := fmt.Sprintf("ping-%d-%d", time.Now().UnixMilli(), pingSeq)
+	id := pingReg.nextID()
 	mode := "icmp"
 	if tcpPort > 0 {
 		mode = "tcp"
 	}
 	j := &pingJob{stop: make(chan struct{})}
 	j.state = PingState{ID: id, Target: target, Mode: mode, Count: count, Running: true, Samples: []PingSample{}, Log: []string{}}
-	pingJobsMu.Lock()
-	pingJobs[id] = j
-	pingJobsMu.Unlock()
+	pingReg.put(id, j)
 	go j.run(target, count, intervalMs, timeoutMs, sizeBytes, tcpPort)
 	return id
 }
 
 func (s *Service) PingStatus(id string) PingState {
-	pingJobsMu.Lock()
-	j := pingJobs[id]
-	pingJobsMu.Unlock()
+	j := pingReg.get(id)
 	if j == nil {
 		return PingState{ID: id}
 	}
@@ -93,9 +84,7 @@ func (s *Service) PingStatus(id string) PingState {
 }
 
 func (s *Service) PingStop(id string) {
-	pingJobsMu.Lock()
-	j := pingJobs[id]
-	pingJobsMu.Unlock()
+	j := pingReg.get(id)
 	if j != nil {
 		select {
 		case <-j.stop:
@@ -189,13 +178,7 @@ func (j *pingJob) finish(start time.Time) {
 	j.mu.Unlock()
 	j.logf("Ping 结束: 发送=%d 接收=%d 丢包=%.1f%%", j.state.Sent, j.state.Received, j.state.LossPct)
 	id := j.state.ID
-	scheduleJobCleanup(func() {
-		pingJobsMu.Lock()
-		if pingJobs[id] == j {
-			delete(pingJobs, id)
-		}
-		pingJobsMu.Unlock()
-	})
+	pingReg.cleanup(id, j)
 }
 
 func (j *pingJob) logf(format string, a ...any) {

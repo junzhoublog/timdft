@@ -44,11 +44,11 @@ type portJob struct {
 	stop chan struct{}
 }
 
-var (
-	portJobsMu sync.Mutex
-	portJobs   = map[string]*portJob{}
-	portSeq    int
-)
+var portReg = newJobRegistry[*portJob]("port", func(j *portJob) {
+	if j != nil {
+		closeStop(j.stop)
+	}
+})
 
 type portDef struct {
 	service  string
@@ -166,16 +166,13 @@ func (s *Service) PortScanStart(target, rangeSpec string, threads, timeoutMs int
 		timeoutMs = 1200
 	}
 	ports, label := parsePortRange(rangeSpec)
-	portSeq++
-	id := fmt.Sprintf("port-%d-%d", time.Now().UnixMilli(), portSeq)
+	id := portReg.nextID()
 	j := &portJob{stop: make(chan struct{})}
 	j.st = PortScanState{
 		ID: id, Target: target, Range: label, Total: len(ports), Running: true,
 		Ports: []PortInfo{}, Lines: []string{},
 	}
-	portJobsMu.Lock()
-	portJobs[id] = j
-	portJobsMu.Unlock()
+	portReg.put(id, j)
 	go j.run(target, ports, threads, timeoutMs)
 	return id
 }
@@ -223,9 +220,7 @@ func seq(a, b int) []int {
 }
 
 func (s *Service) PortScanStatus(id string) PortScanState {
-	portJobsMu.Lock()
-	j := portJobs[id]
-	portJobsMu.Unlock()
+	j := portReg.get(id)
 	if j == nil {
 		return PortScanState{ID: id, Ports: []PortInfo{}, Lines: []string{}}
 	}
@@ -238,9 +233,7 @@ func (s *Service) PortScanStatus(id string) PortScanState {
 }
 
 func (s *Service) PortScanStop(id string) {
-	portJobsMu.Lock()
-	j := portJobs[id]
-	portJobsMu.Unlock()
+	j := portReg.get(id)
 	if j != nil {
 		select {
 		case <-j.stop:
@@ -323,13 +316,7 @@ func (j *portJob) finish(start time.Time, stopped bool) {
 	j.mu.Unlock()
 	j.logf("扫描结束 · 开放 %d · 高风险 %d · 中风险 %d%s", open, high, mid, map[bool]string{true: " · 已停止", false: ""}[stopped])
 	id := j.st.ID
-	scheduleJobCleanup(func() {
-		portJobsMu.Lock()
-		if portJobs[id] == j {
-			delete(portJobs, id)
-		}
-		portJobsMu.Unlock()
-	})
+	portReg.cleanup(id, j)
 }
 
 func (j *portJob) logf(format string, a ...any) {

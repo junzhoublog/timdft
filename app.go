@@ -36,12 +36,10 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
-	"strconv"
 	"strings"
 	stdsync "sync"
 	"sync/atomic"
@@ -1285,24 +1283,7 @@ func (a *App) materializeIdentity(config session.ConnectionConfig) (session.Conn
 
 // proxyResolver returns a resolver over the saved proxies (mirrors identityResolver).
 func (a *App) proxyResolver() (session.ProxyResolver, error) {
-	if a.proxyStore == nil {
-		return func(string) (session.SocksProxy, bool) { return session.SocksProxy{}, false }, nil
-	}
-	data, err := a.proxyStore.Load()
-	if err != nil {
-		return nil, err
-	}
-	index := make(map[string]session.Proxy, len(data.Proxies))
-	for _, p := range data.Proxies {
-		index[p.ID] = p
-	}
-	return func(id string) (session.SocksProxy, bool) {
-		p, ok := index[id]
-		if !ok || !p.IsActive() {
-			return session.SocksProxy{}, false
-		}
-		return session.SocksProxy{Kind: p.Kind, Host: p.Host, Port: p.Port, User: p.User, Pass: p.Pass}, true
-	}, nil
+	return a.proxyStore.Resolver()
 }
 
 // systemProxyFor resolves the OS system proxy for reaching host:port: the
@@ -1310,29 +1291,7 @@ func (a *App) proxyResolver() (session.ProxyResolver, error) {
 // via the shared cached resolver (llmProxy). direct=true means the system
 // resolved this target to a direct connection (no proxy or PAC says DIRECT).
 func systemProxyFor(host string, port int) (*session.SocksProxy, bool, error) {
-	req := &http.Request{URL: &url.URL{Scheme: "https", Host: net.JoinHostPort(host, strconv.Itoa(port))}}
-	u, err := llmProxy(req)
-	if err != nil {
-		return nil, false, err
-	}
-	if u == nil || u.Host == "" {
-		return nil, true, nil
-	}
-	switch u.Scheme {
-	case "socks", "socks5":
-		return &session.SocksProxy{Kind: "socks5", Host: u.Hostname(), Port: proxyPort(u, 1080)}, false, nil
-	default: // "http", "https"
-		return &session.SocksProxy{Kind: "http", Host: u.Hostname(), Port: proxyPort(u, 80)}, false, nil
-	}
-}
-
-// proxyPort extracts the port from a resolved proxy URL, falling back to the
-// scheme's conventional default when the system config omitted it.
-func proxyPort(u *url.URL, fallback int) int {
-	if n, err := strconv.Atoi(u.Port()); err == nil && n > 0 {
-		return n
-	}
-	return fallback
+	return session.SystemProxyFor(host, port, llmProxy)
 }
 
 // materializeProxy resolves config.ProxyId into config.Proxy. No-op when no
@@ -1374,19 +1333,7 @@ func (a *App) materializeProxy(config session.ConnectionConfig) (session.Connect
 // proxyDisabledName reports whether the referenced proxy exists but is toggled
 // off, returning its name for logging.
 func (a *App) proxyDisabledName(id string) (string, bool) {
-	if a.proxyStore == nil {
-		return "", false
-	}
-	data, err := a.proxyStore.Load()
-	if err != nil {
-		return "", false
-	}
-	for _, p := range data.Proxies {
-		if p.ID == id {
-			return p.Name, !p.IsActive()
-		}
-	}
-	return "", false
+	return a.proxyStore.DisabledName(id)
 }
 
 // withExitCredOverride wraps a ConnResolver so the tunnel's exit connection

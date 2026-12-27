@@ -38,11 +38,17 @@ type tracertJob struct {
 	cancel context.CancelFunc
 }
 
-var (
-	tracertJobsMu sync.Mutex
-	tracertJobs   = map[string]*tracertJob{}
-	tracertSeq    int
-)
+var tracertReg = newJobRegistry[*tracertJob]("tracert", func(j *tracertJob) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	c := j.cancel
+	j.mu.Unlock()
+	if c != nil {
+		c()
+	}
+})
 
 // TracertStart launches a live traceroute. fast=true is `tracert -d` (no reverse
 // DNS); fast=false lets the OS resolve hostnames. geo enriches each public hop
@@ -55,24 +61,19 @@ func (s *Service) TracertStart(target string, maxHops, timeoutMs int, fast, geo 
 	if timeoutMs < 100 || timeoutMs > 10000 {
 		timeoutMs = 800
 	}
-	tracertSeq++
-	id := fmt.Sprintf("tracert-%d-%d", time.Now().UnixMilli(), tracertSeq)
+	id := tracertReg.nextID()
 	j := &tracertJob{}
 	j.state = TracertState{
 		ID: id, Target: target, MaxHops: maxHops, Fast: fast, Running: true,
 		Hops: []TracertHop{}, Lines: []string{},
 	}
-	tracertJobsMu.Lock()
-	tracertJobs[id] = j
-	tracertJobsMu.Unlock()
+	tracertReg.put(id, j)
 	go j.run(s, target, maxHops, timeoutMs, fast, geo)
 	return id
 }
 
 func (s *Service) TracertStatus(id string) TracertState {
-	tracertJobsMu.Lock()
-	j := tracertJobs[id]
-	tracertJobsMu.Unlock()
+	j := tracertReg.get(id)
 	if j == nil {
 		return TracertState{ID: id, Hops: []TracertHop{}, Lines: []string{}}
 	}
@@ -85,12 +86,7 @@ func (s *Service) TracertStatus(id string) TracertState {
 }
 
 func (s *Service) TracertStop(id string) {
-	tracertJobsMu.Lock()
-	j := tracertJobs[id]
-	tracertJobsMu.Unlock()
-	if j != nil && j.cancel != nil {
-		j.cancel()
-	}
+	tracertReg.stop(id)
 }
 
 func (j *tracertJob) run(s *Service, target string, maxHops, timeoutMs int, fast, geo bool) {
@@ -150,13 +146,7 @@ func (j *tracertJob) run(s *Service, target string, maxHops, timeoutMs int, fast
 	}
 	j.logf("追踪结束 · 跳数 %d · %s", hops, map[bool]string{true: "已到达", false: "未到达"}[reached])
 	id := j.state.ID
-	scheduleJobCleanup(func() {
-		tracertJobsMu.Lock()
-		if tracertJobs[id] == j {
-			delete(tracertJobs, id)
-		}
-		tracertJobsMu.Unlock()
-	})
+	tracertReg.cleanup(id, j)
 }
 
 // onLine parses one traceroute output line and publishes the hop immediately.
