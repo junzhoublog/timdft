@@ -29,6 +29,7 @@
 - `.github/workflows/ci.yml`：backend（windows runner：production 标签构建 + `go test ./backend/...`）、frontend（ubuntu：npm ci + 类型基线门禁 + vite build）、skills（NetCfg golden 24 用例 + KB stats 冒烟）。
 - `scripts/check-type-baseline.mjs` + `frontend/type-baseline.json`：冻结 193 条错误签名（对应 603 行历史报错），新增类型错误即门禁失败；入口 `npm run typecheck:ci`，`--update` 收紧基线需人工评审。
 - `update_kb.ps1` 路径参数化：`-SkillRef/-ToolsDir/-Wails3/-NsisDir/-GhExe/-NoPush/-NoRelease` + 环境变量 + 自动探测，移除旧机器硬编码；附件分片经 `scripts/merge_kb_docs.py` 合并为单文件；脚本转 UTF-8 BOM 兼容 PS 5.1；实测母本无变化时幂等退出 0。
+- 根包测试隔离修复（第 3 项）：`TestMCPBackgroundConnectStartsWithoutTerminalView` 显式置 background 执行模式（v1.5.15 起默认前台，旧测试隐式依赖默认值导致会话不启动）；`TestBuiltinBrowserToolsRegisteredForAI` 注册 `mgr.CloseAll` 与 `log.Close` 清理（先于 TempDir 删除，避免 Windows 锁定 wireshark-mcp exe / 日志文件）。`go test .` 全绿（42.6s），CI backend job 扩为 `go test . ./backend/...`。
 
 ## v1.5.20（2026-12-26）
 

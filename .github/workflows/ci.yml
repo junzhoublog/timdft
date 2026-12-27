@@ -46,7 +46,7 @@ jobs:
       - name: Backend tests
         env:
           CGO_ENABLED: "0"
-        run: go test ./backend/...
+        run: go test . ./backend/...
 
   frontend:
     name: Type baseline gate + production build

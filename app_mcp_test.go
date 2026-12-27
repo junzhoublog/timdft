@@ -96,6 +96,8 @@ func TestMCPBrowserSessionsDiscoverableInBothExecModes(t *testing.T) {
 // then just talk to the AI" path.
 func TestBuiltinBrowserToolsRegisteredForAI(t *testing.T) {
 	dir := t.TempDir()
+	// Windows locks open files: close the app log before TempDir removal.
+	t.Cleanup(log.Close)
 	a := &App{dataDir: dir, sessionManager: session.NewSessionManager(), localStateStore: store.NewLocalStateStore(dir)}
 	if err := a.registerBuiltinBrowserTools(); err != nil {
 		t.Fatalf("register builtin tools: %v", err)
@@ -128,6 +130,9 @@ func TestBuiltinBrowserToolsRegisteredForAI(t *testing.T) {
 	}
 	// The in-process conn survives a config reload of external MCP clients.
 	mgr := a.ensureMCPClient()
+	// Reload may spawn stdio helpers (wireshark-mcp) out of dataDir; shut them
+	// down before TempDir removal or Windows refuses to unlink the locked exe.
+	t.Cleanup(mgr.CloseAll)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	mgr.Reload(ctx)
@@ -208,7 +213,12 @@ func TestMCPBackgroundConnectStartsWithoutTerminalView(t *testing.T) {
 	}}}); err != nil {
 		t.Fatal(err)
 	}
-	a := &App{sessionManager: session.NewSessionManager(), connectionStore: connections}
+	a := &App{sessionManager: session.NewSessionManager(), connectionStore: connections, localStateStore: store.NewLocalStateStore(home)}
+	// Default exec mode is foreground since v1.5.15; this test exercises the
+	// background path explicitly, so pin the setting instead of relying on it.
+	if err := a.localStateStore.Save(store.LocalState{MCP: &store.MCPSettings{ExecMode: "background"}}); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(a.sessionManager.CloseAll)
 	id, err := a.mcpConnect("fixture")
 	if err != nil {
