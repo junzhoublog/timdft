@@ -183,7 +183,7 @@ func (s *Server) toolNetopsPingMulti(ctx context.Context, req *sdkmcp.CallToolRe
 	if err := s.gateExec(ctx, req, "", "timdft_netops_pingmulti "+in.Targets, RiskRead); err != nil {
 		return nil, netopsPingMultiOut{}, err
 	}
-	hosts := s.env.Netops.PingMulti(in.Targets, in.Count, in.TimeoutMs, in.SizeBytes)
+	hosts := s.env.Netops.PingMulti(in.Targets, in.Count, in.TimeoutMs, in.SizeBytes, 32)
 	out := netopsPingMultiOut{Total: len(hosts), Hosts: hosts}
 	for _, h := range hosts {
 		if h.Alive {

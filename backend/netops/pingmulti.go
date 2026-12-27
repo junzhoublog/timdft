@@ -20,12 +20,15 @@ type HostPingSummary struct {
 }
 
 // PingMulti pings many targets (csv list or CIDR) concurrently.
-func (s *Service) PingMulti(targets string, count, timeoutMs, sizeBytes int) []HostPingSummary {
+func (s *Service) PingMulti(targets string, count, timeoutMs, sizeBytes, concurrency int) []HostPingSummary {
 	if count <= 0 {
 		count = 4
 	}
 	if timeoutMs <= 0 {
 		timeoutMs = 1000
+	}
+	if concurrency <= 0 || concurrency > 256 {
+		concurrency = 32
 	}
 	var list []string
 	t := strings.TrimSpace(targets)
@@ -45,7 +48,7 @@ func (s *Service) PingMulti(targets string, count, timeoutMs, sizeBytes int) []H
 	}
 	out := make([]HostPingSummary, len(list))
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 32)
+	sem := make(chan struct{}, concurrency)
 	for i, target := range list {
 		wg.Add(1)
 		sem <- struct{}{}

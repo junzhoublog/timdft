@@ -46,10 +46,15 @@
         <label for="pt-timeout">超时</label>
         <input id="pt-timeout" v-model.number="timeout" type="number" min="100" class="inp num" :disabled="st.running || loading2" />
         <span class="unit">ms</span>
+        <template v-if="isMulti">
+          <label for="pt-conc">并发</label>
+          <input id="pt-conc" v-model.number="concurrency" type="number" min="1" max="256" class="inp num" :disabled="loading2" />
+        </template>
         <div class="actions">
           <button class="btn ghost" :disabled="st.running || loading2" @click="clear">清空</button>
           <button class="btn ghost" @click="exportCsv">导出</button>
           <button class="btn ghost" :disabled="!canExportLog" title="没有可导出的日志时禁用" @click="exportLog">导出日志</button>
+          <button v-if="isMulti" class="btn ghost" :disabled="loading2 || !multiResults.length" @click="start">刷新</button>
           <button v-if="!st.running" class="btn" :disabled="loading2" @click="start">{{ loading2 ? '扫描中…' : startLabel }}</button>
           <button v-else class="btn danger" @click="stop">停止</button>
         </div>
@@ -178,7 +183,7 @@
     <!-- 批量 / 网段：多主机结果 -->
     <template v-else>
       <div v-if="loading2 && !pendingHosts.length" class="state-loading"><span class="spinner"></span>扫描中…</div>
-      <div v-else-if="multiResults.length || pendingHosts.length" class="pt-multi">
+      <div v-else-if="hostMap.length" class="pt-multi">
         <template v-if="multiResults.length">
         <div class="metrics">
           <div v-for="k in multiKpis" :key="k.label" class="metric">
@@ -190,8 +195,8 @@
 
         <div v-if="tab !== 'subnet' || multiResults.length" class="card grid-card">
           <div class="sec-row">
-            <div class="sec">主机地图</div>
-            <div class="legend"><i class="lg green"></i>在线 <i class="lg rose"></i>离线 <i class="lg gray"></i>待测 · 点击查看详情</div>
+            <div class="sec">主机地图 · 1–255</div>
+            <div class="legend"><i class="lg green"></i>在线 <i class="lg rose"></i>离线 <i class="lg gray"></i>待测/跳过 · 点击查看详情</div>
             <div v-if="selHost" class="cell-detail">{{ selHost }} · {{ selHostInfo }}</div>
           </div>
           <div class="grid-255">
@@ -438,6 +443,7 @@ const tab = ref('single')
 const target = ref('223.5.5.5')
 const count = ref(4)
 const interval = ref(1000)
+const concurrency = ref(32)
 const timeout = ref(3000)
 const size = ref(32)
 const tcpPort = ref(443)
@@ -552,17 +558,19 @@ const kpis = computed<Kpi[]>(() => {
 /* 多主机统计 */
 const onlineCount = computed(() => multiResults.value.filter(r => r.alive).length)
 const onlinePct = computed(() => multiResults.value.length ? 100 * onlineCount.value / multiResults.value.length : 0)
-const avgOnline = computed(() => {
-  const on = multiResults.value.filter(r => r.alive)
-  return on.length ? on.reduce((a, r) => a + r.avgMs, 0) / on.length : 0
+const multiKpis = computed<Kpi[]>(() => {
+  const alive = onlineCount.value
+  const total = multiResults.value.length
+  const targetDesc = tab.value === 'subnet' ? (target.value || '—') : `${total || '—'}`
+  return [
+    { label: '网段', value: targetDesc },
+    { label: '目标', value: total ? String(total) : '—' },
+    { label: '已扫', value: String(total) },
+    { label: '在线', value: String(alive), cls: 'ok' },
+    { label: '离线', value: String(total - alive), cls: total - alive > 0 ? 'bad' : '' },
+    { label: '在线率', value: fmt(onlinePct.value, 0), unit: '%' },
+  ]
 })
-const multiKpis = computed<Kpi[]>(() => [
-  { label: '总数', value: String(multiResults.value.length) },
-  { label: '在线', value: String(onlineCount.value), cls: 'ok' },
-  { label: '离线', value: String(multiResults.value.length - onlineCount.value), cls: 'bad' },
-  { label: '在线率', value: fmt(onlinePct.value, 0), unit: '%' },
-  { label: '平均延迟', value: fmt(avgOnline.value, 0), unit: 'ms' },
-])
 const multiBars = computed<Bar[]>(() => {
   const on = multiResults.value.filter(r => r.alive).slice(0, 16)
   return on.map(r => ({ label: lastOctet(r.target), value: r.avgMs, color: '#34d399', title: `${r.target} · ${fmt(r.avgMs, 0)} ms` }))
@@ -571,9 +579,27 @@ const multiBars = computed<Bar[]>(() => {
 const batchLines = computed(() => target.value.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#')))
 // 扫描进行中：批量页签先以待测灰格展示主机地图
 const pendingHosts = computed(() => (loading2.value && tab.value === 'batch' ? batchLines.value : []).map(ip => ({ n: lastOctet(ip), ip, alive: false, avg: 0, pending: true })))
+// CIDR 展开为主机地图单元（/24 及更小，最多 255 格，与参考一致）
+function expandCidr(c: string): string[] {
+  const m = c.match(/^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/)
+  if (!m) return []
+  const p = Number(m[2])
+  if (p < 24) return []
+  const parts = m[1].split('.').map(Number)
+  if (parts.some(n => !Number.isFinite(n) || n < 0 || n > 255)) return []
+  const base = (((parts[0] << 24) >>> 0) + (parts[1] << 16) + (parts[2] << 8) + parts[3]) >>> 0
+  const size = Math.pow(2, 32 - p)
+  const out: string[] = []
+  for (let i = 1; i < size - 1 && out.length < 255; i++) {
+    const n = (base + i) >>> 0
+    out.push([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.'))
+  }
+  return out
+}
+const subnetPending = computed(() => (tab.value === 'subnet' ? expandCidr(target.value.trim()).map(ip => ({ n: lastOctet(ip), ip, alive: false, avg: 0, pending: true })) : []))
 const hostMap = computed(() => (multiResults.value.length
   ? multiResults.value.map(r => ({ n: lastOctet(r.target), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs), pending: false }))
-  : pendingHosts.value))
+  : tab.value === 'subnet' ? subnetPending.value : pendingHosts.value))
 const selHostInfo = computed(() => {
   const r = multiResults.value.find(x => x.target === selHost.value)
   return r ? (r.alive ? `在线 · 平均 ${Math.round(r.avgMs)} ms · 丢包 ${Math.round(r.lossPct)}%` : '离线') : ''
@@ -604,7 +630,7 @@ async function start() {
   try {
     if (isMulti.value) {
       loading2.value = true
-      multiResults.value = await NetopsPingMulti(multiPayload, count.value, timeout.value, size.value)
+      multiResults.value = await NetopsPingMulti(multiPayload, count.value, timeout.value, size.value, concurrency.value)
       return
     }
     const c = tab.value === 'cont' ? 0 : count.value

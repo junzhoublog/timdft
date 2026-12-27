@@ -111,14 +111,14 @@ func TestTracertParse(t *testing.T) {
 
 func TestPingMultiListAndCIDR(t *testing.T) {
 	s := &Service{}
-	r := s.PingMulti("127.0.0.1, 127.0.0.2", 2, 800, 32)
+	r := s.PingMulti("127.0.0.1, 127.0.0.2", 2, 800, 32, 32)
 	if len(r) != 2 {
 		t.Fatalf("expected 2 summaries, got %d", len(r))
 	}
 	if r[0].Sent != 2 || !r[0].Alive || r[0].Received < 1 {
 		t.Fatalf("localhost should reply: %+v", r[0])
 	}
-	c := s.PingMulti("127.0.0.0/30", 1, 800, 32)
+	c := s.PingMulti("127.0.0.0/30", 1, 800, 32, 32)
 	if len(c) != 2 {
 		t.Fatalf("cidr /30 should expand to 2 hosts, got %d", len(c))
 	}

@@ -74,6 +74,17 @@ func (a *App) NetopsPSStatus(id string) netops.PSJobState {
 
 func (a *App) NetopsPSStop(id string) { netopsSvc.PSStop(id) }
 
+// NetopsSessionStart/Status/Stop 为 V9.2 形态的会话压测作业（R5 重做）。
+func (a *App) NetopsSessionStart(target, server string, delayMs, threads, maxConn, failLimit int) string {
+	return netopsSvc.SessionStart(target, server, delayMs, threads, maxConn, failLimit)
+}
+
+func (a *App) NetopsSessionStatus(id string) netops.SessionState {
+	return netopsSvc.SessionStatus(id)
+}
+
+func (a *App) NetopsSessionStop(id string) { netopsSvc.SessionStop(id) }
+
 // Host discovery (主机发现) bindings.
 func (a *App) NetopsHostScanStart(cidr, mode string, threads, timeoutMs int) string {
 	return netopsSvc.StartHostScan(cidr, mode, threads, timeoutMs)
@@ -101,8 +112,8 @@ func (a *App) NetopsPingStop(id string) {
 }
 
 // NetopsPingMulti batch/subnet ping summaries.
-func (a *App) NetopsPingMulti(targets string, count, timeoutMs, sizeBytes int) []netops.HostPingSummary {
-	return netopsSvc.PingMulti(targets, count, timeoutMs, sizeBytes)
+func (a *App) NetopsPingMulti(targets string, count, timeoutMs, sizeBytes, concurrency int) []netops.HostPingSummary {
+	return netopsSvc.PingMulti(targets, count, timeoutMs, sizeBytes, concurrency)
 }
 
 // NetopsWakeOnLan sends a WOL magic packet (远程唤醒).
