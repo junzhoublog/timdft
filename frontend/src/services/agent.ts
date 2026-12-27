@@ -91,6 +91,32 @@ export const VALID_RISK: readonly RiskLevel[] = ['read', 'write', 'dangerous']
 // 风险等级排序：read < write < dangerous，用于取 max(modelRisk, localRisk)。
 const RISK_RANK: Record<RiskLevel, number> = { read: 0, write: 1, dangerous: 2 }
 
+// 明确只读形态：命中这些动词且不含重定向/管道/命令替换时，命令本身只读。
+// 用于纠正模型把 kb.py search / Get-ChildItem 等只读命令标成 write/dangerous
+// 导致的逐条误审批（R2：只读绝不标高危）。不在名单内的命令不受影响，
+// rm -rf / reload / save 等仍按 modelRisk 与 localRisk 取 max 处理。
+const READ_ONLY_VERBS = new Set([
+  'display', 'show', 'cat', 'ls', 'dir', 'pwd', 'cd', 'cls', 'clear',
+  'whoami', 'hostname', 'systeminfo', 'ver', 'date', 'time', 'help',
+  'ping', 'tracert', 'pathping', 'nslookup', 'ipconfig', 'arp', 'route',
+  'netstat', 'netsh', 'get-childitem', 'get-netadapter', 'get-netipaddress',
+  'get-dnsclientserveraddress', 'get-netroute', 'get-netneighbor', 'get-service',
+  'get-process', 'get-netconnectionprofile', 'get-winevent', 'get-computerinfo',
+  'type', 'findstr', 'fc', 'echo',
+])
+
+function isDefinitivelyReadOnly(command: string): boolean {
+  const t = command.trim().toLowerCase()
+  if (!t) return false
+  // 任何重定向、管道、命令替换、多命令串联都可能是写，不享受只读豁免。
+  if (/[>`$|;&]/.test(t)) return false
+  const head = t.split(/\s+/)[0]
+  if (READ_ONLY_VERBS.has(head)) return true
+  // kb.py / validate 之外的检索型脚本：python kb.py search|show|query|docs|images|toc|list|stats。
+  if (/^(?:python|python3|py)\s+\S*kb\.py\s+(search|show|query|docs|images|toc|list|stats|attachments|links)\b/.test(t)) return true
+  return false
+}
+
 /**
  * 计算工具调用的风险等级。
  *
@@ -104,6 +130,11 @@ const RISK_RANK: Record<RiskLevel, number> = { read: 0, write: 1, dangerous: 2 }
 export function getRisk(tu: { name: string; input: Record<string, unknown> }): RiskLevel {
   if (tu.name !== 'execute_command' && tu.name !== 'start_command') return 'dangerous'
 
+  const command = typeof tu.input.command === 'string' ? tu.input.command : ''
+  // 明确只读形态直接归 read（R2），先于模型声明与本地模式匹配，避免模型
+  // 把只读检索/查看命令误标为 write/dangerous 而反复触发确认。
+  if (isDefinitivelyReadOnly(command)) return 'read'
+
   // 模型声明的风险（不可信）
   const declared = tu.input.risk
   const modelRisk: RiskLevel =
@@ -112,7 +143,6 @@ export function getRisk(tu: { name: string; input: Record<string, unknown> }): R
       : 'dangerous' // default-closed: unknown / missing / wrong-typed → dangerous
 
   // 本地模式匹配风险（独立于模型声明，纯静态分析）
-  const command = typeof tu.input.command === 'string' ? tu.input.command : ''
   const localRisk = assessLocalRisk(command) as RiskLevel
 
   // 取两者最高：任一来源判定为 dangerous 则 dangerous，任一判定为 write 则至少 write

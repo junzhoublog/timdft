@@ -121,6 +121,9 @@ type Env struct {
 	// NetopsPSRun runs the full 0-10 CLI (common-netops-toolbox script) and
 	// returns parsed key=value output. nil disables timdft_netops_run.
 	NetopsPSRun func(action, target, extra string) netops.PSResult
+	// NetcfgValidate runs skills/netcfg-studio/scripts/validate_config.py on the
+	// generated configuration and returns its report (生成后自动预检回灌).
+	NetcfgValidate func(vendor, script string) (string, error)
 	// ResolveToken resolves a token hash to its client name, re-reading
 	// persisted tokens when the file changed (so tokens written elsewhere
 	// take effect without a restart). "" = unknown token. When nil, the

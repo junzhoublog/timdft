@@ -105,8 +105,9 @@ describe('getRisk (纵深防御: max(modelRisk, localRisk))', () => {
     expect(getRisk({ name: 'execute_command', input: { risk: 'read', command: 'echo hi > /tmp/x' } })).toBe('write')
   })
 
-  it('模型声明 dangerous 且命令只读 → dangerous（modelRisk 保持）', () => {
-    expect(getRisk({ name: 'execute_command', input: { risk: 'dangerous', command: 'ls -la' } })).toBe('dangerous')
+  it('R2：明确只读命令即使模型声明 dangerous 也归 read（不再误审批）', () => {
+    expect(getRisk({ name: 'execute_command', input: { risk: 'dangerous', command: 'ls -la' } })).toBe('read')
+    expect(getRisk({ name: 'execute_command', input: { risk: 'dangerous', command: 'rm -rf /tmp/x' } })).toBe('dangerous')
   })
 
   it('模型声明 write 且命令危险 → dangerous（localRisk 升级到 dangerous）', () => {

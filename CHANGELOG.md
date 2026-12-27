@@ -2,6 +2,17 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.25（2026-12-27）
+
+按需求清单 R2/R5 与流程缺口③④修复。
+
+- **R2 只读定级统一**：`getRisk` 新增「明确只读」白名单判定（display/show/cat/ls/ping/kb.py 检索等且无重定向/管道/替换时），只读命令即使被模型过度声明为 write/dangerous 也归 read，不再被「高危指令确认」逐条误审批；`curl|sh`、重定向、rm -rf、reload/save 等不受影响。回归测试 `agent.readonly.test.ts` + 既有 62 例全绿。
+- **R5 会话测试按 V9.2 重做**：Go 作业 `backend/netops/sessionramp.go`——主/备用服务器、延迟(ms)、线程数、最大连接、失败上限；成功保持「存活」并计并发峰值，失败达上限自动停止，结束全部释放并计「已释放 N」；状态行（成功/失败/耗时/已释放）、KPI 四卡、累计成功与失败实时曲线、逐连接 `#n(存活 n)` 日志与导出。实测成功/峰值/释放/停止原因与失败上限均正确。
+- **③ NetCfg 生成后自动预检**：新增 `timdft_netcfg_validate`（App `netcfgValidate` 调用技能内 validate_config.py），生成配置可即时报严重/警告/提示与行号；实测 huawei 配置 0 问题通过。
+- **④ netops 只读工具补齐**：新增 14 个只读工具（subnet/ipinfo/ipquery/mac/arp/routes/dns/ssl/mtu/sites/connstats/portproc/conntest 等），外接智能体与人工覆盖面一致；切片结果统一对象包装避免 AddTool panic。
+
+验证：backend 全量构建与 netops/mcp/wireshark 测试通过、根包 go test 通过、agent 62 例全绿、类型基线门禁 193 签名 0 新增、vite build 通过。
+
 ## v1.5.24（2026-12-27）
 
 按冒烟记录修复 P1 小项。

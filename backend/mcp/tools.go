@@ -84,6 +84,9 @@ func (s *Server) registerTools(srv *mcp.Server) {
 	// ── TIMDFT skills group (list / read built-in telecom I&M skills) ──
 	s.registerSkillTools(srv)
 
+	// ── NetCfg 生成后自动预检（validate_config.py 回灌） ──
+	s.registerNetcfgTools(srv)
+
 	// ── TIMDFT draw.io group (topology create / png / pdf) ──
 	s.registerDrawioTools(srv)
 
@@ -92,6 +95,9 @@ func (s *Server) registerTools(srv *mcp.Server) {
 
 	// ── Network maintenance toolbox (ping/tracert/ipcheck/sessions/wifi/speed) ──
 	s.registerNetopsTools(srv)
+
+	// ── netops 只读补充工具（子网/IP信息/MAC/路由/连接测试等 Go 实现） ──
+	s.registerNetopsExtraTools(srv)
 }
 
 // ── Inputs / outputs ────────────────────────────────────────────
