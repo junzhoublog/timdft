@@ -1,6 +1,16 @@
 package main
 
-import "github.com/junzhoublog/timdft/backend/netops"
+import (
+	"encoding/base64"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/junzhoublog/timdft/backend/netops"
+)
 
 var netopsSvc = &netops.Service{}
 
@@ -115,6 +125,43 @@ func (a *App) NetopsPingStop(id string) {
 func (a *App) NetopsPingMulti(targets string, count, timeoutMs, sizeBytes, concurrency int) []netops.HostPingSummary {
 	return netopsSvc.PingMulti(targets, count, timeoutMs, sizeBytes, concurrency)
 }
+
+// NetopsPingMultiStart launches a batch/subnet ping job with live per-host progress
+// (reference sping:cell/progress); poll NetopsPingMultiStatus and stop with NetopsPingMultiStop.
+func (a *App) NetopsPingMultiStart(targets string, count, timeoutMs, sizeBytes, concurrency int) string {
+	return netopsSvc.StartPingMulti(targets, count, timeoutMs, sizeBytes, concurrency)
+}
+
+func (a *App) NetopsPingMultiStatus(id string) netops.PingMultiState {
+	return netopsSvc.PingMultiStatus(id)
+}
+
+func (a *App) NetopsPingMultiStop(id string) {
+	netopsSvc.PingMultiStop(id)
+}
+
+// NetopsCameraSnapshot 抓取摄像头单帧 JPEG 快照（只读，经内嵌 CLI + ffmpeg）。
+// 返回 image=base64 JPEG；RTSP 中的凭证不会写入日志或返回的 raw（统一脱敏为 ***）。
+func (a *App) NetopsCameraSnapshot(target, rtsp string) map[string]string {
+	rtsp = strings.TrimSpace(rtsp)
+	if rtsp == "" {
+		return map[string]string{"error": "RTSP 地址不能为空"}
+	}
+	out := filepath.Join(os.TempDir(), fmt.Sprintf("timdft-cam-%d.jpg", time.Now().UnixNano()))
+	defer os.Remove(out)
+	r := netopsSvc.RunPS(a.dataDir, "camera", strings.TrimSpace(target), "-Rtsp "+rtsp+" -Out "+out)
+	raw := rtspCredRe.ReplaceAllString(r.Raw, "://***@")
+	if r.Error != "" {
+		return map[string]string{"error": r.Error, "raw": raw}
+	}
+	b, err := os.ReadFile(out)
+	if err != nil || len(b) == 0 {
+		return map[string]string{"error": "快照未生成：鉴权失败、RTSP 不可达或本机缺少 ffmpeg", "raw": raw}
+	}
+	return map[string]string{"image": base64.StdEncoding.EncodeToString(b), "raw": raw}
+}
+
+var rtspCredRe = regexp.MustCompile(`://[^/@\s]+@`)
 
 // NetopsWakeOnLan sends a WOL magic packet (远程唤醒).
 func (a *App) NetopsWakeOnLan(mac, broadcast string) error {

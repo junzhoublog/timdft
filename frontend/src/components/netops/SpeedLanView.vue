@@ -42,6 +42,9 @@
           <span v-if="srv" class="sl-srv-meta">{{ srv.bind }}:{{ srv.port }} · 请求 {{ srv.requests }} 次</span>
         </div>
         <p v-if="srv?.error" class="sl-err" role="alert"><span aria-hidden="true">⚠</span>{{ srv.error }}</p>
+        <div v-if="srvRunning && lanAddrs.length" class="sl-addrs">
+          <span v-for="a in lanAddrs" :key="a.ip" class="sl-addr" :class="{ off: !a.up }">{{ a.ip }}<small>{{ a.name }}<i v-if="!a.up"> · 未连接</i></small></span>
+        </div>
         <pre class="sl-log srv">{{ (srv?.lines || []).join('\n') || '服务端日志…' }}</pre>
       </section>
 
@@ -110,6 +113,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import {
   NetopsLanEngineReport, NetopsLanServerStart, NetopsLanServerStatus, NetopsLanServerStop,
   NetopsLanSpeedStart, NetopsLanSpeedStatus, NetopsLanSpeedStop,
+  NetopsLocalSettings,
 } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { downloadText, stamp } from './export'
 
@@ -159,6 +163,22 @@ const liveMbps = computed(() => {
   return last.downMbps || last.upMbps || 0
 })
 
+// 服务端本机地址列表（参考界面：告诉对端可连哪个 IP），含未连接网卡标注
+const lanAddrs = ref<{ ip: string; name: string; up: boolean }[]>([])
+const parseJsonList = (s: string) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : v ? [v] : [] } catch { return [] } }
+async function loadAddrs() {
+  try {
+    const s = await NetopsLocalSettings()
+    const ad = parseJsonList(s.adapters)
+    const ip = parseJsonList(s.ip)
+    lanAddrs.value = ip.map((r: any) => {
+      const a = ad.find((x: any) => x.Name === r.InterfaceAlias)
+      return { ip: r.IPAddress, name: r.InterfaceAlias, up: a?.Status === 'Up' }
+    }).filter((a: any) => a.ip).sort((a: any, b: any) => Number(b.up) - Number(a.up))
+  } catch { /* 地址快照失败不影响测速 */ }
+}
+onMounted(loadAddrs)
+
 const verdict = computed(() => {
   const st = state.value
   if (error.value && !st) return { cls: 'bad', text: `启动失败：${error.value}` }
@@ -202,7 +222,7 @@ const xLabels = computed(() => {
   return out
 })
 
-async function checkEngine() { try { engines.value = await NetopsLanEngineReport() } catch { /* ignore */ } }
+async function checkEngine() { try { engines.value = await NetopsLanEngineReport() } catch { /* 忽略环境检测失败 */ } }
 async function pollServer() {
   if (!srvId.value) return
   try {
@@ -210,7 +230,7 @@ async function pollServer() {
     srv.value = st
     srvRunning.value = !!st.running
     if (!st.running && srvTimer) { clearInterval(srvTimer); srvTimer = null }
-  } catch { /* ignore */ }
+  } catch { /* 轮询失败下轮重试 */ }
 }
 async function startServer() {
   error.value = ''
@@ -218,6 +238,7 @@ async function startServer() {
     srvId.value = await NetopsLanServerStart(bind.value, srvPort.value, engine.value)
     srvRunning.value = true
     srvEver.value = true
+    loadAddrs()
     if (srvTimer) clearInterval(srvTimer)
     srvTimer = setInterval(pollServer, 1000)
     pollServer()
@@ -250,8 +271,8 @@ async function poll() {
 }
 function stopPolling() { if (timer) { clearInterval(timer); timer = null } running.value = false }
 async function start() {
-  stopping.value = false
   if (!target.value.trim()) { error.value = '请输入对端服务端 IP'; return }
+  stopping.value = false
   stopPolling()
   if (jobId.value) NetopsLanSpeedStop(jobId.value)
   jobId.value = ''
@@ -269,8 +290,7 @@ function stop() { stopping.value = true; if (jobId.value) NetopsLanSpeedStop(job
 function exportReport() {
   const st = state.value
   if (!st) return
-  downloadText(`内网测速-${stamp()}.txt`,
-    `目标 ${st.target}:${st.port} · 引擎 ${st.engine} · 模式 ${st.mode}\n上 ${fmtM(st.uploadMbps)} / 下 ${fmtM(st.downloadMbps)} Mbps · 耗时 ${st.elapsedS.toFixed(1)}s\n\n${(st.lines || []).join('\n')}`)
+  downloadText(`内网测速-${stamp()}.txt`, `目标 ${st.target}:${st.port} · 引擎 ${st.engine} · 模式 ${st.mode}\n上 ${st.uploadMbps.toFixed(1)} / 下 ${st.downloadMbps.toFixed(1)} Mbps · 耗时 ${st.elapsedS.toFixed(1)}s\n\n${(st.lines || []).join('\n')}`)
 }
 onMounted(checkEngine)
 onUnmounted(() => {
@@ -282,6 +302,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+
 /* 深色海军蓝 + 青绿/橙；浅色主题经 :root[data-theme='light'] 覆盖同一组变量 */
 .sl {
   --sl-bg0: #0d1b31;
@@ -330,7 +351,6 @@ onUnmounted(() => {
   --sl-green: #047857;
   --sl-on-accent: #ffffff;
 }
-
 .sl :is(button, input, select):focus-visible {
   outline: 2px solid var(--sl-cyan2);
   outline-offset: 2px;
@@ -346,16 +366,26 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 8px;
 }
-.sl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sl-row label { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--sl-muted); white-space: nowrap; }
-.sl-lab { font-size: 11px; color: var(--sl-muted); white-space: nowrap; }
-.sl-grow { flex: 1; min-width: 200px; }
-.sl-radio { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sl-text); cursor: pointer; user-select: none; }
-.sl-radio input { accent-color: var(--sl-cyan); cursor: pointer; }
-.sl-radio:has(input:disabled) { opacity: .5; cursor: not-allowed; }
-.sl-iperf { font-size: 11px; color: var(--sl-muted); }
-.sl-iperf.ok { color: var(--sl-green); }
-.sl-iperf.miss { color: var(--sl-rose); }
+.sl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.sl-row label { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--sl-muted); white-space: nowrap;
+}
+.sl-lab { font-size: 11px; color: var(--sl-muted); white-space: nowrap;
+}
+.sl-grow { flex: 1; min-width: 200px;
+}
+.sl-radio { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sl-text); cursor: pointer; user-select: none;
+}
+.sl-radio input { accent-color: var(--sl-cyan); cursor: pointer;
+}
+.sl-radio:has(input:disabled) { opacity: .5; cursor: not-allowed;
+}
+.sl-iperf { font-size: 11px; color: var(--sl-muted);
+}
+.sl-iperf.ok { color: var(--sl-green);
+}
+.sl-iperf.miss { color: var(--sl-rose);
+}
 .sl-inp {
   height: 28px;
   padding: 0 8px;
@@ -368,13 +398,20 @@ onUnmounted(() => {
   outline: none;
   min-width: 0;
 }
-.sl-inp:focus { border-color: var(--sl-cyan2); }
-.sl-inp:disabled { opacity: .5; cursor: not-allowed; }
-.sl-inp.grow { flex: 1; min-width: 140px; }
-.sl-inp.num { width: 72px; }
-.sl-inp.mode { width: 120px; }
-.sl-unit { font-size: 11px; color: var(--sl-muted); }
-.sl-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+.sl-inp:focus { border-color: var(--sl-cyan2);
+}
+.sl-inp:disabled { opacity: .5; cursor: not-allowed;
+}
+.sl-inp.grow { flex: 1; min-width: 140px;
+}
+.sl-inp.num { width: 72px;
+}
+.sl-inp.mode { width: 120px;
+}
+.sl-unit { font-size: 11px; color: var(--sl-muted);
+}
+.sl-actions { display: inline-flex; gap: 6px; margin-left: auto;
+}
 .sl-btn {
   height: 28px;
   padding: 0 14px;
@@ -387,19 +424,26 @@ onUnmounted(() => {
   white-space: nowrap;
   transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
-.sl-btn:hover:not(:disabled) { background: var(--sl-panel2); }
-.sl-btn:disabled { opacity: .45; cursor: not-allowed; }
-.sl-btn.sm { height: 26px; padding: 0 8px; font-size: 11px; }
+.sl-btn:hover:not(:disabled) { background: var(--sl-panel2);
+}
+.sl-btn:disabled { opacity: .45; cursor: not-allowed;
+}
+.sl-btn.sm { height: 26px; padding: 0 8px; font-size: 11px;
+}
 .sl-btn.primary {
   background: linear-gradient(135deg, var(--sl-cyan2), var(--sl-cyan));
   border-color: transparent;
   color: var(--sl-on-accent);
   font-weight: 700;
 }
-.sl-btn.primary:hover:not(:disabled) { box-shadow: 0 0 14px color-mix(in srgb, var(--sl-cyan2) 45%, transparent); }
-.sl-btn.danger { color: var(--sl-rose); border-color: color-mix(in srgb, var(--sl-rose) 45%, transparent); }
-.sl-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--sl-rose) 12%, transparent); }
-.sl-hint { margin: 0; font-size: 11px; color: var(--sl-muted); line-height: 1.4; }
+.sl-btn.primary:hover:not(:disabled) { box-shadow: 0 0 14px color-mix(in srgb, var(--sl-cyan2) 45%, transparent);
+}
+.sl-btn.danger { color: var(--sl-rose); border-color: color-mix(in srgb, var(--sl-rose) 45%, transparent);
+}
+.sl-btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--sl-rose) 12%, transparent);
+}
+.sl-hint { margin: 0; font-size: 11px; color: var(--sl-muted); line-height: 1.4;
+}
 .sl-err {
   display: flex;
   align-items: flex-start;
@@ -426,16 +470,28 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--sl-muted);
 }
-.sl-verdict.good { border-left-color: var(--sl-green); color: var(--sl-green); }
-.sl-verdict.bad { border-left-color: var(--sl-rose); color: var(--sl-rose); }
-.sl-verdict.warn { border-left-color: var(--sl-amber); color: var(--sl-amber); }
-.sl-verdict.run { border-left-color: var(--sl-cyan2); color: var(--sl-cyan2); }
-.sl-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
-.sl-dot.pulse { animation: sl-pulse 1.2s ease-in-out infinite; }
-@keyframes sl-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+.sl-verdict.good { border-left-color: var(--sl-green); color: var(--sl-green);
+}
+.sl-verdict.bad { border-left-color: var(--sl-rose); color: var(--sl-rose);
+}
+.sl-verdict.warn { border-left-color: var(--sl-amber); color: var(--sl-amber);
+}
+.sl-verdict.run { border-left-color: var(--sl-cyan2); color: var(--sl-cyan2);
+}
+.sl-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none;
+}
+.sl-dot.pulse { animation: sl-pulse-speedlanview 1.2s ease-in-out infinite;
+}
+@keyframes sl-pulse-speedlanview {
+0%, 100% { opacity: 1;
+}
+50% { opacity: .3;
+}
+}
 
 /* ── 面板通用 ── */
-.sl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch; }
+.sl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: stretch;
+}
 .sl-panel {
   display: flex;
   flex-direction: column;
@@ -467,8 +523,10 @@ onUnmounted(() => {
   background: var(--sl-panel2);
   color: var(--sl-muted);
 }
-.sl-badge.on { background: color-mix(in srgb, var(--sl-green) 16%, transparent); color: var(--sl-green); }
-.sl-srv-meta { font-size: 11px; color: var(--sl-muted); font-family: var(--font-mono, monospace); }
+.sl-badge.on { background: color-mix(in srgb, var(--sl-green) 16%, transparent); color: var(--sl-green);
+}
+.sl-srv-meta { font-size: 11px; color: var(--sl-muted); font-family: var(--font-mono, monospace);
+}
 .sl-empty {
   flex: 1;
   display: flex;
@@ -487,12 +545,16 @@ onUnmounted(() => {
   border-radius: 50%;
   border: 2px solid var(--sl-line2);
   border-top-color: var(--sl-cyan2);
-  animation: sl-spin .8s linear infinite;
+  animation: sl-spin-speedlanview .8s linear infinite;
 }
-@keyframes sl-spin { to { transform: rotate(360deg); } }
+@keyframes sl-spin-speedlanview {
+to { transform: rotate(360deg);
+}
+}
 
 /* ── 客户端实时 KPI ── */
-.sl-live { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sl-live { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+}
 .sl-lv {
   background: var(--sl-panel2);
   border-radius: 8px;
@@ -502,11 +564,16 @@ onUnmounted(() => {
   gap: 4px;
   min-width: 0;
 }
-.sl-lv span { font-size: 10px; color: var(--sl-muted); white-space: nowrap; }
-.sl-lv b { font-size: 16px; font-family: var(--font-mono, monospace); overflow: hidden; text-overflow: ellipsis; }
-.sl-lv b.ok { color: var(--sl-cyan); }
-.sl-lv b.up { color: var(--sl-orange); }
-.sl-lv small { font-size: 10px; color: var(--sl-muted); }
+.sl-lv span { font-size: 10px; color: var(--sl-muted); white-space: nowrap;
+}
+.sl-lv b { font-size: 16px; font-family: var(--font-mono, monospace); overflow: hidden; text-overflow: ellipsis;
+}
+.sl-lv b.ok { color: var(--sl-cyan);
+}
+.sl-lv b.up { color: var(--sl-orange);
+}
+.sl-lv small { font-size: 10px; color: var(--sl-muted);
+}
 
 /* ── 日志 ── */
 .sl-log {
@@ -528,37 +595,53 @@ onUnmounted(() => {
   user-select: text;
   -webkit-user-select: text;
 }
-.sl-log.srv { max-height: 160px; }
+.sl-log.srv { max-height: 160px;
+}
 
 /* ── 曲线 ── */
-.sl-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; }
-.sl-legend i { display: inline-block; width: 14px; height: 0; margin-left: 6px; }
-.sl-legend i.dn { border-top: 2px solid var(--sl-cyan); }
-.sl-legend i.up { border-top: 2px solid var(--sl-orange); }
-.sl-chart { display: block; width: 100%; height: auto; min-height: 160px; }
-.sl-plot { fill: var(--sl-inset); fill-opacity: .55; }
-.sl-axis { stroke: var(--sl-line2); stroke-width: 1; }
-.sl-split { stroke: var(--sl-line); stroke-dasharray: 3 3; }
-.sl-tick { fill: var(--sl-muted); font-size: 9px; font-family: var(--font-mono, monospace); }
-.sl-line-dn { fill: none; stroke: var(--sl-cyan); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.sl-line-up { fill: none; stroke: var(--sl-orange); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sl-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 400; letter-spacing: 0; text-transform: none;
+}
+.sl-legend i { display: inline-block; width: 14px; height: 0; margin-left: 6px;
+}
+.sl-legend i.dn { border-top: 2px solid var(--sl-cyan);
+}
+.sl-legend i.up { border-top: 2px solid var(--sl-orange);
+}
+.sl-chart { display: block; width: 100%; height: auto; min-height: 160px;
+}
+.sl-plot { fill: var(--sl-inset); fill-opacity: .55;
+}
+.sl-axis { stroke: var(--sl-line2); stroke-width: 1;
+}
+.sl-split { stroke: var(--sl-line); stroke-dasharray: 3 3;
+}
+.sl-tick { fill: var(--sl-muted); font-size: 9px; font-family: var(--font-mono, monospace);
+}
+.sl-line-dn { fill: none; stroke: var(--sl-cyan); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.sl-line-up { fill: none; stroke: var(--sl-orange); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
 
 /* ── 响应式 ── */
 @media (max-width: 980px) {
-  .sl-cols { grid-template-columns: 1fr; }
-  .sl-actions { margin-left: 0; }
+.sl-cols { grid-template-columns: 1fr;
+}
+.sl-actions { margin-left: 0;
+}
 }
 @media (max-width: 700px) {
-  .sl-live { grid-template-columns: repeat(2, 1fr); }
-  .sl-grow { min-width: 100%; }
-  .sl-log, .sl-log.srv { max-height: 180px; }
+.sl-live { grid-template-columns: repeat(2, 1fr);
 }
-
+.sl-grow { min-width: 100%;
+}
+.sl-log, .sl-log.srv { max-height: 180px;
+}
+}
 @media (prefers-reduced-motion: reduce) {
-  .sl *, .sl *::before, .sl *::after {
+.sl *, .sl *::before, .sl *::after {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
-  }
+}
 }
 </style>

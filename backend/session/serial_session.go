@@ -74,6 +74,10 @@ func NewSerialSession(id string) *SerialSession {
 	}
 }
 
+// NetdevConsole 串口天然是设备控制台：一律走厂商 CLI 完成判定
+// （提示符 + 静默窗口），不向设备追加 __UT_ 回执标记。
+func (s *SerialSession) NetdevConsole() bool { return true }
+
 func (s *SerialSession) Connect(config ConnectionConfig) error {
 	s.SetLogOnConnect(config.LogOnConnect)
 	s.localEcho = config.LocalEcho

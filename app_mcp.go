@@ -64,6 +64,7 @@ func (a *App) mcpEnv() mcp.Env {
 		BrowserPort:     a.mcpBrowserPort,
 		Netops:          &netops.Service{},
 		NetopsPSRun:     a.NetopsPSRun,
+		NetcfgValidate:  a.netcfgValidate,
 		BrowserFocus: func(port int) {
 			if p := a.ensureCDPProxy(); p != nil {
 				p.SetTarget(port)

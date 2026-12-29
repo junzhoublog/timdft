@@ -39,7 +39,9 @@
             <span class="tab-sub">
               <i class="dot" :class="{ live: isRunning(svc.key) }" />
               <span>:{{ config[svc.key].port }}</span>
+              <span class="tab-state">{{ isRunning(svc.key) ? '运行' : '停止' }}</span>
             </span>
+            <span v-if="hasRoot(svc.key)" class="tab-root">{{ config[svc.key].rootDir || '未设根目录' }}</span>
           </span>
           <span class="tab-actions">
             <button
@@ -421,8 +423,10 @@ const running = reactive<Record<ServiceKey, boolean>>({
   http: false, tftp: false, ssh: false, ftp: false, telnet: false, nfs: false, s3: false, syslog: false, dhcp: false, radius: false
 })
 const logs = reactive<Record<ServiceKey, string[]>>({
-  http: [], tftp: [], ssh: [], ftp: [], telnet: [], nfs: [], s3: [], syslog: [], dhcp: [], radius: []
+  http: [], tftp: [], ssh: [], ftp: [], telnet: [], nfs: [], s3: [], syslog: [], dhcp: [], radius: [],
 })
+// 文件共享类服务在卡片上同时显示根目录（对齐参考服务卡片）
+const hasRoot = (k: ServiceKey) => ['http', 'tftp', 'ssh', 'ftp', 's3'].includes(k)
 
 const logViewportRef = ref<HTMLElement | null>(null)
 const dhcpLeases = ref<any[]>([])
@@ -841,6 +845,8 @@ onUnmounted(() => {
   display: flex; align-items: center; gap: 0.3125rem;
   font-size: 0.6875rem; color: var(--ls-muted); font-family: var(--ls-font);
 }
+.tab-state { color: var(--ls-muted); }
+.tab-root { display: block; font-size: 0.625rem; color: var(--ls-muted); font-family: var(--ls-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dot { width: 0.375rem; height: 0.375rem; border-radius: 50%; background: var(--ls-line); flex-shrink: 0; }
 .dot.live {
   background: var(--ls-green);

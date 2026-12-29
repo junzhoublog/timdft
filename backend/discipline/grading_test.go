@@ -79,9 +79,33 @@ func TestClassifyNetdevCommand(t *testing.T) {
 		{"mkdir flash:/test", RiskWrite},
 		{"rmdir flash:/test", RiskWrite},
 		{"delete flash:/old.cfg", RiskDangerous},
-		// "more" pages a file and must stay read-only despite "move"
-		{"more flash:/vrpcfg.zip", RiskRead},
-	}
+	// "more" pages a file and must stay read-only despite "move"
+	{"more flash:/vrpcfg.zip", RiskRead},
+	// 销毁类补充：erase/halt/poweroff/upgrade 与 write erase、clear logging/config
+	{"erase", RiskDangerous},
+	{"erase config", RiskDangerous},
+	{"halt", RiskDangerous},
+	{"poweroff", RiskDangerous},
+	{"upgrade", RiskDangerous},
+	{"write erase", RiskDangerous},
+	{"delete startup-config", RiskDangerous},
+	{"delete config.text", RiskDangerous},
+	{"reset factory-configuration", RiskDangerous},
+	{"clear logging", RiskDangerous},
+	{"clear config", RiskDangerous},
+	// 写级补充：write/clear/远程接入/路由与常规配置
+	{"write", RiskWrite},
+	{"write memory", RiskWrite},
+	{"clear counters", RiskWrite},
+	{"ssh server enable", RiskWrite},
+	{"stelnet server enable", RiskWrite},
+	{"telnet server enable", RiskWrite},
+	{"dns server 223.5.5.5", RiskWrite},
+	{"route-static 0.0.0.0 0.0.0.0 192.168.1.1", RiskWrite},
+	{"eth-trunk 1", RiskWrite},
+	{"irf port 1/1", RiskWrite},
+	{"bootrom update", RiskWrite},
+}
 	for _, c := range cases {
 		if got := ClassifyNetdevCommand(c.cmd); got != c.want {
 			t.Errorf("ClassifyNetdevCommand(%q) = %v, want %v", c.cmd, got, c.want)

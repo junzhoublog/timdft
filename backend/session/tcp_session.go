@@ -46,6 +46,10 @@ func NewTCPSession(id string) *TCPSession {
 	}
 }
 
+// NetdevConsole Telnet/裸 TCP 与串口同属设备控制面：恒定按厂商 CLI 处理，
+// 不追加 __UT_ 回执标记（与串口、SSH 未识别 shell 的会话保持一致）。
+func (s *TCPSession) NetdevConsole() bool { return true }
+
 func (s *TCPSession) Connect(config ConnectionConfig) error {
 	s.SetLogOnConnect(config.LogOnConnect)
 	if config.Host == "" {

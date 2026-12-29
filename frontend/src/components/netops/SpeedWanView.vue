@@ -10,7 +10,7 @@
         </label>
         <label>流数<input v-model.number="streams" type="number" min="1" max="8" class="sw-inp num" :disabled="running" /></label>
         <span class="sw-actions">
-          <button type="button" class="sw-btn" :disabled="!state" @click="exportReport">导出</button>
+          <button type="button" class="sw-btn" :disabled="!state?.samples?.length" @click="exportReport">导出</button>
           <button v-if="running" type="button" class="sw-btn danger" @click="stop">停止</button>
           <button v-else type="button" class="sw-btn primary" @click="start">开始测试</button>
         </span>
@@ -33,22 +33,7 @@
       </div>
     </section>
 
-    <!-- 空态 / 启动加载态 -->
-    <section v-if="!state && !running" class="sw-panel sw-hero">
-      <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-        <path d="M8 34 A 18 18 0 1 1 40 34" stroke="currentColor" stroke-opacity=".3" stroke-width="3" stroke-linecap="round" />
-        <path d="M8 34 A 18 18 0 0 1 24 16" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-        <line x1="24" y1="30" x2="33" y2="19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
-        <circle cx="24" cy="30" r="3" fill="currentColor" />
-      </svg>
-      <p class="t">选择节点后点击「开始测试」</p>
-      <p class="s">HTTP 下载/上传采样 · 带宽评估 · TCP 延迟与抖动</p>
-    </section>
-    <section v-else-if="!state && running" class="sw-panel sw-hero">
-      <span class="sw-spinner" aria-hidden="true"></span>
-      <p class="t">正在启动测速…</p>
-    </section>
-
+    <!-- 与参考一致：进入页面即显示仪表/曲线/日志面板（未测试为 0 值与占位） -->
     <template v-if="state">
       <!-- 状态 + 进度 -->
       <section class="sw-prog-sec">
@@ -132,7 +117,16 @@ const stopping = ref(false)
 const running = ref(false)
 const error = ref('')
 const jobId = ref('')
-const state = ref<any>(null)
+const state = ref<any>(emptySpeedState())
+// 未测试时的 0 值快照，让仪表盘始终渲染（对齐参考初始界面）
+function emptySpeedState() {
+  return {
+    id: '', node: '', server: '', running: false, stopped: false, phase: '待机',
+    downloadMbps: 0, peakMbps: 0, uploadMbps: 0, latencyMs: 0, jitterMs: 0,
+    quality: '', grade: '', downloadedMB: 0, elapsedS: 0,
+    samples: [] as any[], lines: [] as string[], error: '',
+  }
+}
 const logEl = ref<HTMLElement | null>(null)
 let timer: any = null
 let grace = 0
@@ -166,7 +160,7 @@ const gaugeArc = `M ${gaugeStart.x.toFixed(2)} ${gaugeStart.y.toFixed(2)} A 74 7
 // 状态与进度（后端按阶段推进，无百分比事件，按阶段映射）
 const statusInfo = computed(() => {
   const st = state.value
-  if (!st) return { cls: 'live', text: '初始化' }
+  if (!st?.id) return { cls: 'idle', text: '待机' }
   if (st.running && stopping.value) return { cls: 'stop', text: '正在停止' }
   if (st.running) return { cls: 'live', text: '测试中' }
   if (st.error) return { cls: 'bad', text: '失败' }
@@ -175,7 +169,7 @@ const statusInfo = computed(() => {
 })
 const pct = computed(() => {
   const st = state.value
-  if (!st) return 0
+  if (!st?.id) return 0
   if (!st.running) return 100
   const ph = st.phase || ''
   if (ph.startsWith('延迟')) return 15
@@ -248,7 +242,7 @@ function clear() {
   stopPolling()
   if (jobId.value) NetopsSpeedStop(jobId.value)
   jobId.value = ''
-  state.value = null
+  state.value = emptySpeedState()
   grace = 0
 }
 function exportReport() {
@@ -484,6 +478,7 @@ onUnmounted(() => { stopPolling(); if (jobId.value) NetopsSpeedStop(jobId.value)
 .sw-status.live { color: var(--sw-cyan2); border-color: color-mix(in srgb, var(--sw-cyan2) 40%, transparent); background: color-mix(in srgb, var(--sw-cyan2) 10%, transparent); }
 .sw-status.live i { animation: sw-pulse 1.2s ease-in-out infinite; }
 .sw-status.done { color: var(--sw-green); border-color: color-mix(in srgb, var(--sw-green) 40%, transparent); background: color-mix(in srgb, var(--sw-green) 10%, transparent); }
+.sw-status.idle { color: var(--sw-muted); border-color: var(--sw-line2); }
 .sw-status.stop { color: var(--sw-amber); border-color: color-mix(in srgb, var(--sw-amber) 40%, transparent); background: color-mix(in srgb, var(--sw-amber) 10%, transparent); }
 .sw-status.bad { color: var(--sw-rose); border-color: color-mix(in srgb, var(--sw-rose) 40%, transparent); background: color-mix(in srgb, var(--sw-rose) 10%, transparent); }
 @keyframes sw-pulse { 50% { opacity: .35; } }

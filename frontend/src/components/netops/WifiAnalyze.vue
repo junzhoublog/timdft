@@ -3,7 +3,8 @@
     <!-- 参数卡 -->
     <section class="wa-ctrl">
       <div class="wa-row">
-        <label>接口<input v-model="iface" class="wa-inp iface" placeholder="全部接口" :disabled="loading" @keyup.enter="run" /></label>
+        <label>接口<input v-model="iface" class="wa-inp iface" list="wa-iface-list" placeholder="全部接口" :disabled="loading" @keyup.enter="run" />
+        <datalist id="wa-iface-list"><option v-for="n in wifiIfaces" :key="n" :value="n" /></datalist></label>
         <span class="wa-actions">
           <button type="button" class="wa-btn" :disabled="loading" @click="run">刷新</button>
           <button type="button" class="wa-btn" :disabled="!result" @click="exportReport">导出</button>
@@ -136,8 +137,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { NetopsPSRun } from '../../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { NetopsPSStart, NetopsPSStatus, NetopsPSStop, NetopsLocalSettings } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { parseWifi, type WifiAp } from './parse'
 import { downloadText, stamp } from './export'
 
@@ -248,23 +249,57 @@ const scatterPts = computed(() =>
     }
   }))
 
+// 无线接口候选（对应 list_wifi_interfaces）；异步扫描作业（对应 scan_wifi_networks）
+const wifiIfaces = ref<string[]>([])
+const WIRELESS_RE = /(wi-?fi|wlan|wireless|无线)/i
+const parseJsonList = (s: string) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : v ? [v] : [] } catch { return [] } }
+async function loadIfaces() {
+  try {
+    const s = await NetopsLocalSettings()
+    wifiIfaces.value = parseJsonList(s.adapters)
+      .filter((a: any) => WIRELESS_RE.test(String(a.InterfaceDescription || '')) || WIRELESS_RE.test(String(a.Name || '')))
+      .map((a: any) => String(a.Name || '')).filter(Boolean)
+  } catch { /* 无网卡快照时仍可手动输入 */ }
+}
+const jobId = ref('')
+let pollTimer: ReturnType<typeof setInterval> | null = null
+async function poll() {
+  if (!jobId.value) return
+  try {
+    const st = await NetopsPSStatus(jobId.value)
+    if (!st.done) return
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    result.value = st.result
+    if (st.result?.error) error.value = st.result.error
+    else if (d.value && !d.value.aps.some(a => bandOf(a) === '2.4G') && d.value.has5g) crowdBand.value = '5G'
+    loading.value = false
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    loading.value = false
+  }
+}
 async function run() {
+  if (loading.value) return
   loading.value = true
   error.value = ''
   result.value = null
   try {
     const name = iface.value.trim().replace(/"/g, '')
     const extra = name ? `-Iface "${name}"` : ''
-    const r = await NetopsPSRun('wifi', '', extra)
-    result.value = r
-    if (r.error) error.value = r.error
-    else if (d.value && !d.value.aps.some(a => bandOf(a) === '2.4G') && d.value.has5g) crowdBand.value = '5G'
+    jobId.value = await NetopsPSStart('wifi', '', extra)
+    pollTimer = setInterval(poll, 1000)
+    await poll()
   } catch (e: any) {
     error.value = e?.message || String(e)
-  } finally {
     loading.value = false
   }
 }
+onMounted(loadIfaces)
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (jobId.value) NetopsPSStop(jobId.value).catch(() => {})
+})
 
 function exportReport() {
   if (!d.value) return

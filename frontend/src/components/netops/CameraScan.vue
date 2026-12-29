@@ -1,5 +1,11 @@
 <template>
   <div class="ca">
+    <!-- 四页签：扫描发现 / 厂商操控 / 在线预览 / 批量升级（对齐参考） -->
+    <div class="ca-tabs" role="tablist" aria-label="摄像头功能">
+      <button v-for="t in tabs" :key="t.key" type="button" class="ca-tab" :class="{ on: tab === t.key }" role="tab" :aria-selected="tab === t.key" @click="tab = t.key">{{ t.label }}</button>
+    </div>
+
+    <template v-if="tab === 'scan'">
     <!-- 参数卡 -->
     <section class="ca-ctrl">
       <div class="ca-row">
@@ -108,18 +114,132 @@
           <div class="ca-d-block"><div class="ca-k">XAddr</div><div class="ca-v mono">{{ sel.xaddr || '—' }}</div></div>
           <div class="ca-d-block"><div class="ca-k">HTTP Server</div><div class="ca-v">{{ sel.httpServer || '—' }}</div></div>
           <div class="ca-d-block"><div class="ca-k">RTSP Server</div><div class="ca-v">{{ sel.rtspServer || '—' }}</div></div>
+          <div class="ca-d-block"><div class="ca-k">HTTP 认证</div><div class="ca-v">{{ sel.httpAuth || '—' }}</div></div>
+          <div class="ca-d-block"><div class="ca-k">RTSP 认证</div><div class="ca-v">{{ sel.rtspAuth || '—' }}</div></div>
+          <div class="ca-d-block"><div class="ca-k">协议与写操作</div><div class="ca-v">改密/批量升级在「厂商操控」「批量升级」页签内执行，默认预演，确认授权后才真正下发；协议指纹/认证方式此处只读展示。</div></div>
         </template>
         <div v-else class="ca-empty">选择左侧设备卡片</div>
         <div class="ca-sec ca-logsec">运行日志</div>
         <pre class="ca-log">{{ result?.raw || '等待…' }}</pre>
       </section>
     </div>
+    </template>
+
+    <!-- 厂商操控 -->
+    <template v-else-if="tab === 'ops'">
+      <section class="ca-panel">
+        <div class="ca-sec">授权运维说明</div>
+        <p class="ca-tip">多国产厂商协议操控（ISAPI / CGI / LAPI / XM-CGI 等），Digest / Basic 认证设备账号密码。修改密码仅用于你有权管理的设备，遵守单位制度与法规。</p>
+      </section>
+      <div class="ca-grid2">
+        <section class="ca-panel">
+          <div class="ca-sec">连接参数 · 协议面 · 设备信息</div>
+          <label class="ca-lab">设备（已发现）
+            <select v-model="opsIp" class="ca-inp"><option v-for="c in deviceOptions" :key="c.ip" :value="c.ip">{{ c.ip }} · {{ c.brand }}</option></select>
+          </label>
+          <div class="ca-cred">
+            <input v-model="rtspUser" class="ca-inp" placeholder="管理员账号（仅本次会话）" />
+            <input v-model="rtspPass" type="password" class="ca-inp" placeholder="密码（不保存）" />
+          </div>
+          <label class="ca-lab sm">端口<input v-model.number="opsPort" type="number" min="1" max="65535" class="ca-inp num" /></label>
+          <button type="button" class="ca-btn primary" :disabled="opsBusy || !opsIp" @click="probeOps">{{ opsBusy ? '探测中…' : '探测协议 / 读取信息' }}</button>
+          <div v-if="opsInfo" class="ca-kv">
+            <div><b>厂商</b><span>{{ opsInfo.manufacturer || '—' }}</span></div>
+            <div><b>型号</b><span>{{ opsInfo.model || '—' }}</span></div>
+            <div><b>固件版本</b><span>{{ opsInfo.firmware || '—' }}</span></div>
+            <div><b>序列号</b><span>{{ opsInfo.serial || '—' }}</span></div>
+            <div><b>HardwareId</b><span>{{ opsInfo.hardwareId || '—' }}</span></div>
+          </div>
+        </section>
+        <section class="ca-panel">
+          <div class="ca-sec">修改密码（ISAPI / CGI）</div>
+          <label class="ca-lab">新密码（至少 8 位）<input v-model="newPass" type="password" class="ca-inp" placeholder="新密码，至少 8 位" /></label>
+          <label class="ca-check"><input v-model="opsAuthorize" type="checkbox" />我确认对有权管理的设备执行改密，并已知可能影响录像 / 联动业务</label>
+          <button type="button" class="ca-btn danger" :disabled="opsBusy || !opsIp" @click="changePassword">{{ opsBusy ? '执行中…' : '提交改密' }}</button>
+          <p class="ca-tip">未勾选授权仅预演（不下发改密请求）；勾选后仍需二次确认。支持海康 ISAPI、大华 CGI、宇视 LAPI、雄迈/中维 CGI 等，改密因固件差异会尽量尝试兼容接口，不做爆破。</p>
+        </section>
+      </div>
+      <pre v-if="opsRaw" class="ca-log">{{ opsRaw }}</pre>
+    </template>
+
+    <!-- 在线预览 -->
+    <template v-else-if="tab === 'preview'">
+      <section class="ca-panel">
+        <div class="ca-sec">在线预览（JPEG 快照）</div>
+        <div class="ca-pv-acts">
+          <select v-model="previewIp" class="ca-inp grow"><option v-for="c in deviceOptions" :key="c.ip" :value="c.ip">{{ c.ip }} · {{ c.brand }}</option></select>
+          <button type="button" class="ca-btn" @click="applyRtsp">生成 RTSP 地址</button>
+          <button type="button" class="ca-btn primary" :disabled="snapLoading" @click="snapshot">{{ snapLoading ? '抓取中…' : '抓取快照' }}</button>
+          <button type="button" class="ca-btn" @click="copyRtsp">{{ rtspCopied ? '已复制' : '复制' }}</button>
+          <label class="ca-check"><input v-model="autoRefresh" type="checkbox" />25s 刷新</label>
+        </div>
+        <input v-model="rtspUrl" class="ca-inp rtsp" placeholder="RTSP 地址，应用内置 FFmpeg 解码；也可复制到 VLC / PotPlayer，路径按厂商规则生成，点击下方生成" />
+        <div class="ca-cred">
+          <input v-model="rtspUser" class="ca-inp" placeholder="账号（可选，仅本次会话）" />
+          <input v-model="rtspPass" type="password" class="ca-inp" placeholder="密码（不保存）" />
+        </div>
+        <p class="ca-pv-hint">填写凭证后可抓取快照或播放 RTSP。实时播放使用本地 FFmpeg 解码，不经公网中转；本页提供单帧快照，连续视频请复制地址到 VLC。</p>
+        <p v-if="snapError" class="ca-err" role="alert">{{ snapError }}</p>
+        <img v-if="snapImg" class="ca-snap" :src="snapImg" alt="摄像头快照" />
+        <div v-else class="ca-empty">填写凭证后可抓取快照</div>
+      </section>
+      <details class="ca-note">
+        <summary>协议说明</summary>
+        <ul class="ca-sugs">
+          <li>海康 / 萤石：ISAPI 抓图</li>
+          <li>大华 / 乐橙：CGI snapshot</li>
+          <li>宇视：LAPI Snapshot</li>
+          <li>雄迈 / 中维：snap.jpg / images_cgi</li>
+          <li>华为 / 天视达 / 科达 / TP-LINK / 旷视：多路径兜底</li>
+          <li>认证：HTTP Digest / Basic；组播发现见扫描页</li>
+        </ul>
+      </details>
+    </template>
+
+    <!-- 批量升级 -->
+    <template v-else-if="tab === 'upgrade'">
+      <section class="ca-panel">
+        <div class="ca-sec">批量升级安全说明</div>
+        <p class="ca-tip">仅支持海康、大华、宇视。必须使用管理员凭证。工具不自动判定固件与型号 / 硬件版本是否匹配，须逐台人工确认。默认先灰度一台，后续队列顺序执行，失败即停，禁止并行刷写。</p>
+      </section>
+      <div class="ca-grid2">
+        <section class="ca-panel">
+          <div class="ca-sec">固件与执行</div>
+          <label class="ca-lab">选择固件（本机路径）<input v-model="firmware" class="ca-inp" placeholder="例如 D:\firmware\DS-2CD2xxx-V5.7.x.bin" /></label>
+          <div class="ca-cred">
+            <input v-model="rtspUser" class="ca-inp" placeholder="管理员账号（仅本次会话）" />
+            <input v-model="rtspPass" type="password" class="ca-inp" placeholder="密码（不保存）" />
+          </div>
+          <div class="ca-pv-acts">
+            <button type="button" class="ca-btn" :disabled="upBusy || !upTargets.length" @click="readVersion">读取当前版本</button>
+            <button type="button" class="ca-btn" :disabled="upBusy || !firmware || !upTargets.length" @click="upgradeGray">灰度升级首台</button>
+            <button type="button" class="ca-btn danger" :disabled="upBusy || !firmware || upTargets.length < 2" @click="upgradeQueue">开始后续队列</button>
+            <button type="button" class="ca-btn" :disabled="!upRows.length" @click="exportUpgrade">导出报告</button>
+          </div>
+          <p class="ca-tip">适配说明（例如：DS-2CD2xxx 同硬件版本 V5.7.x，仅供记录）。请先在「扫描发现」中识别出海康、大华或宇视设备。未确认授权前只预演。</p>
+          <label class="ca-check"><input v-model="upAuthorize" type="checkbox" />我确认对有权管理的设备执行固件升级，已备份配置并确认固件匹配</label>
+          <pre v-if="upRaw" class="ca-log">{{ upRaw }}</pre>
+        </section>
+        <section class="ca-panel">
+          <div class="ca-sec">扫描结果中的海康 / 大华 / 宇视（多选）</div>
+          <div class="ca-up-list">
+            <label v-for="c in upCandidates" :key="c.ip" class="ca-check row"><input v-model="c.checked" type="checkbox" />{{ c.ip }} · {{ c.brand }}</label>
+            <div v-if="!upCandidates.length" class="ca-empty">请先在「扫描发现」中识别设备</div>
+          </div>
+          <div class="ca-sec">进度 · {{ upRows.length }} 台 · 已选 {{ upTargets.length }} · 已确认 {{ upConfirmed }}</div>
+          <table class="ca-tbl">
+            <thead><tr><th>IP</th><th>结果</th></tr></thead>
+            <tbody><tr v-for="r in upRows" :key="r.ip"><td class="mono">{{ r.ip }}</td><td>{{ r.result }}</td></tr></tbody>
+          </table>
+        </section>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { NetopsPSRun } from '../../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { NetopsPSStart, NetopsPSStatus, NetopsPSStop, NetopsLocalSettings, NetopsCameraSnapshot } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { parseCamera, type Camera } from './parse'
 import { downloadText, stamp } from './export'
 
@@ -229,7 +349,27 @@ function clear() {
   elapsedMs.value = null
 }
 
+// 异步扫描作业（对应 start_camera_scan / stop_camera_scan），轮询而非阻塞
+const jobId = ref('')
+let pollTimer: ReturnType<typeof setInterval> | null = null
+async function poll() {
+  if (!jobId.value) return
+  try {
+    const st = await NetopsPSStatus(jobId.value)
+    if (!st.done) return
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    result.value = st.result
+    if (st.result?.error) error.value = st.result.error
+    else sel.value = d.value?.devices[0] || null
+    loading.value = false
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    loading.value = false
+  }
+}
 async function run() {
+  if (loading.value) return
   if (mode.value !== 'multicast' && !target.value.trim()) {
     error.value = '快速/深度模式请输入摄像头 IP 或网段'
     return
@@ -247,16 +387,223 @@ async function run() {
     if (mode.value === 'deep') extra += ' -Ports 80,443,554,8000,8080,3702,8899,9000'
     else if (mode.value === 'fast') extra += ' -Ports 80,554,8000,8080'
     const t = mode.value === 'multicast' ? '' : target.value.trim()
-    const r = await NetopsPSRun('camera', t, extra)
-    result.value = r
-    if (r.error) error.value = r.error
-    else sel.value = d.value?.devices[0] || null
+    jobId.value = await NetopsPSStart('camera', t, extra)
+    pollTimer = setInterval(() => { elapsedMs.value = Date.now() - t0; poll() }, 1000)
+    await poll()
   } catch (e: any) {
     error.value = e?.message || String(e)
-  } finally {
     loading.value = false
-    elapsedMs.value = Date.now() - t0
   }
+}
+
+// 默认按主网卡带出 /24 网段（参考界面网段默认有值），组播模式不受影响
+const parseJsonList = (s: string) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : v ? [v] : [] } catch { return [] } }
+const VIRTUAL_RE = /(vpn|tap|tun|virtual|vmware|virtualbox|hyper-v|loopback|zerotier|tailscale|wireguard|ppp|bluetooth|蓝牙|虚拟)/i
+async function loadDefaultCidr() {
+  if (target.value.trim()) return
+  try {
+    const s = await NetopsLocalSettings()
+    const ad = parseJsonList(s.adapters)
+    const ip = parseJsonList(s.ip)
+    const main = ad.find((a: any) => {
+      const desc = String(a.InterfaceDescription || '') + String(a.Name || '')
+      return a.Status === 'Up' && !VIRTUAL_RE.test(desc) && ip.some((r: any) => r.InterfaceAlias === a.Name)
+    }) || ad[0]
+    const r = ip.find((x: any) => x.InterfaceAlias === main?.Name)
+    if (r?.IPAddress) target.value = `${r.IPAddress.split('.').slice(0, 3).join('.')}.0/24`
+  } catch { /* 保留手填网段 */ }
+}
+onMounted(loadDefaultCidr)
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (refreshTimer) clearInterval(refreshTimer)
+  if (jobId.value) NetopsPSStop(jobId.value).catch(() => {})
+})
+
+// 在线预览（JPEG 快照，只读）：按品牌生成 RTSP 地址，凭证仅内存使用且日志脱敏
+const rtspUrl = ref('')
+const rtspUser = ref('')
+const rtspPass = ref('')
+const snapImg = ref('')
+const snapError = ref('')
+const snapLoading = ref(false)
+const rtspCopied = ref(false)
+function defaultRtsp(cam: Camera | null) {
+  if (!cam) return ''
+  const b = (cam.brand || '').toLowerCase()
+  if (/海康|hikvision|萤石/.test(b)) return `rtsp://${cam.ip}:554/ISAPI/Streaming/channels/101`
+  if (/大华|dahua|乐橙/.test(b)) return `rtsp://${cam.ip}:554/cam/realmonitor?channel=1&subtype=0`
+  if (/宇视|uniview/.test(b)) return `rtsp://${cam.ip}:554/media/video1`
+  if (/雄迈|中维|xm/.test(b)) return `rtsp://${cam.ip}:554/11`
+  return `rtsp://${cam.ip}:554/`
+}
+watch(sel, cam => { rtspUrl.value = defaultRtsp(cam); snapImg.value = ''; snapError.value = '' })
+function withCred(url: string) {
+  if (!rtspUser.value) return url
+  return url.replace('rtsp://', `rtsp://${encodeURIComponent(rtspUser.value)}:${encodeURIComponent(rtspPass.value)}@`)
+}
+function applyRtsp() { rtspUrl.value = withCred(defaultRtsp(sel.value) || rtspUrl.value) }
+async function copyRtsp() {
+  try { await navigator.clipboard.writeText(rtspUrl.value); rtspCopied.value = true; setTimeout(() => { rtspCopied.value = false }, 1500) } catch { /* 剪贴板不可用 */ }
+}
+async function snapshot() {
+  if (!sel.value || snapLoading.value) return
+  if (!rtspUrl.value.trim()) applyRtsp()
+  snapLoading.value = true
+  snapError.value = ''
+  snapImg.value = ''
+  try {
+    const r = await NetopsCameraSnapshot(sel.value.ip, withCred(rtspUrl.value.trim()))
+    if (r.image) snapImg.value = 'data:image/jpeg;base64,' + r.image
+    else snapError.value = r.error || '快照未生成（鉴权失败、RTSP 不可达或缺少 ffmpeg）'
+  } catch (e: any) {
+    snapError.value = e?.message || String(e)
+  } finally {
+    snapLoading.value = false
+  }
+}
+
+/* ---- 四页签与厂商操控/在线预览/批量升级 ---- */
+const tabs = [
+  { key: 'scan', label: '扫描发现' },
+  { key: 'ops', label: '厂商操控' },
+  { key: 'preview', label: '在线预览' },
+  { key: 'upgrade', label: '批量升级' },
+] as const
+const tab = ref<'scan' | 'ops' | 'preview' | 'upgrade'>('scan')
+const deviceOptions = computed<Camera[]>(() => d.value?.devices || [])
+const previewIp = computed({
+  get: () => sel.value?.ip || '',
+  set: v => { sel.value = deviceOptions.value.find(c => c.ip === v) || null },
+})
+const auth = () => `${rtspUser.value}:${rtspPass.value}`
+
+// 统一调用内嵌 CLI camera 动作（组播发现 + 指定目标），等待作业结束并返回原始结果
+async function runAction(target: string, extra: string) {
+  const id = await NetopsPSStart('camera', target, extra)
+  for (;;) {
+    const st = await NetopsPSStatus(id)
+    if (st.done) return st.result
+    await new Promise(r => setTimeout(r, 800))
+  }
+}
+
+// 厂商操控：探测协议/读取信息（只读）
+const opsIp = ref('')
+const opsPort = ref(80)
+const opsBusy = ref(false)
+const opsInfo = ref<any>(null)
+const opsRaw = ref('')
+const newPass = ref('')
+const opsAuthorize = ref(false)
+watch(tab, v => {
+  if (v === 'ops' && !opsIp.value && sel.value) opsIp.value = sel.value.ip
+  if (v === 'upgrade') syncUpCandidates()
+  if (v !== 'preview') autoRefresh.value = false
+})
+async function probeOps() {
+  if (!opsIp.value || opsBusy.value) return
+  if (!rtspUser.value) { opsRaw.value = '请先填写管理员账号与密码（仅本次会话使用，不保存）。'; return }
+  opsBusy.value = true
+  opsRaw.value = ''
+  opsInfo.value = null
+  try {
+    const r = await runAction(opsIp.value, `-Auth ${auth()}`)
+    opsRaw.value = r?.raw || ''
+    const line = (opsRaw.value.match(/onvif_auth ip=\S+ (.*)/) || [])[1] || ''
+    if (line) {
+      const get = (k: string) => (line.match(new RegExp(k + '=([^\\s]+)')) || [])[1] || ''
+      opsInfo.value = {
+        manufacturer: get('Manufacturer'), model: get('Model'),
+        firmware: get('FirmwareVersion'), serial: get('SerialNumber'), hardwareId: get('HardwareId'),
+      }
+    }
+  } catch (e: any) { opsRaw.value = e?.message || String(e) } finally { opsBusy.value = false }
+}
+// 修改密码：未勾选授权 → 预演；勾选并二次确认 → 真正执行（CLI 侧同样要求 -ConfirmChangePassword）
+async function changePassword() {
+  if (!opsIp.value || opsBusy.value) return
+  if (newPass.value.length < 8) { opsRaw.value = '新密码至少 8 位。'; return }
+  if (!rtspUser.value) { opsRaw.value = '请先填写管理员账号与密码。'; return }
+  if (opsAuthorize.value && !window.confirm(`确认把 ${opsIp.value} 的管理员密码改为新密码？此操作不可回退。`)) return
+  opsBusy.value = true
+  opsRaw.value = ''
+  try {
+    const extra = `-Auth ${auth()} -ChangePassword ${newPass.value}` + (opsAuthorize.value ? ' -ConfirmChangePassword' : '')
+    const r = await runAction(opsIp.value, extra)
+    opsRaw.value = r?.raw || ''
+  } catch (e: any) { opsRaw.value = e?.message || String(e) } finally { opsBusy.value = false }
+}
+
+// 在线预览：25s 自动刷新快照
+const autoRefresh = ref(false)
+let refreshTimer: ReturnType<typeof setInterval> | null = null
+watch(autoRefresh, on => {
+  if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null }
+  if (on) refreshTimer = setInterval(() => { if (tab.value === 'preview') snapshot() }, 25000)
+})
+
+// 批量升级：灰度首台 + 队列串行 + 失败即停
+const firmware = ref('')
+const upAuthorize = ref(false)
+const upBusy = ref(false)
+const upRaw = ref('')
+const upCandidates = ref<(Camera & { checked: boolean })[]>([])
+const upRows = ref<{ ip: string; result: string }[]>([])
+const upTargets = computed(() => upCandidates.value.filter(c => c.checked).map(c => c.ip))
+const upConfirmed = computed(() => upRows.value.length)
+function syncUpCandidates() {
+  const prev = new Set(upTargets.value)
+  upCandidates.value = deviceOptions.value
+    .filter(c => /海康|hikvision|大华|dahua|宇视|uniview/i.test(c.brand || ''))
+    .map(c => ({ ...c, checked: prev.has(c.ip) }))
+}
+watch(deviceOptions, syncUpCandidates)
+async function runUpgrade(ips: string[]) {
+  if (!ips.length || upBusy.value) return
+  if (!rtspUser.value) { upRaw.value = '请先填写管理员账号与密码。'; return }
+  upBusy.value = true
+  try {
+    for (const ip of ips) {
+      const extra = `-Auth ${auth()} -Upgrade -Firmware "${firmware.value}" -Brand auto` + (upAuthorize.value ? ' -ConfirmUpgrade' : '')
+      const r = await runAction(ip, extra)
+      const raw = r?.raw || ''
+      upRaw.value = raw
+      const results = [...raw.matchAll(/upgrade ip=(\S+).*?result=([^\s]+(?:\s[^\r\n]*)?)/g)]
+      if (results.length) {
+        for (const m of results) upRows.value.push({ ip: m[1], result: m[2] })
+      } else {
+        upRows.value.push({ ip, result: raw.split('\n').filter(Boolean).slice(-1)[0] || '无输出' })
+      }
+      // 失败即停（预演文案不视为失败）
+      if (/result=failed/i.test(raw)) { upRaw.value += '\n已按「失败即停」中止后续队列。'; break }
+    }
+  } catch (e: any) { upRaw.value = e?.message || String(e) } finally { upBusy.value = false }
+}
+async function upgradeGray() {
+  if (!upTargets.value.length) return
+  upRows.value = []
+  upRaw.value = ''
+  await runUpgrade(upTargets.value.slice(0, 1))
+}
+async function upgradeQueue() {
+  if (upTargets.value.length < 2) { upRaw.value = '请先灰度首台，再执行后续队列。'; return }
+  await runUpgrade(upTargets.value.slice(1))
+}
+async function readVersion() {
+  if (!upTargets.value.length) return
+  opsIp.value = upTargets.value[0]
+  upRaw.value = ''
+  upBusy.value = true
+  try {
+    const r = await runAction(upTargets.value[0], `-Auth ${auth()}`)
+    upRaw.value = r?.raw || ''
+  } catch (e: any) { upRaw.value = e?.message || String(e) } finally { upBusy.value = false }
+}
+function exportUpgrade() {
+  if (!upRows.value.length) return
+  downloadText(`摄像头批量升级-${stamp()}.txt`,
+    `固件 ${firmware.value}\n目标 ${upTargets.value.join(', ')}\n\nIP\t结果\n${upRows.value.map(r => `${r.ip}\t${r.result}`).join('\n')}\n\n${upRaw.value}`)
 }
 
 function exportReport() {
@@ -629,4 +976,30 @@ function exportReport() {
     transition-duration: .01ms !important;
   }
 }
+.ca-preview { display: flex; flex-direction: column; gap: 6px; }
+.ca-preview .ca-inp { width: 100%; box-sizing: border-box; }
+.ca-cred { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ca-pv-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ca-pv-hint { margin: 0; font-size: 11px; color: var(--ca-muted, #8b9bb4); line-height: 1.5; }
+.ca-snap { width: 100%; border-radius: 8px; border: 1px solid rgba(148, 163, 184, .2); }
+.ca-tabs { display: flex; gap: 4px; }
+.ca-tab { padding: 5px 12px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--ca-muted, #8b9bb4); font-size: 12px; cursor: pointer; }
+.ca-tab.on { color: var(--ca-text, #e8eef9); border-color: var(--ca-line, rgba(148, 163, 184, .3)); background: var(--ca-panel2, #162033); }
+.ca-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 900px) { .ca-grid2 { grid-template-columns: 1fr; } }
+.ca-lab { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--ca-muted, #8b9bb4); margin: 6px 0; }
+.ca-lab.sm { max-width: 120px; }
+.ca-check { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ca-muted, #8b9bb4); margin: 6px 0; }
+.ca-check.row { display: flex; }
+.ca-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.ca-kv > div { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; background: var(--ca-panel2, #162033); }
+.ca-kv b { font-size: 10px; color: var(--ca-muted, #8b9bb4); font-weight: 500; }
+.ca-kv span { font-size: 12px; word-break: break-all; }
+.ca-note { border: 1px solid var(--ca-line, rgba(148, 163, 184, .2)); border-radius: 10px; padding: 8px 12px; }
+.ca-note summary { cursor: pointer; font-size: 11px; color: var(--ca-muted, #8b9bb4); }
+.ca-sugs { margin: 8px 0 0; padding-left: 18px; font-size: 11px; color: var(--ca-muted, #8b9bb4); line-height: 1.7; }
+.ca-up-list { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; margin-bottom: 8px; }
+.ca-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
+.ca-tbl th, .ca-tbl td { padding: 4px 8px; border-bottom: 1px solid var(--ca-line, rgba(148, 163, 184, .15)); text-align: left; }
+.ca-tbl th { color: var(--ca-muted, #8b9bb4); font-weight: 600; }
 </style>

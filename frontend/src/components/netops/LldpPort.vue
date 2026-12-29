@@ -6,6 +6,7 @@
       <span class="lp-pill" :class="adminPill.tone">{{ adminPill.text }}</span>
       <span class="lp-pill cyan">{{ d?.neighbors.length || 0 }} 邻居</span>
       <span v-if="d?.wireless" class="lp-pill warn">无线网卡</span>
+      <button v-if="showElevate" type="button" class="lp-ghost" title="以管理员身份重启 TIMDFT（UAC）" @click="elevate">提权重启</button>
       <button type="button" class="lp-ghost" :disabled="loading" @click="refresh">刷新</button>
       <button type="button" class="lp-ghost" :disabled="!result" @click="exportReport">导出</button>
       <button type="button" class="lp-run" :disabled="loading" @click="run">{{ loading ? '正在监听…' : '开始扫描' }}</button>
@@ -25,6 +26,7 @@
       <div class="lp-msg">
         <p v-if="error" class="lp-err">{{ error }}</p>
         <p v-else-if="loading" class="lp-ok">正在监听 LLDP/CDP（交换机需开启通告）</p>
+        <p v-else-if="!ifaces.length" class="lp-hint">未发现可监听网卡，将以默认网卡监听；需 Npcap 抓包驱动。</p>
         <p v-else class="lp-hint">交换机需开启 LLDP / CDP 通告（通常每 30s 一次）。被动监听，不发送任何报文；需 Npcap 抓包驱动。</p>
       </div>
     </div>
@@ -32,6 +34,7 @@
     <!-- 加载态 -->
     <div v-if="loading && !d" class="lp-loading"><i></i>正在被动监听，交换机发出 LLDP/CDP 后会自动显示…</div>
 
+    <div v-if="elevated" class="lp-verdict warn">已请求以管理员身份重启。UAC 通过后请关闭当前实例，使用新启动的管理员实例。</div>
     <div v-if="d" class="lp-verdict" :class="d.located ? 'good' : d.npcapMissing ? 'bad' : 'warn'">{{ d.verdict }}</div>
     <div v-if="d?.wireless" class="lp-verdict warn">当前默认网卡为无线（Wi-Fi）：AP 通常不透传 LLDP/CDP，建议有线接入或在交换机上按本机 MAC 查 MAC 表。</div>
 
@@ -115,8 +118,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { NetopsPSRun, NetopsLocalSettings } from '../../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { NetopsPSRun, NetopsPSStart, NetopsPSStatus, NetopsPSStop, NetopsLocalSettings, ElevateSelf } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { parsePort } from './parse'
 import { downloadText, stamp } from './export'
 
@@ -151,6 +154,17 @@ const adminPill = computed(() => {
   if (admin === 'False') return { text: '需提权', tone: 'warn' }
   return { text: '权限未知', tone: '' }
 })
+// 参考界面「提权重启」：非管理员时复用 F27 的 ElevateSelf（UAC 重启）
+const showElevate = computed(() => env.value?.kv?.admin === 'False')
+const elevated = ref(false)
+async function elevate() {
+  try {
+    await ElevateSelf()
+    elevated.value = true
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+  }
+}
 
 const vendor = computed(() => {
   const t = `${active.value?.sysname || ''} ${active.value?.sysdesc || ''}`.toLowerCase()
@@ -200,21 +214,40 @@ async function refresh() {
   try { env.value = await NetopsPSRun('check', '', '') } catch { /* 环境检测失败不阻塞扫描 */ }
 }
 
+// 异步监听作业：对应参考 start_lldp_scan(device, durationSecs)，轮询而非阻塞等待
+const jobId = ref('')
+let pollTimer: ReturnType<typeof setInterval> | null = null
+async function poll() {
+  if (!jobId.value) return
+  try {
+    const st = await NetopsPSStatus(jobId.value)
+    if (!st.done) return
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    result.value = st.result
+    if (st.result?.error) error.value = st.result.error
+    loading.value = false
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    loading.value = false
+  }
+}
 async function run() {
+  if (loading.value) return
   loading.value = true
   error.value = ''
   result.value = null
   sel.value = 0
+  elevated.value = false
   try {
     const name = iface.value.trim().replace(/"/g, '')
     const seconds = Math.max(1, Math.min(60, wait.value || 60))
     const extra = `-Wait ${seconds}` + (name ? ` -Iface "${name}"` : '')
-    const r = await NetopsPSRun('port', '', extra)
-    result.value = r
-    if (r.error) error.value = r.error
+    jobId.value = await NetopsPSStart('port', '', extra)
+    pollTimer = setInterval(poll, 1000)
+    await poll()
   } catch (e: any) {
     error.value = e?.message || String(e)
-  } finally {
     loading.value = false
   }
 }
@@ -235,6 +268,10 @@ function exportReport() {
 }
 
 onMounted(refresh)
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (jobId.value) NetopsPSStop(jobId.value).catch(() => {})
+})
 </script>
 
 <style scoped>
@@ -246,7 +283,7 @@ onMounted(refresh)
   --mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace;
   display: flex; flex-direction: column; gap: 10px; color: var(--text); font-size: 13px;
 }
-:global(:root[data-theme="light"]) .lp {
+:root[data-theme='light'] .lp {
   --panel: #ffffff; --panel2: #f8fafc; --line: rgba(15, 23, 42, .1); --line-soft: rgba(15, 23, 42, .06);
   --text: #0f172a; --muted: #64748b; --teal: #0d9488; --teal-dim: rgba(13, 148, 136, .12);
   --blue: #0284c7; --amber: #d97706; --orange: #ea580c; --rose: #e11d48; --green: #059669;

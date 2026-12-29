@@ -5,7 +5,8 @@
       <span class="ic-pill" :class="statePill.tone">{{ statePill.text }}</span>
       <button type="button" class="ic-ghost" :disabled="loading" @click="refresh">刷新网卡</button>
       <button type="button" class="ic-ghost" :disabled="!result" @click="exportReport">导出</button>
-      <button type="button" class="ic-run" :disabled="loading" @click="run">{{ loading ? '检测中…' : '开始检测' }}</button>
+      <button v-if="loading" type="button" class="ic-run stop" @click="stop">停止</button>
+      <button v-else type="button" class="ic-run" @click="run">开始检测</button>
     </Teleport>
 
     <p v-if="error" class="ic-err">{{ error }}</p>
@@ -48,7 +49,7 @@
       <section class="ic-panel ic-form">
         <div class="ic-sec">检测配置</div>
         <label class="ic-field">网卡
-          <select v-model="iface" class="ic-inp" :disabled="loading">
+          <select v-model="iface" class="ic-inp" :disabled="loading" @change="applyIface">
             <option value="">自动</option>
             <option v-for="n in ifaces" :key="n.name" :value="n.name">{{ n.label }}</option>
           </select>
@@ -145,8 +146,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { NetopsPSRun, NetopsLocalSettings } from '../../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { NetopsPSStart, NetopsPSStatus, NetopsPSStop, NetopsLocalSettings } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { parseConflict } from './parse'
 import { downloadText, stamp } from './export'
 
@@ -157,7 +158,7 @@ const timeout = ref(1000)
 const loading = ref(false)
 const error = ref('')
 const result = ref<any>(null)
-const ifaces = ref<{ name: string; label: string }[]>([])
+const ifaces = ref<{ name: string; label: string; ip?: string }[]>([])
 const elapsed = ref(0)
 const filter = ref('全部')
 const filters = ['全部', '冲突', '正常', '仅存活']
@@ -209,7 +210,27 @@ function expandRange(t: string): string {
   return list.join(',')
 }
 
+// 异步检测作业（对应 start_ip_conflict / stop_ip_conflict），轮询 + 可停止
+const jobId = ref('')
+let pollTimer: ReturnType<typeof setInterval> | null = null
+async function poll() {
+  if (!jobId.value) return
+  try {
+    const st = await NetopsPSStatus(jobId.value)
+    if (!st.done) return
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    result.value = st.result
+    if (st.result?.error) error.value = st.result.error
+    loading.value = false
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    loading.value = false
+  }
+}
+function stop() { if (jobId.value) NetopsPSStop(jobId.value).catch((e: any) => { error.value = e?.message || String(e) }) }
 async function run() {
+  if (loading.value) return
   if (!range.value.trim()) { error.value = '请输入 IP 范围（如 192.168.1.0/24 或 192.168.1.1-254）'; return }
   loading.value = true
   error.value = ''
@@ -221,16 +242,18 @@ async function run() {
     const workers = Math.max(1, Math.min(256, concurrency.value || 50))
     const timeoutMs = Math.max(50, Math.min(10000, timeout.value || 1000))
     const extra = `-Concurrency ${workers} -TimeoutMs ${timeoutMs}` + (name ? ` -Iface "${name}"` : '')
-    const r = await NetopsPSRun('conflict', expandRange(range.value.trim()), extra)
-    result.value = r
-    if (r.error) error.value = r.error
+    jobId.value = await NetopsPSStart('conflict', expandRange(range.value.trim()), extra)
+    pollTimer = setInterval(() => { elapsed.value = Math.round((Date.now() - t0) / 100) / 10; poll() }, 1000)
+    await poll()
   } catch (e: any) {
     error.value = e?.message || String(e)
-  } finally {
-    elapsed.value = Math.round((Date.now() - t0) / 100) / 10
     loading.value = false
   }
 }
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (jobId.value) NetopsPSStop(jobId.value).catch(() => {})
+})
 
 const parseJson = (s: string) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : v ? [v] : [] } catch { return [] } }
 async function refresh() {
@@ -241,10 +264,16 @@ async function refresh() {
     const up = ad.filter((a: any) => a.Status === 'Up')
     ifaces.value = (up.length ? up : ad).map((a: any) => {
       const r = ip.find((x: any) => x.InterfaceAlias === a.Name)
-      return { name: a.Name, label: r ? `${a.Name} (${r.IPAddress})` : a.Name }
+      return { name: a.Name, ip: r?.IPAddress || '', label: r ? `${a.Name} (${r.IPAddress})` : a.Name }
     })
     if (!iface.value && ifaces.value.length) iface.value = ifaces.value[0].name
+    // 默认按所选网卡带出 /24 网段（参考界面行为），用户可手改
+    if (!range.value.trim()) applyIface()
   } catch { /* 网卡列表不可用时保留自动模式 */ }
+}
+function applyIface() {
+  const n = ifaces.value.find(x => x.name === iface.value) || ifaces.value[0]
+  if (n?.ip) range.value = `${n.ip.split('.').slice(0, 3).join('.')}.0/24`
 }
 onMounted(refresh)
 
@@ -264,7 +293,7 @@ function exportReport() {
   --mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace;
   display: flex; flex-direction: column; gap: 10px; color: var(--text); font-size: 13px;
 }
-:global(:root[data-theme="light"]) .ic {
+:root[data-theme='light'] .ic {
   --panel: #ffffff; --panel2: #f8fafc; --line: rgba(15, 23, 42, .1); --line-soft: rgba(15, 23, 42, .06);
   --text: #0f172a; --muted: #64748b; --teal: #0d9488; --teal-dim: rgba(13, 148, 136, .12);
   --blue: #0284c7; --amber: #d97706; --orange: #ea580c; --rose: #e11d48; --green: #059669;
@@ -280,6 +309,7 @@ function exportReport() {
 .ic-pill.run { color: var(--teal); border-color: color-mix(in srgb, var(--teal) 40%, transparent); }
 .ic-run, .ic-ghost { font-family: inherit; cursor: pointer; border-radius: 9px; transition: background .15s, border-color .15s, box-shadow .15s, transform .15s; }
 .ic-run { border: 0; padding: 8px 16px; font-size: 13px; font-weight: 700; color: #041016; background: linear-gradient(135deg, #2dd4bf, #38bdf8); box-shadow: 0 8px 24px rgba(45, 212, 191, .28); }
+.ic-run.stop { background: linear-gradient(135deg, var(--rose), var(--amber)); }
 .ic-run:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
 .ic-run:disabled { opacity: .55; cursor: not-allowed; }
 .ic-ghost { border: 1px solid var(--line); padding: 7px 14px; font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--text) 3%, transparent); }

@@ -14,7 +14,7 @@
         <label>超时<input v-model.number="timeout" type="number" min="100" max="10000" step="100" class="ps-inp num" :disabled="running" /><span class="ps-unit">ms</span></label>
         <span class="ps-actions">
           <button type="button" class="ps-btn" :disabled="running" @click="clear">清空</button>
-          <button type="button" class="ps-btn" :disabled="!state" @click="exportReport">导出</button>
+          <button type="button" class="ps-btn" :disabled="!state?.ports?.length" @click="exportReport">导出</button>
           <button v-if="running" type="button" class="ps-btn danger" @click="stop">停止</button>
           <button v-else type="button" class="ps-btn primary" @click="start">开始扫描</button>
         </span>
@@ -23,29 +23,12 @@
       <p v-if="error" class="ps-err" role="alert"><span aria-hidden="true">⚠</span>{{ error }}</p>
     </section>
 
-    <!-- 空态 / 启动加载态 -->
-    <section v-if="!state && !running" class="ps-panel ps-hero">
-      <svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-        <circle cx="24" cy="24" r="20" stroke="currentColor" stroke-opacity=".25" stroke-width="2" />
-        <circle cx="24" cy="24" r="13" stroke="currentColor" stroke-opacity=".45" stroke-width="2" />
-        <circle cx="24" cy="24" r="6" stroke="currentColor" stroke-opacity=".7" stroke-width="2" />
-        <circle cx="24" cy="24" r="2.4" fill="currentColor" />
-        <path d="M24 24 L38 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity=".8" />
-        <circle cx="38" cy="10" r="2.6" fill="currentColor" />
-      </svg>
-      <p class="t">输入目标主机后点击「开始扫描」</p>
-      <p class="s">常规 / 常用 / 快速 / 全端口 / 自定义范围 · Banner 服务识别 · 风险分级</p>
-    </section>
-    <section v-else-if="!state && running" class="ps-panel ps-hero">
-      <span class="ps-spinner" aria-hidden="true"></span>
-      <p class="t">正在启动扫描…</p>
-    </section>
-
+    <!-- 与参考一致：进入页面即展示完整仪表盘（未扫描为 0 值与占位），不再用整页空态 -->
     <template v-if="state">
       <!-- 状态 + 进度条 -->
       <section class="ps-prog-sec">
         <div class="ps-prog-head">
-          <span class="ps-meta">目标 {{ state.target }} · 范围 {{ state.range }}</span>
+          <span class="ps-meta">目标 {{ metaTarget }} · 范围 {{ metaRange }}</span>
           <span class="ps-status" :class="statusInfo.cls"><i aria-hidden="true"></i>{{ statusInfo.text }}</span>
           <span class="ps-pct">{{ pct }}%</span>
         </div>
@@ -178,20 +161,34 @@ const catMeta = [
   { label: '物联', cssVar: '--ps-cat-iot' },
   { label: '其他', cssVar: '--ps-cat-other' },
 ]
-const target = ref('192.168.0.1')
-const rangeKey = ref('quick')
+const target = ref('127.0.0.1')
+const rangeKey = ref('normal')
 const ports = ref('')
 const threads = ref(64)
 const timeout = ref(1200)
 const running = ref(false)
 const error = ref('')
 const jobId = ref('')
-const state = ref<any>(null)
+const state = ref<any>(emptyScanState())
 const filter = ref('全部')
 const sel = ref<number | null>(null)
 const logEl = ref<HTMLElement | null>(null)
 let timer: ReturnType<typeof setInterval> | null = null
 let grace = 0
+
+// 未扫描时的 0 值快照，让仪表盘始终渲染（对齐参考初始界面）
+function emptyScanState() {
+  return {
+    id: '',
+    target: target.value,
+    range: ranges.find(r => r.key === rangeKey.value)?.label || '',
+    total: 0, scanned: 0, openCount: 0, highRisk: 0, midRisk: 0,
+    running: false, stopped: false, elapsedMs: 0,
+    ports: [] as any[], lines: [] as string[],
+  }
+}
+const metaTarget = computed(() => (state.value?.id ? state.value.target : target.value || '—'))
+const metaRange = computed(() => (state.value?.id ? state.value.range : ranges.find(r => r.key === rangeKey.value)?.label || '—'))
 
 const rangeHint = computed(() => ranges.find(r => r.key === rangeKey.value)?.hint || '')
 const pct = computed(() => (state.value?.total ? Math.min(100, Math.round(100 * state.value.scanned / state.value.total)) : 0))
@@ -202,7 +199,11 @@ const shown = computed(() => {
 })
 const selected = computed(() => (state.value?.ports || []).find((p: any) => p.port === sel.value) || null)
 const elapsedS = computed(() => ((state.value?.elapsedMs || 0) / 1000).toFixed(1))
-const statusInfo = computed(() => running.value ? { cls: 'live', text: '扫描中' } : state.value?.stopped ? { cls: 'stop', text: '已停止' } : { cls: 'done', text: '已完成' })
+const statusInfo = computed(() => running.value
+  ? { cls: 'live', text: '扫描中' }
+  : !state.value?.id
+    ? { cls: 'idle', text: '待机' }
+    : state.value?.stopped ? { cls: 'stop', text: '已停止' } : { cls: 'done', text: '已完成' })
 const logText = computed(() => (state.value?.lines || []).slice(-40).join('\n') || '等待…')
 
 const catCounts = computed(() => {
@@ -289,14 +290,14 @@ function clear() {
   stopPolling()
   if (jobId.value) NetopsPortScanStop(jobId.value)
   jobId.value = ''
-  state.value = null
+  state.value = emptyScanState()
   sel.value = null
   filter.value = '全部'
   grace = 0
 }
 function exportReport() {
   const st = state.value
-  if (!st) return
+  if (!st?.ports?.length) return
   const rows = (st.ports || []).map((p: any) => `${p.port}\t${p.service}\t${p.category}\t${p.risk}\t${p.latencyMs.toFixed(1)}\t${p.note || p.banner || ''}`).join('\n')
   downloadText(`端口扫描-${stamp()}.txt`,
     `目标：${st.target} · 范围 ${st.range}\n开放 ${st.openCount}/${st.scanned} · 高风险 ${st.highRisk} · 中风险 ${st.midRisk} · 耗时 ${(st.elapsedMs / 1000).toFixed(1)}s\n\n端口\t服务\t分类\t风险\t时延ms\t说明\n${rows}\n\n${(st.lines || []).join('\n')}`)
@@ -520,6 +521,7 @@ onUnmounted(() => { stopPolling(); if (jobId.value) NetopsPortScanStop(jobId.val
 .ps-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .ps-status.live { color: var(--ps-cyan2); border-color: color-mix(in srgb, var(--ps-cyan2) 40%, transparent); background: color-mix(in srgb, var(--ps-cyan2) 10%, transparent); }
 .ps-status.live i { animation: ps-pulse 1.2s ease-in-out infinite; }
+.ps-status.idle { color: var(--ps-muted); border-color: var(--ps-line2); }
 .ps-status.done { color: var(--ps-green); border-color: color-mix(in srgb, var(--ps-green) 40%, transparent); background: color-mix(in srgb, var(--ps-green) 10%, transparent); }
 .ps-status.stop { color: var(--ps-amber); border-color: color-mix(in srgb, var(--ps-amber) 40%, transparent); background: color-mix(in srgb, var(--ps-amber) 10%, transparent); }
 @keyframes ps-pulse { 50% { opacity: .35; } }

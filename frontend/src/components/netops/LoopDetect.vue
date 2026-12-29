@@ -13,16 +13,22 @@
 
     <!-- 参数卡 -->
     <div class="ld-panel ld-ctrl">
-      <label class="ld-field">检测网卡
-        <input v-model="iface" class="ld-inp" placeholder="留空 = 自动选物理网卡" :disabled="loading" />
-      </label>
+      <div class="ld-iface">
+        <label class="ld-field">检测网卡
+          <select v-model="iface" class="ld-inp" :disabled="loading">
+            <option value="">全部物理网卡</option>
+            <option v-for="n in ifaces" :key="n.name" :value="n.name">{{ n.label }}</option>
+          </select>
+        </label>
+        <button type="button" class="ld-ghost ld-refresh" :disabled="loading" @click="refresh">刷新</button>
+      </div>
       <label class="ld-field sm">时长(s)
         <input v-model.number="duration" type="number" min="2" max="120" class="ld-inp" :disabled="loading" />
       </label>
       <div class="ld-msg">
         <p v-if="error" class="ld-err">{{ error }}</p>
         <p v-else-if="loading" class="ld-ok">正在采样本机可见流量…</p>
-        <p v-else class="ld-hint">仅列已连接且有 IPv4 的有线/Wi-Fi 物理网卡，VPN/虚拟网卡不参与判定。阈值：~1000pps 注意 / ~5000pps 环路 / ~10000pps 强风暴。</p>
+        <p v-else class="ld-hint">已识别 {{ ifaces.length }} 张物理网卡。仅列已连接且有 IPv4 的有线/Wi-Fi，VPN/虚拟网卡不参与判定。阈值：~1000pps 注意 / ~5000pps 环路 / ~10000pps 强风暴。</p>
       </div>
     </div>
 
@@ -114,18 +120,34 @@
       </section>
     </template>
 
-    <div v-else-if="!loading && !error" class="ld-empty big">准备就绪，选择网卡后开始环路检测。</div>
+    <div v-else-if="!loading && !error" class="ld-idle">
+      <section class="ld-panel">
+        <div class="ld-sec">综合评估</div>
+        <div class="ld-empty">开始检测后显示评分</div>
+      </section>
+      <section class="ld-panel">
+        <div class="ld-sec">分项结果</div>
+        <div class="ld-empty">开始检测后显示以太网流量检测结果与分项得分</div>
+      </section>
+    </div>
 
-    <details class="ld-raw">
-      <summary>检测报告 · 原始输出</summary>
+    <section class="ld-panel">
+      <div class="ld-sec">检测报告</div>
+      <p class="ld-hint">检测方法：</p>
+      <ol class="ld-sugs">
+        <li>GetIfTable2 采集「接收非单播」速率（pps）。</li>
+        <li>阈值：~1000pps 注意 / ~5000pps 环路 / ~10000pps 强风暴。</li>
+        <li>字节：收广播+组播 ≥256KiB 注意 / ≥1MiB 环路。</li>
+        <li>发送组播与单播下载不参与判定。</li>
+      </ol>
       <pre class="ld-log">{{ result?.raw || '就绪，等待开始…' }}</pre>
-    </details>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { NetopsPSRun } from '../../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { NetopsPSStart, NetopsPSStatus, NetopsPSStop, NetopsLocalSettings } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { parseLoop, num } from './parse'
 import { downloadText, stamp } from './export'
 
@@ -152,7 +174,47 @@ const statePill = computed(() => {
   return { text: '待检测', tone: '' }
 })
 
+// 物理网卡下拉：仅已连接且有 IPv4 的有线/Wi-Fi，VPN/虚拟网卡不参与（对应 list_loop_interfaces）
+const ifaces = ref<{ name: string; label: string }[]>([])
+const parseJson = (s: string) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : v ? [v] : [] } catch { return [] } }
+const VIRTUAL_RE = /(vpn|tap|tun|virtual|vmware|virtualbox|hyper-v|loopback|zerotier|tailscale|wireguard|ppp|bluetooth|蓝牙|虚拟)/i
+const WIRELESS_RE = /(wi-?fi|wlan|wireless|无线)/i
+async function refresh() {
+  try {
+    const s = await NetopsLocalSettings()
+    const ad = parseJson(s.adapters)
+    const ip = parseJson(s.ip)
+    const rows = ad.map((a: any) => {
+      const r = ip.find((x: any) => x.InterfaceAlias === a.Name)
+      const desc = String(a.InterfaceDescription || '')
+      const name = String(a.Name || '')
+      return { name, ip: r?.IPAddress || '', up: a.Status === 'Up', virt: VIRTUAL_RE.test(desc) || VIRTUAL_RE.test(name), wifi: WIRELESS_RE.test(desc) || WIRELESS_RE.test(name) }
+    }).filter((a: any) => a.name && !a.virt && a.up && a.ip)
+    ifaces.value = rows.map((a: any) => ({ name: a.name, label: `${a.wifi ? '[无线]' : '[有线]'} ${a.name} (${a.ip})` }))
+    if (iface.value && !ifaces.value.some(a => a.name === iface.value)) iface.value = ''
+  } catch { /* 网卡快照失败时保留「全部物理网卡」自动模式 */ }
+}
+
+// 异步检测作业（对应 start_loop_detection），轮询而非阻塞等待
+const jobId = ref('')
+let pollTimer: ReturnType<typeof setInterval> | null = null
+async function poll() {
+  if (!jobId.value) return
+  try {
+    const st = await NetopsPSStatus(jobId.value)
+    if (!st.done) return
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    result.value = st.result
+    if (st.result?.error) error.value = st.result.error
+    loading.value = false
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    loading.value = false
+  }
+}
 async function run() {
+  if (loading.value) return
   loading.value = true
   error.value = ''
   result.value = null
@@ -160,15 +222,19 @@ async function run() {
     const name = iface.value.trim().replace(/"/g, '')
     const seconds = Math.max(2, Math.min(120, duration.value || 6))
     const extra = `-Duration ${seconds}` + (name ? ` -Iface "${name}"` : '')
-    const r = await NetopsPSRun('loop', '', extra)
-    result.value = r
-    if (r.error) error.value = r.error
+    jobId.value = await NetopsPSStart('loop', '', extra)
+    pollTimer = setInterval(poll, 1000)
+    await poll()
   } catch (e: any) {
     error.value = e?.message || String(e)
-  } finally {
     loading.value = false
   }
 }
+onMounted(refresh)
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (jobId.value) NetopsPSStop(jobId.value).catch(() => {})
+})
 
 function exportReport() {
   if (!d.value) return
@@ -187,7 +253,7 @@ function exportReport() {
   --mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace;
   display: flex; flex-direction: column; gap: 10px; color: var(--text); font-size: 13px;
 }
-:global(:root[data-theme="light"]) .ld {
+:root[data-theme='light'] .ld {
   --panel: #ffffff; --panel2: #f8fafc; --line: rgba(15, 23, 42, .1); --line-soft: rgba(15, 23, 42, .06);
   --text: #0f172a; --muted: #64748b; --teal: #0d9488; --teal-dim: rgba(13, 148, 136, .12);
   --blue: #0284c7; --amber: #d97706; --orange: #ea580c; --rose: #e11d48; --green: #059669;
@@ -212,6 +278,10 @@ function exportReport() {
 .ld-ghost:disabled { opacity: .45; cursor: not-allowed; }
 .ld-panel { background: linear-gradient(180deg, var(--teal-dim), transparent 42%), var(--panel); border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
 .ld-ctrl { display: grid; grid-template-columns: minmax(200px, 1.4fr) 110px 1fr; gap: 10px; align-items: end; }
+.ld-iface { display: flex; gap: 6px; align-items: flex-end; min-width: 0; }
+.ld-iface .ld-field { flex: 1; }
+.ld-refresh { height: 32px; padding: 0 10px; }
+.ld-idle { display: flex; flex-direction: column; gap: 10px; }
 .ld-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted); }
 .ld-inp { height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); padding: 0 9px; font-size: 12px; font-family: inherit; min-width: 0; }
 .ld-inp:focus { outline: none; border-color: color-mix(in srgb, var(--teal) 60%, transparent); }

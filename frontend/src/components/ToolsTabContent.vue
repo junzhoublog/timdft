@@ -88,7 +88,7 @@ import LocalServices from './localsrv/LocalServices.vue'
 import FirewallTabContent from './firewall/FirewallTabContent.vue'
 
 const TOOLS = [
-  { key: 'ping', group: '诊断检测', label: 'Ping 测试', icon: '⇄', desc: '单个/持续/批量/网段/TCP · 丢包 · 时延 · 抖动' },
+  { key: 'ping', group: '诊断检测', label: 'Ping 测试', icon: '⇄', desc: '连通性与时延实时探测 · 抖动/丢包统计 · 存活地图 · TCP 握手分析' },
   { key: 'tracert', group: '诊断检测', label: '路由追踪', icon: '⇢', desc: '逐跳时延 · IP 归属地/运营商定位 · 快速模式等同 tracert -d' },
   { key: 'portscan', group: '诊断检测', label: '端口扫描', icon: '⌗', desc: 'TCP 端口探测 · Banner 服务识别 · 风险分级可视化' },
   { key: 'scan', group: '诊断检测', label: '主机发现', icon: '⌕', desc: 'Ping/TCP/混合探测 · MAC 与厂商识别 · 拓扑视图 · 网络唤醒(WOL)' },

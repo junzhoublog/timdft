@@ -257,6 +257,36 @@ func (r *Registry) ObserveWithScreen(pty Pty, sessionID string, hardLimit time.D
 	return r.start(pty, sessionID, "", "", hardLimit, DefaultMaxOutput, cols, rows, true, false)
 }
 
+// seedHasNetdevPrompt 检查首屏最近几行是否出现厂商提示符（不再只依赖光标行）。
+func seedHasNetdevPrompt(seed []ScreenSeed) bool {
+	for i := len(seed) - 1; i >= 0 && i >= len(seed)-3; i-- {
+		if isNetdevPromptLine(seed[i].Line) {
+			return true
+		}
+	}
+	return false
+}
+
+// seedHasPosixPrompt 仅当首屏出现明确的 POSIX/Windows 提示符时才允许 echo 回执。
+func seedHasPosixPrompt(seed []ScreenSeed) bool {
+	for i := len(seed) - 1; i >= 0 && i >= len(seed)-3; i-- {
+		l := strings.TrimSpace(seed[i].Line)
+		if l == "" {
+			continue
+		}
+		if strings.HasPrefix(l, "PS ") || strings.HasSuffix(l, "$") {
+			return true
+		}
+		if strings.Contains(l, "@") && strings.ContainsAny(l, "#$") {
+			return true // user@host:~# 形式
+		}
+		if strings.Contains(l, ":\\") && strings.HasSuffix(l, ">") {
+			return true // C:\...\u003e 形式
+		}
+	}
+	return false
+}
+
 func (r *Registry) start(pty Pty, sessionID, command, newline string, hardLimit time.Duration, maxOutput int, cols, rows int, observe, armed bool, seed ...ScreenSeed) (*Job, error) {
 	if hardLimit <= 0 {
 		hardLimit = DefaultHardLimit
@@ -317,18 +347,25 @@ func (r *Registry) start(pty Pty, sessionID, command, newline string, hardLimit 
 				// cursor-line vendor prompt plus a quiet window, and long
 				// output is paginated automatically.
 				job.netdev = newNetdevTracker(r.now())
-			} else if len(seed) > 0 && isNetdevPromptLine(seed[0].Line) {
+			} else if seedHasNetdevPrompt(seed) {
 				// Any other transport (SSH to a vendor CLI, …) whose login
 				// prompt is a network-device prompt: same treatment. SSH
 				// sessions to Linux hosts carry a shell name and never reach
 				// this branch; their prompts (user@host:~$ …) are not vendor
 				// prompts.
 				job.netdev = newNetdevTracker(r.now())
-			} else if wrapped, scanner, supported := CompletionCommand(command, "", "", job.ID, newline); supported {
-				// Unchanged upstream fallback for shells the session layer
-				// could not identify: bare-echo acknowledgement markers.
-				wireCommand = wrapped
-				job.completion = scanner
+			} else if seedHasPosixPrompt(seed) {
+				// 仅明确的 POSIX/Windows 提示符保留上游裸 echo 回执行为。
+				if wrapped, scanner, supported := CompletionCommand(command, "", "", job.ID, newline); supported {
+					wireCommand = wrapped
+					job.completion = scanner
+				}
+			} else {
+				// 首屏未就绪或提示符未识别的会话，不再追加裸 echo __UT_ 回执：
+				// 厂商 CLI（华为/H3C/OLT 等）会报「Too many parameters / 无法识别」。
+				// 宁可放弃 exit code，也不向未知设备写入无法识别的标记，
+				// 完成判定统一走「提示符 + 静默窗口」。
+				job.netdev = newNetdevTracker(r.now())
 			}
 		}
 	}

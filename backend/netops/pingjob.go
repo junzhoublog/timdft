@@ -96,7 +96,11 @@ func (s *Service) PingStop(id string) {
 
 func (j *pingJob) run(target string, count, intervalMs, timeoutMs, sizeBytes, tcpPort int) {
 	start := time.Now()
-	j.logf("开始 Ping %s  次数=%d  包大小=%dB  超时=%dms", target, count, sizeBytes, timeoutMs)
+	if tcpPort > 0 {
+		j.logf("开始 TCP Ping %s:%d  次数=%d  间隔=%dms  超时=%dms", target, tcpPort, count, intervalMs, timeoutMs)
+	} else {
+		j.logf("开始 Ping %s  次数=%d  包大小=%dB  超时=%dms", target, count, sizeBytes, timeoutMs)
+	}
 	to := time.Duration(timeoutMs) * time.Millisecond
 	var lastRTT float64
 	var jitterSum float64
@@ -156,7 +160,13 @@ func (j *pingJob) run(target string, count, intervalMs, timeoutMs, sizeBytes, tc
 		j.state.LossPct = 100 * float64(j.state.Sent-j.state.Received) / float64(j.state.Sent)
 		j.state.ElapsedMs = time.Since(start).Milliseconds()
 		j.mu.Unlock()
-		if ok {
+		if tcpPort > 0 {
+			if ok {
+				j.logf("TCP 连接 %s:%d 成功 (#%d) 时间=%dms", target, tcpPort, i, rtt)
+			} else {
+				j.logf("TCP 连接 %s:%d 失败/超时 (#%d)", target, tcpPort, i)
+			}
+		} else if ok {
 			j.logf("来自 %s 的回复: 字节=%d 时间=%dms", target, sizeBytes, rtt)
 		} else {
 			j.logf("请求超时 (#%d)", i)

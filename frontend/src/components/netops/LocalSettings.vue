@@ -61,8 +61,9 @@
       </div>
     </div>
 
-    <!-- 明细表：IP / DNS -->
-    <template v-if="data">
+    <p class="ls-note">RDP 端口修改、Winsock / TCP-IP 重置属高风险系统写操作，本工具不提供，需要时请用系统命令自行确认执行。</p>
+
+    <!-- 明细表：IP / DNS -->    <template v-if="data">
       <div class="ls-grid">
         <section class="ls-panel">
           <div class="ls-sec">IPv4 地址</div>
@@ -109,7 +110,9 @@ const groups: { title: string; items: GroupItem[] }[] = [
     items: [
       { kind: 'tool', key: 'cmd', label: '命令提示符', tone: 'blue' },
       { kind: 'tool', key: 'ps', label: 'PowerShell', tone: 'orange' },
-      { kind: 'tool', key: 'taskmgr', label: '任务管理器', tone: 'rose' },
+      { kind: 'tool', key: 'cmd_admin', label: '管理员 CMD', tone: 'rose' },
+      { kind: 'tool', key: 'ps_admin', label: '管理员 PowerShell', tone: 'rose' },
+      { kind: 'tool', key: 'taskmgr', label: '任务管理器', tone: 'teal' },
       { kind: 'tool', key: 'calc', label: '计算器', tone: 'teal' },
     ],
   },
@@ -128,6 +131,13 @@ const groups: { title: string; items: GroupItem[] }[] = [
       { kind: 'tool', key: 'devmgmt', label: '设备管理器', tone: 'teal' },
       { kind: 'tool', key: 'services', label: '服务管理', tone: 'green' },
       { kind: 'tool', key: 'firewall', label: '高级安全防火墙', tone: 'orange' },
+      { kind: 'tool', key: 'firewallcpl', label: '防火墙控制面板', tone: 'orange' },
+      { kind: 'tool', key: 'eventvwr', label: '事件查看器', tone: 'blue' },
+      { kind: 'tool', key: 'compmgmt', label: '计算机管理', tone: 'blue' },
+      { kind: 'tool', key: 'resmon', label: '资源监视器', tone: 'teal' },
+      { kind: 'tool', key: 'perfmon', label: '性能监视器', tone: 'teal' },
+      { kind: 'tool', key: 'diskmgmt', label: '磁盘管理', tone: 'green' },
+      { kind: 'tool', key: 'control', label: '控制面板', tone: 'blue' },
     ],
   },
 ]
@@ -352,4 +362,5 @@ onMounted(() => {
 @media (prefers-reduced-motion: reduce) {
   .ls-btn, .ls-act { transition: none; }
 }
+.ls-note { margin: 0; font-size: 11px; color: var(--ls-muted, #8b9bb4); line-height: 1.5; }
 </style>

@@ -1,6 +1,8 @@
 package netops
 
 import (
+	"fmt"
+	"net"
 	"strings"
 	"testing"
 	"time"
@@ -121,6 +123,219 @@ func TestPingMultiListAndCIDR(t *testing.T) {
 	c := s.PingMulti("127.0.0.0/30", 1, 800, 32, 32)
 	if len(c) != 2 {
 		t.Fatalf("cidr /30 should expand to 2 hosts, got %d", len(c))
+	}
+}
+
+func TestPingMultiJobProgressAndStop(t *testing.T) {
+	s := &Service{}
+	id := s.StartPingMulti("127.0.0.0/30", 1, 800, 32, 4)
+	deadline := time.Now().Add(20 * time.Second)
+	var st PingMultiState
+	for {
+		st = s.PingMultiStatus(id)
+		if !st.Running {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("job did not finish: %+v", st)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if st.Total != 2 || st.Scanned != 2 || len(st.Results) != 2 {
+		t.Fatalf("unexpected totals: %+v", st)
+	}
+	if st.Alive < 1 || st.Results[0].Target != "127.0.0.1" {
+		t.Fatalf("localhost alive + IP-sorted results expected: %+v", st.Results)
+	}
+	bad := s.StartPingMulti("999.1.1.1/33", 1, 500, 32, 4)
+	if bs := s.PingMultiStatus(bad); bs.Running || bs.Error == "" {
+		t.Fatalf("invalid CIDR must surface error: %+v", bs)
+	}
+	// 停止需幂等并置 Stopped，且作业能在超时内收尾
+	id2 := s.StartPingMulti("127.0.0.0/24", 3, 800, 32, 8)
+	s.PingMultiStop(id2)
+	s.PingMultiStop(id2)
+	deadline = time.Now().Add(20 * time.Second)
+	for {
+		st2 := s.PingMultiStatus(id2)
+		if !st2.Running {
+			if !st2.Stopped {
+				t.Fatalf("stopped flag lost: %+v", st2)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("stop did not end job")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// TCP Ping：本地监听验证握手计数与日志（start_tcp_ping host/port/count/timeoutSec 对齐）
+func TestTCPPingJob(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skipf("listener unavailable: %v", err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	port := ln.Addr().(*net.TCPAddr).Port
+	s := &Service{}
+	id := s.StartPing("127.0.0.1", 2, 50, 1000, 32, port)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		st := s.PingStatus(id)
+		if !st.Running {
+			if st.Mode != "tcp" || st.Sent != 2 || st.Received != 2 || st.LossPct != 0 {
+				t.Fatalf("tcp ping should connect twice: %+v", st)
+			}
+			joined := strings.Join(st.Log, "\n")
+			if !strings.Contains(joined, "开始 TCP Ping") || !strings.Contains(joined, "TCP 连接 127.0.0.1") {
+				t.Fatalf("tcp log lines missing: %s", joined)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("tcp ping job timeout")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// 端口扫描：本地双监听验证开放识别、时延与按端口排序
+func TestPortScanJobOpenDetect(t *testing.T) {
+	listen := func() (net.Listener, int) {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Skipf("listener unavailable: %v", err)
+		}
+		go func() {
+			for {
+				c, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				c.Close()
+			}
+		}()
+		return ln, ln.Addr().(*net.TCPAddr).Port
+	}
+	ln1, p1 := listen()
+	defer ln1.Close()
+	ln2, p2 := listen()
+	defer ln2.Close()
+	lo, hi := p1, p2
+	if lo > hi {
+		lo, hi = hi, lo
+	}
+	s := &Service{}
+	// 故意逆序传入，验证快照按端口升序
+	id := s.PortScanStart("127.0.0.1", fmt.Sprintf("%d,%d", hi, lo), 4, 800)
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		st := s.PortScanStatus(id)
+		if !st.Running {
+			if st.Total != 2 || st.Scanned != 2 || st.OpenCount != 2 || len(st.Ports) != 2 {
+				t.Fatalf("expected 2 open ports: %+v", st)
+			}
+			if st.Ports[0].Port != lo || st.Ports[1].Port != hi {
+				t.Fatalf("ports not sorted: %+v", st.Ports)
+			}
+			for _, p := range st.Ports {
+				// 回环握手在 Windows 计时粒度下可能测得 0ms，只校验非负与识别字段
+				if p.Service == "" || p.Category == "" || p.LatencyMs < 0 {
+					t.Fatalf("identification/latency missing: %+v", p)
+				}
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("port scan job timeout")
+		}
+		time.Sleep(80 * time.Millisecond)
+	}
+}
+
+// 内网测速：内置 TCP 服务端 + 客户端回环打流，验证真实吞吐非零
+func TestLanSpeedLoopback(t *testing.T) {
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skipf("listener unavailable: %v", err)
+	}
+	port := probe.Addr().(*net.TCPAddr).Port
+	probe.Close()
+	s := &Service{}
+	srvID := s.LanServerStart("127.0.0.1", port, "tcp")
+	defer s.LanServerStop(srvID)
+	time.Sleep(400 * time.Millisecond)
+	if sv := s.LanServerStatus(srvID); !sv.Running {
+		t.Fatalf("server not running: %+v", sv)
+	}
+	id := s.LanSpeedStart("127.0.0.1", port, 2, 2, "down", "tcp")
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		st := s.LanSpeedStatus(id)
+		if !st.Running {
+			if st.Error != "" {
+				t.Fatalf("lan speed error: %s (logs %v)", st.Error, st.Lines)
+			}
+			if st.DownloadMbps <= 0 {
+				t.Fatalf("expected non-zero loopback throughput: %+v", st)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("lan speed job timeout")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// 会话测试：本地监听实测并发爬坡、峰值、停止原因与连接释放
+func TestSessionRampLocal(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skipf("listener unavailable: %v", err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) { time.Sleep(8 * time.Second); c.Close() }(c)
+		}
+	}()
+	s := &Service{}
+	id := s.SessionStart(ln.Addr().String(), "主服务器", 5, 4, 20, 5)
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		st := s.SessionStatus(id)
+		if !st.Running {
+			if st.Success < 20 || st.Fail > 0 {
+				t.Fatalf("expected at least 20 successful connections: %+v", st)
+			}
+			if st.StopReason != "已达最大连接" {
+				t.Fatalf("unexpected stop reason: %s", st.StopReason)
+			}
+			if st.Peak <= 0 || st.Released != st.Success {
+				t.Fatalf("peak/release mismatch: peak=%d released=%d success=%d", st.Peak, st.Released, st.Success)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("session ramp timeout")
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
 

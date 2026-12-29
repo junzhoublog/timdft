@@ -378,7 +378,7 @@ func (s *Server) Start(port int, allowRemote bool) error {
 	srv := mcp.NewServer(&mcp.Implementation{
 		Name:    "TIMDFT",
 		Version: "1.0.0",
-	}, nil)
+	}, s.serverOptions())
 	// Normalization runs inside recoverMiddleware so a panic while repairing
 	// arguments is still contained, and before the SDK validates them.
 	srv.AddReceivingMiddleware(recoverMiddleware, s.normalizeArgsMiddleware)

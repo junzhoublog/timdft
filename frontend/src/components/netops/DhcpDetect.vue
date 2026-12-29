@@ -5,12 +5,14 @@
       <span class="dh-pill" :class="riskState">{{ riskLabel }}</span>
       <span class="dh-pill" :class="adminPill.tone">{{ adminPill.text }}</span>
       <span v-if="d" class="dh-pill cyan">{{ d.servers.length }} 台服务器</span>
+      <button v-if="showElevate" type="button" class="dh-ghost" title="以管理员身份重启 TIMDFT（UAC）" @click="elevate">以管理员身份重启</button>
       <button type="button" class="dh-ghost" :disabled="loading" @click="refresh">刷新</button>
       <button type="button" class="dh-ghost" :disabled="!result" @click="exportReport">导出</button>
       <button type="button" class="dh-run" :disabled="loading" @click="run">{{ loading ? '检测中…' : '开始检测' }}</button>
     </Teleport>
 
     <!-- 权限/抓包说明（信息提示，非操作） -->
+    <div v-if="elevated" class="dh-notice warn"><b>已请求以管理员身份重启</b><span>UAC 通过后请关闭当前实例，使用新启动的管理员实例。</span></div>
     <div class="dh-notice" :class="{ warn: blocked, ok: d && !d.bad && d.offers.length }">
       <b>{{ blocked ? '本次未能绑定 UDP 68' : 'DHCP 探测说明' }}</b>
       <span>Windows 绑定 UDP 68 才能收 Offer，普通权限会报 10013；未提权时依赖 Npcap 抓包。指定网卡广播 Discover，多台服务器即告警。</span>
@@ -30,7 +32,7 @@
       <div class="dh-msg">
         <p v-if="error" class="dh-err">{{ error }}</p>
         <p v-else-if="loading" class="dh-ok">发送 Discover，等待 Offer…</p>
-        <p v-else class="dh-hint">选择真实业务网卡后开始检测；若出现多台服务器，请核实是否存在私接 DHCP。</p>
+        <p v-else class="dh-hint">共 {{ ifaces.length }} 个地址可选（含虚拟/VPN/未连接）。选真实业务网卡；若出现多台服务器，请核实是否存在私接 DHCP。</p>
       </div>
     </div>
 
@@ -121,8 +123,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { NetopsPSRun, NetopsLocalSettings } from '../../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { NetopsPSRun, NetopsPSStart, NetopsPSStatus, NetopsPSStop, NetopsLocalSettings, ElevateSelf } from '../../../bindings/github.com/junzhoublog/timdft/app'
 import { parseDhcp } from './parse'
 import { downloadText, stamp } from './export'
 
@@ -153,20 +155,80 @@ const adminPill = computed(() => {
 })
 
 const parseJson = (s: string) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : v ? [v] : [] } catch { return [] } }
+const VIRTUAL_RE = /(vpn|tap|tun|virtual|vmware|virtualbox|hyper-v|loopback|zerotier|tailscale|wireguard|ppp|bluetooth|蓝牙|虚拟|sangfor|atrust)/i
+const WIRELESS_RE = /(wi-?fi|wlan|wireless|无线)/i
 async function refresh() {
   try {
     const s = await NetopsLocalSettings()
     const ad = parseJson(s.adapters)
     const ip = parseJson(s.ip)
-    const up = ad.filter((a: any) => a.Status === 'Up')
-    ifaces.value = (up.length ? up : ad).map((a: any) => {
+    // 与参考一致：全部地址可选（含虚拟/VPN/未连接），物理已连接网卡排在前面
+    const rows = ad.map((a: any) => {
       const r = ip.find((x: any) => x.InterfaceAlias === a.Name)
-      return { name: a.Name, label: r ? `${a.Name} (${r.IPAddress})` : a.Name }
-    })
+      const desc = String(a.InterfaceDescription || '')
+      const name = String(a.Name || '')
+      return { name, ip: r?.IPAddress || '', up: a.Status === 'Up', virt: VIRTUAL_RE.test(desc) || VIRTUAL_RE.test(name), wifi: WIRELESS_RE.test(desc) || WIRELESS_RE.test(name) }
+    }).filter((a: any) => a.name)
+    rows.sort((a: any, b: any) => Number(a.virt) - Number(b.virt) || Number(b.up) - Number(a.up) || Number(!!b.ip) - Number(!!a.ip))
+    ifaces.value = rows.map((a: any) => ({
+      name: a.name,
+      label: `${a.virt ? '[虚拟]' : a.wifi ? '[无线]' : '[有线]'} ${a.name}${a.ip ? ` (${a.ip})` : ''}${a.up ? '' : ' · 未连接'}`,
+    }))
     if (!iface.value && ifaces.value.length) iface.value = ifaces.value[0].name
   } catch { /* 网卡列表不可用时保留自动模式 */ }
   try { env.value = await NetopsPSRun('check', '', '') } catch { /* 环境检测失败不阻塞检测 */ }
 }
+
+// 参考「以管理员身份重启」：UDP 68 绑定需要管理员，复用 F27 ElevateSelf
+const showElevate = computed(() => env.value?.kv?.admin === 'False')
+const elevated = ref(false)
+async function elevate() {
+  try { await ElevateSelf(); elevated.value = true } catch (e: any) { error.value = e?.message || String(e) }
+}
+
+// 异步检测作业（对应 start_dhcp_detect），轮询而非阻塞等待
+const jobId = ref('')
+let pollTimer: ReturnType<typeof setInterval> | null = null
+async function poll() {
+  if (!jobId.value) return
+  try {
+    const st = await NetopsPSStatus(jobId.value)
+    if (!st.done) return
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    result.value = st.result
+    if (st.result?.error) error.value = st.result.error
+    loading.value = false
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+    loading.value = false
+  }
+}
+async function run() {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  result.value = null
+  elevated.value = false
+  elapsed.value = 0
+  const t0 = Date.now()
+  try {
+    const name = iface.value.trim().replace(/"/g, '')
+    const seconds = Math.max(2, Math.min(60, wait.value || 8))
+    const extra = `-Wait ${seconds}` + (name ? ` -Iface "${name}"` : '')
+    jobId.value = await NetopsPSStart('dhcp', '', extra)
+    // 同一计时器驱动耗时显示与状态轮询
+    pollTimer = setInterval(() => { elapsed.value = Math.round((Date.now() - t0) / 100) / 10; poll() }, 1000)
+    await poll()
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    loading.value = false
+  }
+}
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  if (jobId.value) NetopsPSStop(jobId.value).catch(() => {})
+})
 onMounted(refresh)
 
 const serverCounts = computed(() => {
@@ -195,27 +257,6 @@ const leaseBars = computed(() => {
   return list.map(l => ({ label: l.server.split('.').slice(-1)[0], hours: l.hours, h: Math.max(2, Math.round(70 * l.hours / max)) }))
 })
 
-async function run() {
-  loading.value = true
-  error.value = ''
-  result.value = null
-  elapsed.value = 0
-  const t0 = Date.now()
-  try {
-    const name = iface.value.trim().replace(/"/g, '')
-    const seconds = Math.max(2, Math.min(60, wait.value || 8))
-    const extra = `-Wait ${seconds}` + (name ? ` -Iface "${name}"` : '')
-    const r = await NetopsPSRun('dhcp', '', extra)
-    result.value = r
-    if (r.error) error.value = r.error
-  } catch (e: any) {
-    error.value = e?.message || String(e)
-  } finally {
-    elapsed.value = Math.round((Date.now() - t0) / 100) / 10
-    loading.value = false
-  }
-}
-
 function exportReport() {
   if (!d.value) return
   const rows = d.value.offers.map(o => `${o.serverId || o.from}\t${o.offeredIp}\t${o.mask}\t${o.gateway}\t${o.dns}\t${o.lease}`).join('\n')
@@ -232,7 +273,7 @@ function exportReport() {
   --mono: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, monospace;
   display: flex; flex-direction: column; gap: 10px; color: var(--text); font-size: 13px;
 }
-:global(:root[data-theme="light"]) .dh {
+:root[data-theme='light'] .dh {
   --panel: #ffffff; --panel2: #f8fafc; --line: rgba(15, 23, 42, .1); --line-soft: rgba(15, 23, 42, .06);
   --text: #0f172a; --muted: #64748b; --teal: #0d9488; --teal-dim: rgba(13, 148, 136, .12);
   --blue: #0284c7; --amber: #d97706; --orange: #ea580c; --rose: #e11d48; --green: #059669;

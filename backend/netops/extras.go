@@ -170,15 +170,29 @@ func (s *Service) NetAction(action string) KV {
 
 // OpenSystemTool opens a whitelisted Windows management console.
 func (s *Service) OpenSystemTool(name string) error {
+	// 管理员变体：经 UAC 以管理员身份启动（只打开控制台，不执行配置写操作）
+	switch name {
+	case "cmd_admin":
+		return exec.Command("powershell", "-NoProfile", "-Command", "Start-Process cmd.exe -Verb RunAs").Start()
+	case "ps_admin":
+		return exec.Command("powershell", "-NoProfile", "-Command", "Start-Process powershell.exe -Verb RunAs").Start()
+	}
 	allowed := map[string]string{
-		"ncpa":     "ncpa.cpl",
-		"cmd":      "cmd.exe",
-		"ps":       "powershell.exe",
-		"devmgmt":  "devmgmt.msc",
-		"services": "services.msc",
-		"firewall": "wf.msc",
-		"taskmgr":  "taskmgr.exe",
-		"calc":     "calc.exe",
+		"ncpa":        "ncpa.cpl",
+		"cmd":         "cmd.exe",
+		"ps":          "powershell.exe",
+		"devmgmt":     "devmgmt.msc",
+		"services":    "services.msc",
+		"firewall":    "wf.msc",
+		"firewallcpl": "firewall.cpl",
+		"taskmgr":     "taskmgr.exe",
+		"calc":        "calc.exe",
+		"eventvwr":    "eventvwr.msc",
+		"compmgmt":    "compmgmt.msc",
+		"resmon":      "resmon.exe",
+		"perfmon":     "perfmon.exe",
+		"diskmgmt":    "diskmgmt.msc",
+		"control":     "control.exe",
 	}
 	exe, ok := allowed[name]
 	if !ok {

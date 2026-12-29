@@ -140,6 +140,16 @@
             <div class="fw-tip">{{ t('firewall.portHint') }} · {{ t('firewall.editHint') }}</div>
           </div>
 
+          <!-- ── 规则工具条：搜索 / 仅工具箱规则 / 快捷模板 ── -->
+          <div class="fw-tools srf">
+            <el-input v-model="ruleSearch" size="small" class="fw-search" placeholder="搜索规则名或端口 / 协议" clearable />
+            <el-checkbox v-model="toolboxOnly" size="small">仅工具箱规则</el-checkbox>
+            <span class="fw-templates">
+              <span class="fw-tpl-lab">快捷模板：</span>
+              <el-button v-for="t in quickTemplates" :key="t.label" size="small" class="flat-btn" @click="applyTemplate(t)">{{ t.label }}</el-button>
+            </span>
+          </div>
+
           <!-- ── Rules list ── -->
           <div class="fw-rules srf">
             <div class="fw-rules-head">
@@ -151,7 +161,7 @@
               <span v-if="hasUnsavedChanges" class="pill p-pending"><i class="pill-dot" />{{ t('firewall.unsaved') }}</span>
               <span v-else-if="needsApply" class="pill p-pending"><i class="pill-dot" />{{ t('firewall.savedNotApplied') }}</span>
             </div>
-            <el-table :data="rules" v-loading="loading" size="small" empty-text="" class="fw-table" height="100%">
+            <el-table :data="filteredRules" v-loading="loading" size="small" empty-text="" class="fw-table" height="100%">
               <template #empty>
                 <div class="fw-table-empty">
                   <el-icon class="empty-ic"><Inbox /></el-icon>
@@ -252,6 +262,32 @@ const remoteConnections = computed(() => connectionStore.connections.filter(c =>
 const selectedRemoteConn = ref('')
 const status = ref<any>(null)
 const rules = ref<any[]>([])
+/* 规则搜索 / 仅工具箱规则 / 快捷模板（对齐参考防火墙页） */
+const ruleSearch = ref('')
+const toolboxOnly = ref(false)
+const toolboxKeys = ref<Set<string>>(new Set())
+const quickTemplates = [
+  { label: 'RDP 3389', protocol: 'tcp', port: '3389' },
+  { label: 'HTTP 80', protocol: 'tcp', port: '80' },
+  { label: 'HTTPS 443', protocol: 'tcp', port: '443' },
+  { label: 'DNS 53', protocol: 'udp', port: '53' },
+  { label: 'TFTP 69', protocol: 'udp', port: '69' },
+  { label: 'Syslog 514', protocol: 'udp', port: '514' },
+]
+const filteredRules = computed(() => {
+  const kw = ruleSearch.value.trim().toLowerCase()
+  return rules.value.filter(r => {
+    if (toolboxOnly.value && !toolboxKeys.value.has(ruleKey(r))) return false
+    if (!kw) return true
+    return `${r.port} ${r.protocol} ${r.source || ''}`.toLowerCase().includes(kw)
+  })
+})
+function applyTemplate(t: any) {
+  formPort.value.action = 'allow'
+  formPort.value.protocol = t.protocol
+  formPort.value.port = t.port
+  formPort.value.source = ''
+}
 const savedRules = ref<any[]>([])
 const needsApply = ref(false)
 const loading = ref(false)
@@ -470,6 +506,7 @@ function addRule() {
   if (formPort.value.action === 'allow') {
     if (!rules.value.some(item => ruleKey(item) === ruleKey(rule))) {
       rules.value.push(rule)
+      toolboxKeys.value.add(ruleKey(rule))
     }
   } else {
     rules.value = rules.value.filter(item => !(
@@ -1023,4 +1060,8 @@ onUnmounted(() => {
     transition-duration: 0.01ms !important;
   }
 }
+.fw-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.fw-search { max-width: 240px; }
+.fw-templates { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fw-tpl-lab { font-size: 12px; color: var(--fw-muted, #8b9bb4); }
 </style>

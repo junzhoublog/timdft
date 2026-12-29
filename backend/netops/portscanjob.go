@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -229,6 +230,8 @@ func (s *Service) PortScanStatus(id string) PortScanState {
 	st := j.st
 	st.Ports = append([]PortInfo{}, j.st.Ports...)
 	st.Lines = append([]string{}, j.st.Lines...)
+	// 开放端口按端口号排序，避免并发完成顺序导致卡片墙来回跳动
+	sort.SliceStable(st.Ports, func(a, b int) bool { return st.Ports[a].Port < st.Ports[b].Port })
 	return st
 }
 

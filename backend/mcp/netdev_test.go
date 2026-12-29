@@ -151,6 +151,31 @@ func TestStartUsesNetdevForVendorPromptSeed(t *testing.T) {
 	r.Interrupt(job2.ID)
 }
 
+// 未知首屏（无种子）与 OLT 提示符都必须走无回执的 netdev 判定。
+func TestStartUnknownSeedUsesNetdev(t *testing.T) {
+	base := time.Now()
+	r := NewRegistry()
+	r.now = func() time.Time { return base }
+	job, err := r.StartWithScreen(&seedPty{}, "s-unknown", "display version", "\n", time.Minute, DefaultMaxOutput, 120, 30)
+	if err != nil {
+		t.Fatalf("start failed: %v", err)
+	}
+	if job.netdev == nil || job.completion != nil {
+		t.Fatal("empty seed must use netdev tracker without echo scanner")
+	}
+	r.Interrupt(job.ID)
+
+	job2, err := r.StartWithScreen(&seedPty{}, "s-olt", "display version", "\n", time.Minute, DefaultMaxOutput, 120, 30,
+		ScreenSeed{Line: "BZ-BZ-HCheng-OLT.HWMA5680T-01#", X: 32, Y: 29})
+	if err != nil {
+		t.Fatalf("start failed: %v", err)
+	}
+	if job2.netdev == nil || job2.completion != nil {
+		t.Fatal("Huawei OLT prompt must use netdev tracker (no __UT_ echo)")
+	}
+	r.Interrupt(job2.ID)
+}
+
 func TestNetdevTrackerIdleAndPageGap(t *testing.T) {
 	base := time.Now()
 	tr := newNetdevTracker(base)

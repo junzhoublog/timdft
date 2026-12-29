@@ -187,7 +187,7 @@ export function parseWifi(r: PSResult | null) {
 }
 
 // ---------- 摄像头扫描 ----------
-export type Camera = { ip: string; name: string; brand: string; ports: string; online: boolean; method: string; hardware: string; xaddr: string; httpServer: string; rtspServer: string }
+export type Camera = { ip: string; name: string; brand: string; ports: string; online: boolean; method: string; hardware: string; xaddr: string; httpServer: string; rtspServer: string; httpAuth: string; rtspAuth: string }
 export function parseCamera(r: PSResult | null) {
   const ls = rawLines(r)
   const map = new Map<string, Camera>()
@@ -196,7 +196,7 @@ export function parseCamera(r: PSResult | null) {
       const ip = field(l, 'ip')
       map.set(ip, {
         ip, name: field(l, 'name'), brand: 'ONVIF', ports: '', online: true, method: 'ONVIF 组播',
-        hardware: field(l, 'hardware'), xaddr: field(l, 'xaddr'), httpServer: '', rtspServer: '',
+        hardware: field(l, 'hardware'), xaddr: field(l, 'xaddr'), httpServer: '', rtspServer: '', httpAuth: '', rtspAuth: '',
       })
     } else if (/candidate ip=/.test(l)) {
       const ip = field(l, 'ip')
@@ -208,6 +208,8 @@ export function parseCamera(r: PSResult | null) {
         ports, online: true, method: '端口+指纹', hardware: prev?.hardware || '', xaddr: prev?.xaddr || '',
         httpServer: (l.match(/http_server='([^']*)'/) || [])[1] || '',
         rtspServer: (l.match(/rtsp_server='([^']*)'/) || [])[1] || '',
+        httpAuth: (l.match(/http_auth='([^']*)'/) || [])[1] || '',
+        rtspAuth: (l.match(/rtsp_auth='([^']*)'/) || [])[1] || '',
       })
     }
   }

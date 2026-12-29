@@ -8,7 +8,7 @@ import (
 
 // netdevDangerVerbs are single-token destructive commands (whole-token
 // match on the first word, plus unique-prefix abbreviation guard).
-var netdevDangerVerbs = []string{"reboot", "reload", "factory-reset", "format"}
+var netdevDangerVerbs = []string{"reboot", "reload", "factory-reset", "format", "halt", "poweroff", "erase", "upgrade"}
 
 // netdevResetDangerSubs are the destructive reset subcommands. H3C/Huawei
 // accept unique-prefix abbreviations ("reset sav" = reset saved-
@@ -22,13 +22,20 @@ var netdevDangerPhrases = []string{
 	"reset saved-configuration",
 	"reset current-configuration",
 	"reset recycle-bin",
+	"reset factory-configuration",
 	"erase startup-config",
 	"erase nvram:",
 	"erase flash:",
+	"erase config",
 	"restore factory-configuration",
 	"delete /unreserved",
 	"delete /force",
 	"delete flash:",
+	"delete startup-config",
+	"delete config.text",
+	"write erase",
+	"clear logging",
+	"clear config",
 }
 
 func isResetAbbrevDanger(low string) bool {
@@ -96,6 +103,7 @@ var netdevWriteVerbs = []string{
 	"hwtacacs", "qos", "mpls", "info-center", "ip", "ipv6",
 	"undo", "no", "apply", "commit",
 	"copy", "move", "rename", "mkdir", "rmdir", "delete",
+	"write", "clear", "ssh", "stelnet", "telnet", "dns", "route", "route-static", "eth-trunk", "irf", "boot", "bootrom",
 }
 
 // netdevReadVerbs are read-only command heads. They exist to detect an

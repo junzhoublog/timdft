@@ -283,6 +283,12 @@ func (s *SSHSession) ForegroundShell() string {
 	return strings.TrimSuffix(strings.ToLower(shellBasename(shell)), ".exe")
 }
 
+// NetdevConsole SSH 未识别到登录 shell 时按厂商控制台处理（OLT/交换机/防火墙），
+// 与串口/Telnet 一致走无回执完成判定；已识别 bash/pwsh/cmd 的会话不受影响。
+func (s *SSHSession) NetdevConsole() bool {
+	return s.ForegroundShell() == ""
+}
+
 func shouldPromptForSSHPassword(config ConnectionConfig) bool {
 	if config.Password != "" {
 		return false

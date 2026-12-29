@@ -132,7 +132,7 @@
 
     <!-- Terminal suggestions popup -->
     <TerminalSuggestion
-      :visible="suggestions.state.value.visible"
+      :visible="suggestionPopupVisible"
       :items="suggestions.state.value.items"
       :selected-index="suggestions.state.value.selectedIndex"
       :cursor-x="terminalInput?.cursorPixelPos.value.x ?? 0"
@@ -327,6 +327,11 @@ const dragOver = ref(false)
 let dragEnterCount = 0
 
 const suggestions = useSuggestions()
+/* 建议弹窗开关：只控制下拉列表，行内灰字由 inlineHint 独立控制（并列关系，非包含） */
+const suggestionPopupEnabled = computed(() => settingsStore.settings.terminal.suggestionPopup ?? true)
+const suggestionPopupVisible = computed(() => suggestionPopupEnabled.value && suggestions.state.value.visible)
+const isSuggestionVisible = () => suggestionPopupEnabled.value && suggestions.isVisible()
+watch(suggestionPopupEnabled, v => { if (!v) suggestions.close() })
 let terminalInput: ReturnType<typeof useTerminalInput> | null = null
 let terminal: Terminal | null = null
 let ghostText: GhostText | null = null
@@ -360,6 +365,7 @@ let savedViewportY: number | null = null
 let savedBaseY: number | null = null
 let unsubscribe: (() => void) | null = null
 let statusUnsubscribe: (() => void) | null = null
+let unsubHistoryCleared: (() => void) | null = null
 let onDocumentMouseDown: ((e: MouseEvent) => void) | null = null
 let onTerminalAuxClick: ((e: MouseEvent) => void) | null = null
 let onOpenSearch: ((e: Event) => void) | null = null
@@ -1235,7 +1241,7 @@ function handleTerminalKey(e: KeyboardEvent): boolean {
   }
 
   // Suggestion navigation (only on keydown, ignore keyup)
-  if (suggestions.isVisible() && e.type === 'keydown') {
+  if (isSuggestionVisible() && e.type === 'keydown') {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
       suggestions.selectNext()
@@ -1636,7 +1642,7 @@ onMounted(() => {
         }
 
         // When suggestions are visible, intercept certain keys synchronously
-        if (suggestions.isVisible()) {
+        if (isSuggestionVisible()) {
           if (data === '\t') {
             const selected = suggestions.getSelectedItem()
             if (selected) {
@@ -1668,7 +1674,7 @@ onMounted(() => {
         }
 
         // Defer suggestion update/close so SessionWrite is not blocked
-        const wasVisible = suggestions.isVisible()
+        const wasVisible = isSuggestionVisible()
         setTimeout(() => {
           if (!terminalInput) return
           const smartOn = settingsStore.settings.terminal.smartCompletion ?? true
@@ -1757,7 +1763,7 @@ onMounted(() => {
 
   // Close suggestion popup when clicking outside
   onDocumentMouseDown = (event: MouseEvent) => {
-    if (!suggestions.isVisible()) return
+    if (!isSuggestionVisible()) return
     const baseTerminalEl = terminalRef.value?.closest('.base-terminal')
     const popupEl = baseTerminalEl?.querySelector('.terminal-suggestion-popup')
     if (popupEl) popupEl.setAttribute('title', '↑↓ 选择 · Tab/Enter 采纳 · End/→ 接受行内提示 · Esc 关闭')
@@ -1793,7 +1799,7 @@ onMounted(() => {
   document.addEventListener('auxclick', onTerminalAuxClick)
 
   // 历史清空：设置页清空磁盘后，终端从磁盘重读为空（R3）。
-  const unsubHistoryCleared = Events.On('terminal:history-cleared', () => { void suggestions.loadHistory() })
+  unsubHistoryCleared = Events.On('terminal:history-cleared', () => { void suggestions.loadHistory() })
 
   // Session data
   unsubscribe =Events.On('session:data', (ev) => { const payload: { id: string; data: string } = ev.data;

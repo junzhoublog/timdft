@@ -15,6 +15,39 @@
 
     <!-- 参数卡 -->
     <div class="pt-ctrl card">
+      <!-- 网段 Ping：网卡 + 网段 + 超时(秒) + 包数 + 并发（对齐参考程序 start_segment_ping 参数） -->
+      <div v-if="tab === 'subnet'" class="row">
+        <label for="pt-iface">网卡</label>
+        <select id="pt-iface" v-model="iface" class="inp iface" :disabled="loading2" @change="applyIface">
+          <option v-if="!ifaces.length" value="">未取到网卡，可手填网段</option>
+          <option v-for="a in ifaces" :key="a.name" :value="a.name">{{ a.label }}</option>
+        </select>
+        <button class="btn ghost" :disabled="loading2" @click="loadAdapters">刷新</button>
+        <label for="pt-subnet">网段</label>
+        <input
+          id="pt-subnet"
+          v-model="target"
+          class="inp grow"
+          placeholder="192.168.1.0/24"
+          :disabled="loading2"
+          spellcheck="false"
+          @keyup.enter="start"
+        />
+        <label for="pt-timeout-sec">超时</label>
+        <input id="pt-timeout-sec" v-model.number="timeoutSec" type="number" min="1" max="10" class="inp num" :disabled="loading2" />
+        <span class="unit">秒</span>
+        <label for="pt-packets">包数</label>
+        <input id="pt-packets" v-model.number="packets" type="number" min="1" max="100" class="inp num" :disabled="loading2" />
+        <label for="pt-threads">并发</label>
+        <input id="pt-threads" v-model.number="threads" type="number" min="1" max="256" class="inp num" :disabled="loading2" />
+        <div class="actions">
+          <button class="btn ghost" @click="exportCsv">导出</button>
+          <button v-if="!loading2" class="btn" @click="start">开始扫描</button>
+          <button v-else class="btn danger" @click="stop">停止</button>
+        </div>
+      </div>
+
+      <template v-else>
       <div class="row">
         <label for="pt-target">目标</label>
         <textarea
@@ -38,14 +71,19 @@
         <template v-if="tab === 'tcp'">
           <label for="pt-port">端口</label>
           <input id="pt-port" v-model.number="tcpPort" type="number" min="1" max="65535" class="inp num" :disabled="st.running" />
+          <label for="pt-tcp-count">次数</label>
+          <input id="pt-tcp-count" v-model.number="tcpCount" type="number" min="1" max="1000" class="inp num" :disabled="st.running" />
+          <label for="pt-tcp-timeout">超时</label>
+          <input id="pt-tcp-timeout" v-model.number="tcpTimeoutSec" type="number" min="1" max="30" class="inp num" :disabled="st.running" />
+          <span class="unit">秒</span>
         </template>
-        <template v-if="tab !== 'tcp'">
+        <template v-else>
           <label for="pt-count">次数</label>
           <input id="pt-count" v-model.number="count" type="number" min="1" max="100" class="inp num" :disabled="tab === 'cont' || st.running || loading2" />
+          <label for="pt-timeout">超时</label>
+          <input id="pt-timeout" v-model.number="timeout" type="number" min="100" class="inp num" :disabled="st.running || loading2" />
+          <span class="unit">ms</span>
         </template>
-        <label for="pt-timeout">超时</label>
-        <input id="pt-timeout" v-model.number="timeout" type="number" min="100" class="inp num" :disabled="st.running || loading2" />
-        <span class="unit">ms</span>
         <template v-if="isMulti">
           <label for="pt-conc">并发</label>
           <input id="pt-conc" v-model.number="concurrency" type="number" min="1" max="256" class="inp num" :disabled="loading2" />
@@ -73,11 +111,19 @@
           <span class="unit">ms</span>
         </template>
         <span class="spacer"></span>
-        <button v-for="q in quick" :key="q.ip" class="chip" :disabled="st.running || loading2" @click="target = q.ip">{{ q.label }}</button>
+        <template v-if="tab === 'tcp'">
+          <button v-for="p in tcpPorts" :key="p" class="chip" :class="{ on: tcpPort === p }" :disabled="st.running" @click="tcpPort = p">{{ p }}</button>
+        </template>
+        <template v-else>
+          <button v-for="q in quick" :key="q.ip" class="chip" :disabled="st.running || loading2" @click="target = q.ip">{{ q.label }}</button>
+        </template>
       </div>
+      </template>
 
       <p v-if="error" class="err" role="alert">{{ error }}</p>
-      <p v-if="isMulti" class="hint">{{ multiHint }}</p>
+      <p v-if="tab === 'subnet'" class="hint">下拉包含 VPN/虚拟网卡（排在物理网卡之后），扫描前请确认网段；每主机包数 1-3 可提高丢包链路的检出率</p>
+      <p v-if="tab === 'subnet' && loading2" class="hint">扫描中 {{ multiResults.length }}/{{ multiTotal }} · 当前 {{ currentTarget || '—' }}</p>
+      <p v-else-if="isMulti" class="hint">{{ multiHint }}</p>
       <p v-if="statusNote" class="hint">{{ statusNote }}</p>
     </div>
 
@@ -182,9 +228,9 @@
 
     <!-- 批量 / 网段：多主机结果 -->
     <template v-else>
-      <div v-if="loading2 && !pendingHosts.length" class="state-loading"><span class="spinner"></span>扫描中…</div>
+      <div v-if="tab === 'batch' && loading2 && !pendingHosts.length" class="state-loading"><span class="spinner"></span>扫描中…</div>
       <div v-else-if="hostMap.length" class="pt-multi">
-        <template v-if="multiResults.length">
+        <template v-if="tab === 'subnet' || multiResults.length">
         <div class="metrics">
           <div v-for="k in multiKpis" :key="k.label" class="metric">
             <span>{{ k.label }}</span>
@@ -193,10 +239,10 @@
         </div>
         </template>
 
-        <div v-if="tab !== 'subnet' || multiResults.length" class="card grid-card">
+        <div class="card grid-card" :class="{ subnet: tab === 'subnet' }">
           <div class="sec-row">
             <div class="sec">主机地图 · 1–255</div>
-            <div class="legend"><i class="lg green"></i>在线 <i class="lg rose"></i>离线 <i class="lg gray"></i>待测/跳过 · 点击查看详情</div>
+            <div class="legend"><i class="lg green"></i>绿=在线 <i class="lg rose"></i>红=离线 <i class="lg gray"></i>灰=待测/跳过 · 点击查看详情</div>
             <div v-if="selHost" class="cell-detail">{{ selHost }} · {{ selHostInfo }}</div>
           </div>
           <div class="grid-255">
@@ -205,8 +251,8 @@
               :key="h.ip"
               class="cell"
               :class="[h.pending ? 'pending' : h.alive ? 'alive' : 'dead', { sel: selHost === h.ip }]"
-              :title="h.ip + ' · ' + (h.pending ? '待测' : h.alive ? h.avg + ' ms' : '离线')"
-              :aria-label="h.ip + (h.pending ? ' 待测' : h.alive ? ' 在线' : ' 离线')"
+              :title="cellTitle(h)"
+              :aria-label="h.ip + (h.pending ? ' 待测/跳过' : h.alive ? ' 在线' : ' 离线')"
               @click="selHost = h.ip"
             >{{ h.n }}</button>
           </div>
@@ -263,8 +309,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onUnmounted, ref, type PropType } from 'vue'
-import { NetopsPingStart, NetopsPingStatus, NetopsPingStop, NetopsPingMulti } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { computed, defineComponent, h, onUnmounted, ref, watch, type PropType } from 'vue'
+import { NetopsPingStart, NetopsPingStatus, NetopsPingStop, NetopsPingMulti, NetopsPingMultiStart, NetopsPingMultiStatus, NetopsPingMultiStop, NetopsLocalSettings } from '../../bindings/github.com/junzhoublog/timdft/app'
 
 interface Sample { seq: number; rttMs: number; ok: boolean }
 interface PingState {
@@ -447,6 +493,21 @@ const concurrency = ref(32)
 const timeout = ref(3000)
 const size = ref(32)
 const tcpPort = ref(443)
+/* TCP Ping 专用参数（对齐 start_tcp_ping：host / port / count / timeoutSec） */
+const tcpCount = ref(10)
+const tcpTimeoutSec = ref(3)
+const tcpPorts = [80, 443, 22, 3389, 3306, 6379]
+/* 网段 Ping 专用参数（对齐参考 start_segment_ping：network / timeoutSec / packets / threads） */
+const timeoutSec = ref(2)
+const packets = ref(1)
+const threads = ref(50)
+interface Iface { name: string; label: string; ip: string }
+const ifaces = ref<Iface[]>([])
+const iface = ref('')
+const currentTarget = ref('')
+const multiJobId = ref('')
+const multiTotal = ref(0)
+let multiTimer: ReturnType<typeof setInterval> | null = null
 const jobId = ref('')
 const multiResults = ref<HostSummary[]>([])
 const st = ref<PingState>(emptyState())
@@ -560,14 +621,24 @@ const onlineCount = computed(() => multiResults.value.filter(r => r.alive).lengt
 const onlinePct = computed(() => multiResults.value.length ? 100 * onlineCount.value / multiResults.value.length : 0)
 const multiKpis = computed<Kpi[]>(() => {
   const alive = onlineCount.value
-  const total = multiResults.value.length
-  const targetDesc = tab.value === 'subnet' ? (target.value || '—') : `${total || '—'}`
+  const scanned = multiResults.value.length
+  if (tab.value === 'subnet') {
+    // 网段：目标=当前正在探测的主机，已扫=已完成主机数，在线率按已扫计算（未开始全 0）
+    return [
+      { label: '网段', value: target.value.trim() || '—' },
+      { label: '目标', value: currentTarget.value || '—' },
+      { label: '已扫', value: String(scanned) },
+      { label: '在线', value: String(alive), cls: 'ok' },
+      { label: '离线', value: String(scanned - alive), cls: scanned - alive > 0 ? 'bad' : '' },
+      { label: '在线率', value: fmt(scanned ? 100 * alive / scanned : 0, 0), unit: '%' },
+    ]
+  }
   return [
-    { label: '网段', value: targetDesc },
-    { label: '目标', value: total ? String(total) : '—' },
-    { label: '已扫', value: String(total) },
+    { label: '网段', value: scanned ? String(scanned) : '—' },
+    { label: '目标', value: scanned ? String(scanned) : '—' },
+    { label: '已扫', value: String(scanned) },
     { label: '在线', value: String(alive), cls: 'ok' },
-    { label: '离线', value: String(total - alive), cls: total - alive > 0 ? 'bad' : '' },
+    { label: '离线', value: String(scanned - alive), cls: scanned - alive > 0 ? 'bad' : '' },
     { label: '在线率', value: fmt(onlinePct.value, 0), unit: '%' },
   ]
 })
@@ -596,13 +667,85 @@ function expandCidr(c: string): string[] {
   }
   return out
 }
-const subnetPending = computed(() => (tab.value === 'subnet' ? expandCidr(target.value.trim()).map(ip => ({ n: lastOctet(ip), ip, alive: false, avg: 0, pending: true })) : []))
-const hostMap = computed(() => (multiResults.value.length
-  ? multiResults.value.map(r => ({ n: lastOctet(r.target), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs), pending: false }))
-  : tab.value === 'subnet' ? subnetPending.value : pendingHosts.value))
+// 网段主机地图：固定 1-255 格，未列入本次 CIDR 的格子保持「待测/跳过」灰态，结果按 IP 回填
+const subnetCells = computed(() => {
+  const ips = expandCidr(target.value.trim())
+  if (!ips.length) return []
+  const prefix = ips[0].split('.').slice(0, 3).join('.')
+  const candidates = new Set(ips)
+  const done = new Map(multiResults.value.map(r => [r.target, r]))
+  return Array.from({ length: 255 }, (_, i) => {
+    const n = i + 1
+    const ip = `${prefix}.${n}`
+    const r = done.get(ip)
+    return {
+      n: String(n),
+      ip,
+      alive: r?.alive || false,
+      avg: Math.round(r?.avgMs || 0),
+      pending: !r,
+      skip: !r && !candidates.has(ip),
+    }
+  })
+})
+const hostMap = computed(() => {
+  if (tab.value === 'subnet') return subnetCells.value
+  return multiResults.value.length
+    ? multiResults.value.map(r => ({ n: lastOctet(r.target), ip: r.target, alive: r.alive, avg: Math.round(r.avgMs), pending: false }))
+    : pendingHosts.value
+})
+function cellTitle(h: any) {
+  if (h.pending) return `${h.ip} · ${h.skip ? '不在本次网段范围（跳过）' : '待测'}`
+  return `${h.ip} · ${h.alive ? `在线 · 平均 ${h.avg} ms` : '离线'}`
+}
 const selHostInfo = computed(() => {
+  if (!selHost.value) return ''
   const r = multiResults.value.find(x => x.target === selHost.value)
-  return r ? (r.alive ? `在线 · 平均 ${Math.round(r.avgMs)} ms · 丢包 ${Math.round(r.lossPct)}%` : '离线') : ''
+  if (r) return r.alive ? `在线 · 平均 ${Math.round(r.avgMs)} ms · 丢包 ${Math.round(r.lossPct)}%` : '离线'
+  return tab.value === 'subnet' ? '待测/跳过' : ''
+})
+
+/* ---- 网卡下拉（复用 NetopsLocalSettings 快照，物理网卡在前、VPN/虚拟网卡在后） ---- */
+const parseJsonList = (s: string) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : v ? [v] : [] } catch { return [] } }
+const VIRTUAL_RE = /(vpn|tap|tun|virtual|vmware|virtualbox|hyper-v|loopback|zerotier|tailscale|wireguard|ppp|bluetooth|蓝牙|虚拟)/i
+const WIRELESS_RE = /(wi-?fi|wlan|wireless|无线)/i
+async function loadAdapters() {
+  try {
+    const s = await NetopsLocalSettings()
+    const ad = parseJsonList(s.adapters)
+    const ip = parseJsonList(s.ip)
+    const rows = ad.map((a: any) => {
+      const r = ip.find((x: any) => x.InterfaceAlias === a.Name)
+      const desc = String(a.InterfaceDescription || '')
+      const name = String(a.Name || '')
+      return {
+        name,
+        ip: r?.IPAddress || '',
+        up: a.Status === 'Up',
+        virt: VIRTUAL_RE.test(desc) || VIRTUAL_RE.test(name),
+        wifi: WIRELESS_RE.test(desc) || WIRELESS_RE.test(name),
+      }
+    }).filter((a: any) => a.name)
+    // 物理网卡优先，其次 VPN/虚拟；同组内已连接且有 IPv4 的优先
+    rows.sort((a: any, b: any) => Number(a.virt) - Number(b.virt) || Number(b.up) - Number(a.up) || Number(!!b.ip) - Number(!!a.ip))
+    const mainName = rows.find((a: any) => !a.virt && a.up && a.ip)?.name || rows.find((a: any) => a.ip)?.name || ''
+    ifaces.value = rows.map((a: any) => ({
+      name: a.name,
+      ip: a.ip,
+      label: `${a.virt ? '[虚拟]' : a.wifi ? '[无线]' : '[有线]'} ${a.name}${a.ip ? ` (${a.ip})` : ''}${a.name === mainName ? ' · 主' : ''}`,
+    }))
+    if (!ifaces.value.some(a => a.name === iface.value)) iface.value = mainName || ifaces.value[0]?.name || ''
+    applyIface()
+  } catch { /* 网卡快照不可用时保留手填网段 */ }
+}
+function applyIface() {
+  const a = ifaces.value.find(x => x.name === iface.value)
+  if (a?.ip) target.value = `${a.ip.split('.').slice(0, 3).join('.')}.0/24`
+}
+watch(tab, v => {
+  if (v === 'subnet' && !ifaces.value.length) loadAdapters()
+  // TCP Ping 参考默认目标为域名；从网段/空白切来时给出可直连示例
+  if (v === 'tcp' && (!target.value.trim() || target.value.includes('/') || target.value.trim() === '223.5.5.5')) target.value = 'www.baidu.com'
 })
 
 /* ---- 探测控制（保留原有调用与清理逻辑） ---- */
@@ -618,25 +761,65 @@ async function poll() {
     st.value.running = false
   }
 }
+/* 网段扫描：后端 NetopsPingMultiStart 作业（对应参考 sping:cell/progress），前端轮询回填 */
+async function pollMulti() {
+  if (!multiJobId.value) return
+  try {
+    const s = await NetopsPingMultiStatus(multiJobId.value)
+    multiResults.value = s.results || []
+    multiTotal.value = s.total || 0
+    currentTarget.value = s.current || ''
+    if (s.error) error.value = s.error
+    if (!s.running) {
+      if (multiTimer) { clearInterval(multiTimer); multiTimer = null }
+      loading2.value = false
+      if (s.stopped) error.value = `已停止：已扫 ${s.scanned}/${s.total} 台`
+    }
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    if (multiTimer) { clearInterval(multiTimer); multiTimer = null }
+    loading2.value = false
+  }
+}
+async function startSubnet() {
+  const ips = expandCidr(target.value.trim())
+  clear()
+  if (!ips.length) { error.value = '网段格式错误，例：192.168.1.0/24（仅支持 /24~/32，且网段内需有可扫描主机）'; return }
+  loading2.value = true
+  try {
+    const pk = Math.max(1, Math.min(100, packets.value || 1))
+    const tm = Math.max(1, Math.min(10, timeoutSec.value || 2)) * 1000
+    const conc = Math.max(1, Math.min(256, threads.value || 50))
+    multiJobId.value = await NetopsPingMultiStart(target.value.trim(), pk, tm, size.value, conc)
+    multiTimer = setInterval(pollMulti, 400)
+    await pollMulti()
+  } catch (e: any) {
+    error.value = e?.message || String(e)
+    loading2.value = false
+  }
+}
 async function start() {
+  if (tab.value === 'subnet') { await startSubnet(); return }
   clear()
   const multiPayload = tab.value === 'batch' ? batchLines.value.join('\n') : target.value.trim()
   if (!multiPayload) {
     error.value = tab.value === 'batch' ? '请输入主机列表（每行一个，# 开头为注释）' : tab.value === 'subnet' ? '请输入网段（如 192.168.1.0/24）' : '请输入目标主机'
     return
   }
-  if (!isMulti.value && tab.value !== 'cont' && (count.value < 1 || count.value > 100)) { error.value = '次数需在 1–100'; return }
+  if (!isMulti.value && tab.value !== 'cont' && tab.value !== 'tcp' && (count.value < 1 || count.value > 100)) { error.value = '次数需在 1–100'; return }
   if (tab.value === 'tcp' && (!tcpPort.value || tcpPort.value < 1 || tcpPort.value > 65535)) { error.value = '端口无效（1–65535）'; return }
+  if (tab.value === 'tcp' && (!tcpCount.value || tcpCount.value < 1 || tcpCount.value > 1000)) { error.value = '次数需在 1–1000'; return }
   try {
     if (isMulti.value) {
       loading2.value = true
       multiResults.value = await NetopsPingMulti(multiPayload, count.value, timeout.value, size.value, concurrency.value)
       return
     }
-    const c = tab.value === 'cont' ? 0 : count.value
+    const c = tab.value === 'cont' ? 0 : tab.value === 'tcp' ? tcpCount.value : count.value
     const port = tab.value === 'tcp' ? tcpPort.value : 0
     const gap = Math.max(100, Math.min(10000, interval.value || 1000))
-    jobId.value = await NetopsPingStart(target.value.trim(), c, gap, timeout.value, size.value, port)
+    const toMs = tab.value === 'tcp' ? Math.max(1, Math.min(30, tcpTimeoutSec.value || 3)) * 1000 : timeout.value
+    jobId.value = await NetopsPingStart(target.value.trim(), c, gap, toMs, size.value, port)
     st.value.running = true
     timer = setInterval(poll, 500)
     await poll()
@@ -648,15 +831,21 @@ async function start() {
   }
 }
 function stop() {
+  if (multiJobId.value) NetopsPingMultiStop(multiJobId.value).catch((e: any) => { error.value = e?.message || String(e) })
   if (jobId.value) NetopsPingStop(jobId.value).catch((e: any) => { error.value = e?.message || String(e) })
 }
 function clear() {
   if (timer) { clearInterval(timer); timer = null }
+  if (multiTimer) { clearInterval(multiTimer); multiTimer = null }
   if (jobId.value) NetopsPingStop(jobId.value).catch(() => {})
+  if (multiJobId.value) NetopsPingMultiStop(multiJobId.value).catch(() => {})
   jobId.value = ''
+  multiJobId.value = ''
+  multiTotal.value = 0
   error.value = ''
   loading2.value = false
   selHost.value = ''
+  currentTarget.value = ''
   multiResults.value = []
   st.value = emptyState()
 }
@@ -686,7 +875,9 @@ function exportLog() {
 }
 onUnmounted(() => {
   if (timer) clearInterval(timer)
+  if (multiTimer) clearInterval(multiTimer)
   if (jobId.value) NetopsPingStop(jobId.value).catch(() => {})
+  if (multiJobId.value) NetopsPingMultiStop(multiJobId.value).catch(() => {})
 })
 </script>
 
@@ -748,6 +939,7 @@ onUnmounted(() => {
 .inp { border: 1px solid var(--pt-line); background: var(--pt-panel-2); color: var(--pt-text); border-radius: 8px; padding: 6px 10px; font-size: 13px; outline: none; min-width: 0; }
 .inp:focus { border-color: var(--pt-cyan); }
 .inp.grow { flex: 1; min-width: 140px; }
+.inp.iface { max-width: 320px; }
 .inp.num { width: 72px; }
 .inp.area { width: 100%; min-height: 88px; resize: vertical; font-family: var(--pt-font); font-size: 12px; line-height: 1.45; }
 .inp:disabled { opacity: .55; cursor: not-allowed; }
@@ -825,6 +1017,9 @@ onUnmounted(() => {
 .chart-block .pt-bars { flex: 1; min-height: 0; }
 .viz .side { align-items: center; }
 .grid-card { flex: 0 0 auto; }
+.grid-card.subnet { flex: 1; min-height: 0; }
+.grid-card.subnet .grid-255 { flex: 1; max-height: none; grid-auto-rows: minmax(24px, 1fr); }
+.grid-card.subnet .cell { font-size: 11px; }
 .grid-255 { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); grid-auto-rows: 22px; gap: 2px; padding: 2px; max-height: 220px; overflow: auto; }
 .cell { min-height: 0; border-radius: 3px; border: 1px solid var(--pt-line-soft); background: var(--pt-panel-2); font-size: 9px; font-family: var(--pt-font); color: var(--pt-muted); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: transform .12s ease, background-color .15s ease; }
 .cell.alive { background: linear-gradient(135deg, #34d399d9, #2dd4bfb3); color: #042f2e; border-color: transparent; font-weight: 700; }

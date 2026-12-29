@@ -2,6 +2,54 @@
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
 
+## v1.5.30（2026-12-29）
+
+- **源码与发布对齐**：将 v1.5.28/v1.5.29 发布期间留在工作区的功能实现纳入 `main`，包括网络工具箱、MCP 指引、厂商控制台判定等；本版不额外扩展功能范围。
+- **Windows 分发**：`TIMDFT.exe` 版本资源统一为 1.5.30，UPX 压缩后 44.8 MB；NSIS 安装包 47.3 MB。
+- **SHA256**：`TIMDFT.exe` 为 `7db8a067174e27fd7f288a8811ef93fb34c8fb47737c4dbc09097f009ca2d1fd`；`TIMDFT-amd64-installer.exe` 为 `8ecde09314822ac3ef45e5d1d46e1196d96b187bd37d809b208e29fdeca07f43`。
+
+验证：Wails 生产构建、`vite build`、前端类型基线（193/193，0 新增）、UPX 完整性检查及 NSIS 打包通过；完整 Go 测试中全部 backend 包通过，根包 `TestBuiltinBrowserToolsRegisteredForAI` 单独复跑通过，但完整根包运行仍存在 Windows 临时目录内 `wireshark-mcp` 可执行文件被占用导致的清理失败（非测试断言失败）。
+
+## v1.5.28（2026-12-27）
+
+按 `reverse-network-toolkit/REPORT-ping.md`（network-toolkit.exe `start_segment_ping` 参数与截图基线）补齐网段 Ping 界面，仅复用既有能力、不新增工具与目录。
+
+- **网段 Ping 参数行**：新增「网卡」下拉（复用 `NetopsLocalSettings`，物理网卡在前、VPN/虚拟网卡在后，标注 [有线]/[无线]/[虚拟] 与主网卡，选中自动带出该网卡 `/24` 网段）与「刷新」；参数对齐参考为「网段 + 超时(秒) + 包数 + 并发」（默认 2 秒 / 1 包 / 50 并发），补参考提示文案。
+- **扫描底层**：新增后端网段/批量 Ping 作业 `backend/netops/pingmultijob.go`（复用 `jobRegistry`），绑定 `NetopsPingMultiStart/Status/Stop`（已加入 serverpolicy GroupRemote 并重新生成 wails 绑定）；`PingMultiState` 实时返回 total/scanned/alive/dead/current/results（对应参考 sping:cell/progress），结果按 IP 排序；目标展开 `expandPingTargets` 与单主机统计 `pingHostSummary` 和一次性 `PingMulti` 共用；并发 worker 池，停止后不再派发新主机/发包，在途探测按超时收尾，Stopped 幂等。前端轮询回填统计卡与主机地图，「停止」取消后续主机。
+- **主机地图**：固定 1–255 格（32 列 × 8 行），不在本次 CIDR 候选内的格子显示「待测/跳过」灰态，图例改为「绿=在线 · 红=离线 · 灰=待测/跳过 · 点击查看详情」，网段页地图填满剩余高度。
+- Ping 页副标题对齐参考「连通性与时延实时探测 · 抖动/丢包统计 · 存活地图 · TCP 握手分析」。
+- **TCP Ping 对齐 `start_tcp_ping(host, port, count, timeoutSec)`**：界面改为独立次数（默认 10）与超时秒（默认 3，转 ms 下发），新增端口快捷 chips 80/443/22/3389/3306/6379，目标默认 `www.baidu.com`；底层沿用 `StartPing` TCP 分支（DialTimeout 握手计时），日志改为 TCP 语义（`开始 TCP Ping host:port …`、`TCP 连接 … 成功 (#i) 时间=Xms` / 失败/超时），不再复用 ICMP「字节=」文案。新增 `TestTCPPingJob` 本地监听实测两次握手与日志。
+- **端口扫描对齐 `start_port_scan(host, startPort, endPort, threads, timeoutMs, useCommon)`**：进入页面即渲染完整仪表盘（`emptyScanState` 0 值快照 + 「待机」，替换整页空态），默认目标 `127.0.0.1`、范围 `常规 (1-1024)`，无开放端口时禁用导出；后端 `PortScanStatus` 开放端口按端口号升序，卡片墙不再随并发完成顺序跳动。新增 `TestPortScanJobOpenDetect` 本地双监听实测开放识别、时延与排序。
+- **终端端口（LLDP/CDP）对齐 `start_lldp_scan(device, durationSecs)`**：监听改为 `NetopsPSStart('port') + NetopsPSStatus` 异步轮询，不再用同步 `NetopsPSRun` 阻塞整个等待时长，组件卸载自动停止；头部按参考补「提权重启」（仅非管理员显示，复用 `ElevateSelf` UAC 重启）；无可监听网卡时提示「未发现可监听网卡」。
+- **serverpolicy 既有缺口补齐**：`ElevateSelf→GroupAdmin`，`NetopsPSStart/Status/Stop→GroupLocalServices`，`NetopsSessionStart/Status/Stop→GroupRemote`，`TestMethodsCoverEveryAppMethod` 恢复通过。
+- **单独环路检测对齐 `start_loop_detection(ifaceKey)`**：手输网卡改为物理网卡下拉（默认「全部物理网卡」，仅已连接且有 IPv4 的有线/Wi-Fi，VPN/虚拟网卡不参与）+ 刷新与「已识别 N 张物理网卡」提示；新增常驻「综合评估/分项结果」占位与「检测报告」面板（GetIfTable2 非单播速率、pps 阈值、广播组播字节阈值、发送组播与单播下载不参与判定）；检测改为 `NetopsPSStart('loop') + NetopsPSStatus` 异步轮询，卸载自动停止。
+- **DHCP 检测对齐 `start_dhcp_detect(ifaceIp, mac, timeoutSecs)`**：头部新增「以管理员身份重启」（仅非管理员显示，复用 `ElevateSelf`）；网卡下拉改为全量地址（含虚拟/VPN/未连接并标注类型与状态，物理已连接在前）；探测改为 `NetopsPSStart('dhcp') + NetopsPSStatus` 异步轮询，耗时与轮询共用计时器，卸载自动停止。
+- **IP 冲突检测对齐 `start_ip_conflict(range, ifaceName, threads, timeoutMs)`**：网卡选中自动带出 `/24` 网段；检测改为 `NetopsPSStart('conflict') + NetopsPSStatus` 异步轮询并新增「停止」（对应 `stop_ip_conflict`），卸载自动停止。
+- **外网测速对齐 `start_speed_test(server, uploadUrl)`**：进入页面即渲染实时下载仪表/吞吐曲线/过程日志（`emptySpeedState` 0 值快照 + 「待机」、进度 0%），未采样时禁用导出；底层沿用 `NetopsSpeedStart` 国内优先节点 + 多流下载 + 可选上传。
+- **内网测速对齐 `start_lan_speed_test(serverIp, port, duration, mode, engine, streams)`**：服务端运行中显示本机地址 chips（IP · 网卡 · 未连接标记，便于告知对端）；新增 `TestLanSpeedLoopback` 回环实测内置 TCP 引擎（启动服务端→客户端打流 2s，吞吐非零，实测通过）。
+- **会话测试对齐 `start_session_test(delayMs, maxConn, …)`**：页面与参考一致（主/备服务器、延迟/线程/最大连接/失败上限、曲线与日志）；新增 `TestSessionRampLocal` 本地监听实测并发爬坡（成功数达标、停止原因「已达最大连接」、峰值与已释放数一致），实测通过。
+- **WiFi 分析对齐 `scan_wifi_networks` / `list_wifi_interfaces`**：接口输入增加无线接口候选 datalist；扫描改为 `NetopsPSStart('wifi') + NetopsPSStatus` 异步轮询，卸载自动停止；三图、推荐信道、接入点表与导出沿用既有实现。
+- **摄像头发现对齐 `start_camera_scan` / `stop_camera_scan`**：按主网卡自动带出 `/24` 网段；扫描改为 `NetopsPSStart('camera') + NetopsPSStatus` 异步轮询，卸载自动停止；组播/快速/深度指纹、设备卡片、品牌分布、导出沿用既有实现，不新增改密/升级等写操作。
+- **厂商操控边界**：改密/批量升级等高风险写操作不实现（需逐台授权与单独评估）；发现阶段已采集的 `http_auth`/`rtsp_auth` 在设备详情中补充展示（HTTP 认证 / RTSP 认证），并注明协议与写操作边界。
+- **在线预览（JPEG 快照）**：新增只读 `NetopsCameraSnapshot(target, rtsp)`（内嵌 CLI + ffmpeg 单帧抽帧，返回 base64，RTSP 凭证统一脱敏为 `://***@`、不落地）；设备详情新增快照预览：按品牌生成 RTSP 地址、可选账号密码仅内存使用、抓取快照/复制地址；连续视频播放不做，提示用 VLC/PotPlayer。
+- **批量升级**：不实现（不可逆高风险写操作，需逐台授权与型号核验、灰度与审计，记录于 `REPORT-camera.md` 第 6 节）。
+- **本机设置**：`OpenSystemTool` 白名单扩充只读控制台入口（事件查看器/计算机管理/资源监视器/性能监视器/磁盘管理/控制面板/防火墙控制面板，管理员 CMD/PowerShell 经 UAC RunAs）；分组按钮补齐；RDP 改端口、Winsock/TCP-IP 重置等高风险写操作不纳入并在界面注明。
+- **网络服务**：服务卡片补充 运行/停止 状态文本与根目录摘要；每服务请求计数与功能自检未纳入（localsrv 无协议级统计与自检流程，详见 `REPORT-netsvc.md`）。
+- **防火墙配置**：新增规则工具条——规则搜索（端口/协议/来源模糊匹配）、「仅工具箱规则」筛选（本地记录本次加入的 ruleKey）、快捷模板（RDP/HTTP/HTTPS/DNS/TFTP/Syslog，点击仅预填表单不直接写规则）；公用/专用 Profile 切换未纳入（需后端按 Profile 读写并改系统状态）。
+- **打包发布**：`build-local.ps1 -Target all` 产出 `bin\TIMDFT.exe` 与 NSIS 安装包；随后 UPX -9 压缩 exe（203.6MB→58.5MB），启动 18s 验证通过，安装包同步重打（57.9MB），未压缩原文件备份于 `.temp\TIMDFT-before-upx.exe`。
+- **建议弹窗开关修复**：`suggestionPopup` 此前只在设置页存在、未接入渲染，导致「弹窗关、智能补全开」仍出下拉。现由 `suggestionPopupEnabled` 同时门控弹窗 `visible` 与键盘导航（`isSuggestionVisible`），关闭即 `suggestions.close()`；行内灰字仍由 `inlineHint` 独立控制（二者并列，非包含）。
+- **BaseTerminal 既有类型错误修复**：`unsubHistoryCleared` 提升到与 `unsubscribe`/`statusUnsubscribe` 同一 setup 作用域，消除卸载时跨作用域引用。`vue-tsc` 基线门禁由 2 个新增错误转为 **PASS**。
+- **OLT/厂商 CLI 不再收到 `echo __UT_` 回执**（SSH 到 MA5680T 报「% Too many parameters」）：`backend/mcp/job.go` 完成判定改为——厂商提示符（含首屏最近 3 行扫描）→ netdev 静默判定；明确 POSIX/Windows 提示符（`user@host:~$`、`PS `、`C:\…>`）才保留裸 echo 回执；首屏未就绪/未识别一律无回执，宁可放弃 exit code 也不向设备写非法标记。新增 `TestStartUnknownSeedUsesNetdev`（空种子 + OLT 提示符），`backend/mcp` 测试全绿。
+- **4 个页面浅色主题修复**：终端端口（LldpPort）、单独环路检测（LoopDetect）、DHCP 检测（DhcpDetect）、IP 冲突检测（IpConflict）此前把浅色覆盖写成 `:global(:root[data-theme="light"]) .xx`，与其余组件不一致导致不随主题切换；统一为 `:root[data-theme='light'] .xx`。已验证构建产物编译为 `:root[data-theme=light] .xx[data-v-…]`（与正常页面同形）。
+- **摄像头四页签完整实现**：扫描发现 / 厂商操控 / 在线预览 / 批量升级按参考重做并接通底层 CLI 异步作业。厂商操控支持只读探测（ONVIF 厂商/型号/固件/序列号）与修改密码（≥8 位，未勾选授权只预演，勾选+二次确认才执行）；在线预览支持快照、RTSP 地址生成/复制、25s 自动刷新；批量升级支持固件路径、设备多选、读取当前版本、灰度首台→队列串行、失败即停、导出报告，未勾选授权只预演。凭证仅内存使用并脱敏，未做真机验证。
+- **串口/Telnet/SSH 厂商控制台判定统一**：`SerialSession.NetdevConsole()` 与 `TCPSession.NetdevConsole()` 恒定 true；`SSHSession.NetdevConsole()` 在未识别到登录 shell 时为 true（OLT/交换机/防火墙与串口同走无回执完成判定），已识别 bash/pwsh/cmd 的会话不受影响。新增 `TestNetdevConsoleAcrossTransports` 跨三类接入回归，`backend/session`、`backend/mcp` 测试全绿。
+- **外接智能体自动获得纪律指引**：`backend/mcp/server.go` 在 MCP `initialize` 时通过 `ServerOptions.Instructions` 下发五步法、回退取原值、危险确认、只读重试、厂商控制台判定与知识库检索规则（`backend/mcp/instructions.go`），外接 MCP 智能体与内置 AI 一致，不再依赖先调 `timdft_skill_read`。新增 `TestDisciplineInstructionsCoverFiveStepAndRollback` 校验指引完整性。
+- **纪律指引改为动态同源**：`buildInstructions()` 直接从 `serial-console-ops/SKILL.md` 截取「改配置五步法」「回退不等于复原」小节（`extractSkillSection`），消除 instructions 与技能文件的漂移风险；技能不可读时回退内置兜底全文。新增 `TestBuildInstructionsFromSkillFile`（含小节截断校验）与 `TestBuildInstructionsFallbackWhenSkillUnavailable`，`backend/mcp` 测试全绿。
+- **生成规范与知识库也自动加载**：`buildGenerationSection()` 取 `netcfg-studio/SKILL.md`「工作流（每次生成必走四步）」，`buildKnowledgeSection()` 取 `survey-delivery-fault-kb/SKILL.md`「检索策略」，经 initialize.instructions 同源下发；不可读时回退内置口径。至此外接智能体与内置 AI 一样，装维知识库层、生成规范层、纪律执行层三层全部自动加载（细则全文仍可 timdft_skill_read 调阅）。
+- **厂商命令分级优化**：危险词典补充 `erase` / `halt` / `poweroff` / `upgrade` 与 `write erase`、`erase config`、`delete startup-config`、`delete config.text`、`reset factory-configuration`、`clear logging`、`clear config`；写级词典补充 `write`、`clear`、`ssh`、`stelnet`、`telnet`、`dns`、`route`、`route-static`、`eth-trunk`、`irf`、`boot`、`bootrom`，覆盖思科 write/write memory、清计数器、远程接入与常规配置。`backend/discipline` 测试全绿。
+
+验证：`go build ./...` 通过；netops 测试全绿（新增 `TestPingMultiJobProgressAndStop`：/30 进度、IP 排序、非法网段报错、停止幂等）；`vite build` 通过；serverpolicy `TestMethodsCoverEveryAppMethod` 与类型基线门禁报的既有缺口（`ElevateSelf`、`NetopsPSStart/Status/Stop`、`NetopsSessionStart/Status/Stop` 未分类；`BaseTerminal.vue` `unsubHistoryCleared` 跨作用域）均为本次改动前问题，本次新增方法已分类、两个前端文件 0 新增类型错误。
+
 ## v1.5.27（2026-12-27）
 
 R3/R1/F27/F5/R4/F8 收尾。
