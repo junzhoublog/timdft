@@ -73,8 +73,8 @@ import { NetopsSessionStart, NetopsSessionStatus, NetopsSessionStop } from '../.
 import { downloadText, stamp } from './export'
 
 const server = ref<'main' | 'backup'>('main')
-const mainAddr = ref('192.168.99.1:80')
-const backupAddr = ref('')
+const mainAddr = ref('183.2.172.177:80')
+const backupAddr = ref('14.152.80.169:80')
 const delayMs = ref(100)
 const threads = ref(10)
 const maxConn = ref(10000)

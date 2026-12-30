@@ -12,13 +12,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/junzhoublog/timdft/backend/credentials"
 	"github.com/junzhoublog/timdft/backend/session"
 	"github.com/junzhoublog/timdft/backend/store"
 	unitsync "github.com/junzhoublog/timdft/backend/sync"
-	"sync"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"golang.org/x/crypto/ssh"
+	"sync"
 	"testing"
 	"time"
 )
@@ -265,6 +265,35 @@ func TestApp_ConcurrentCancelSurvives(t *testing.T) {
 	if c != &myB {
 		t.Errorf("chatCancel points at %p, want B's cancel at %p", c, &myB)
 	}
+}
+
+func TestApp_CancelChatStreamForSession(t *testing.T) {
+	a := &App{}
+	ctxA, cancelA := context.WithCancel(context.Background())
+	defer cancelA()
+	myA := cancelA
+	a.registerChatCancel("terminal-a", &myA)
+
+	ctxB, cancelB := context.WithCancel(context.Background())
+	defer cancelB()
+	myB := cancelB
+	a.registerChatCancel("terminal-b", &myB)
+
+	// A is no longer the active request, so its late timeout must not cancel B.
+	a.CancelChatStreamForSession("terminal-a")
+	if ctxA.Err() != nil {
+		t.Fatalf("inactive request A should remain untouched")
+	}
+	if ctxB.Err() != nil {
+		t.Fatalf("request B was cancelled by another session")
+	}
+
+	a.CancelChatStreamForSession("terminal-b")
+	if ctxB.Err() == nil {
+		t.Fatalf("active request B was not cancelled")
+	}
+	a.unregisterChatCancel(&myB)
+	a.CancelChatStreamForSession("terminal-b") // must be a safe no-op
 }
 
 // TestSetDataDir_RejectsSameDir guards the migration self-copy: choosing the
@@ -772,6 +801,7 @@ func TestFirstArg(t *testing.T) {
 		t.Errorf("firstArg = %q, want a", got)
 	}
 }
+
 // TestWithExitCredOverride locks the override semantics: inline user/password
 // fill only the exit connection's EMPTY fields, never overwrite saved values,
 // and are not applied to non-exit hops. Empty inline credentials return the
@@ -1089,6 +1119,7 @@ func waitTunnelTestSignal(t *testing.T, signal <-chan struct{}) {
 		t.Fatal("timed out waiting for tunnel operation")
 	}
 }
+
 type stubPasswordStore struct{}
 
 func (stubPasswordStore) Encrypt(s string) (string, error) { return s, nil }

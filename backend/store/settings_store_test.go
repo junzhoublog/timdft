@@ -1,10 +1,10 @@
 package store
 
 import (
-"fmt"
-"os"
-"path/filepath"
-"strings"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -46,7 +46,6 @@ func TestMCPConcurrencySettingRoundTrip(t *testing.T) {
 		}
 	}
 }
-
 
 // Smoke test for F-108 + F-109: Save/Load round-trip via the public API.
 func TestSettingsStore_SaveLoadRoundTrip(t *testing.T) {
@@ -90,6 +89,22 @@ func TestSettingsStore_SaveLoadRoundTrip(t *testing.T) {
 	}
 	if got.Theme != want.Theme {
 		t.Errorf("Theme: got %q want %q", got.Theme, want.Theme)
+	}
+}
+
+func TestDefaultSettings_TerminalCompletionSwitches(t *testing.T) {
+	terminal := defaultSettings().Terminal
+	for name, value := range map[string]*bool{
+		"smartCompletion": terminal.SmartCompletion,
+		"suggestionPopup": terminal.SuggestionPopup,
+		"inlineHint":      terminal.InlineHint,
+	} {
+		if value == nil || !*value {
+			t.Errorf("%s must default to true", name)
+		}
+	}
+	if terminal.AiTranscription == nil || *terminal.AiTranscription {
+		t.Errorf("aiTranscription must default to false")
 	}
 }
 

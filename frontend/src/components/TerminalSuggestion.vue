@@ -49,10 +49,11 @@
       :class="{
         selected: aiItemWithIndex.index === selectedIndex,
         'ai-result': aiItemWithIndex.item.type === 'ai-result',
-        'ai-preview': aiItemWithIndex.item.type === 'ai-preview'
+        'ai-preview': aiItemWithIndex.item.type === 'ai-preview',
+        'ai-error': aiItemWithIndex.item.type === 'ai-error'
       }"
-      @click="onSelect(aiItemWithIndex.index)"
-      @mouseenter="onHover(aiItemWithIndex.index)"
+      @click="onAISelect"
+      @mouseenter="onAIHover"
     >
       <span class="suggestion-desc">
         <el-icon><Sparkles :size="'0.75rem'" /></el-icon>
@@ -177,7 +178,7 @@ watch(() => props.items, () => {
 const historyItemsWithIndex = computed(() => {
   const result: { item: SuggestionItem; index: number }[] = []
   props.items.forEach((item, index) => {
-    if (item.type !== 'ai-preview' && item.type !== 'ai-result') {
+    if (item.type !== 'ai-preview' && item.type !== 'ai-result' && item.type !== 'ai-error') {
       result.push({ item, index })
     }
   })
@@ -185,7 +186,7 @@ const historyItemsWithIndex = computed(() => {
 })
 
 const aiItemWithIndex = computed(() => {
-  const index = props.items.findIndex(item => item.type === 'ai-preview' || item.type === 'ai-result')
+  const index = props.items.findIndex(item => item.type === 'ai-preview' || item.type === 'ai-result' || item.type === 'ai-error')
   if (index >= 0) {
     return { item: props.items[index], index }
   }
@@ -212,13 +213,23 @@ watch(() => props.items, () => {
 watch(() => props.selectedIndex, (newIndex) => {
   nextTick(() => {
     const item = props.items[newIndex]
-    if (!item || item.type === 'ai-preview' || item.type === 'ai-result') return
+    if (!item || item.type === 'ai-preview' || item.type === 'ai-result' || item.type === 'ai-error') return
     const el = itemRefs.value[newIndex]
     if (el) {
       el.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }
   })
 })
+
+function onAISelect() {
+  const selected = aiItemWithIndex.value
+  if (selected && selected.item.type !== 'ai-error') onSelect(selected.index)
+}
+
+function onAIHover() {
+  const hovered = aiItemWithIndex.value
+  if (hovered && hovered.item.type !== 'ai-error') onHover(hovered.index)
+}
 
 function onSelect(index: number) {
   emit('select', index)
@@ -375,4 +386,5 @@ function onRemove(id: string) {
   background: var(--scrollbar-thumb);
   border-radius: var(--radius-sm);
 }
+.suggestion-item.ai-error { cursor: default; opacity: .75; }
 </style>

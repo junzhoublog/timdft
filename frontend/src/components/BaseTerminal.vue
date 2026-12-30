@@ -327,11 +327,13 @@ const dragOver = ref(false)
 let dragEnterCount = 0
 
 const suggestions = useSuggestions()
-/* 建议弹窗开关：只控制下拉列表，行内灰字由 inlineHint 独立控制（并列关系，非包含） */
+const smartCompletionEnabled = computed(() => settingsStore.settings.terminal.smartCompletion ?? true)
+/* 建议弹窗与行内灰字共享候选，但显示开关彼此独立：隐藏弹窗不能清空灰字。 */
 const suggestionPopupEnabled = computed(() => settingsStore.settings.terminal.suggestionPopup ?? true)
+const inlineHintEnabled = computed(() => settingsStore.settings.terminal.inlineHint ?? true)
+const aiTranscriptionEnabled = computed(() => settingsStore.settings.terminal.aiTranscription === true)
 const suggestionPopupVisible = computed(() => suggestionPopupEnabled.value && suggestions.state.value.visible)
 const isSuggestionVisible = () => suggestionPopupEnabled.value && suggestions.isVisible()
-watch(suggestionPopupEnabled, v => { if (!v) suggestions.close() })
 let terminalInput: ReturnType<typeof useTerminalInput> | null = null
 let terminal: Terminal | null = null
 let ghostText: GhostText | null = null
@@ -771,6 +773,16 @@ function refreshGhostText() {
 watch(() => suggestions.state.value.items, () => {
   refreshGhostText()
 })
+watch(smartCompletionEnabled, enabled => {
+  if (!enabled) {
+    suggestions.close()
+    ghostText?.set('')
+  }
+})
+watch(inlineHintEnabled, () => refreshGhostText())
+watch(aiTranscriptionEnabled, enabled => {
+  if (!enabled) suggestions.cancelAISuggestion()
+})
 
 // One keystroke stream out, whether this panel is alone or broadcasting.
 function writeToSessions(data: string) {
@@ -819,7 +831,7 @@ function replaceLineWith(value: string) {
 }
 
 async function applySuggestion(item: ReturnType<typeof suggestions.getSelectedItem>) {
-  if (!item || !terminal || !terminalInput) return
+  if (!item || item.type === 'ai-error' || !terminal || !terminalInput) return
 
   if (item.type === 'ai-preview') {
     // Step 1: Generate AI suggestion
@@ -1677,7 +1689,7 @@ onMounted(() => {
         const wasVisible = isSuggestionVisible()
         setTimeout(() => {
           if (!terminalInput) return
-          const smartOn = settingsStore.settings.terminal.smartCompletion ?? true
+          const smartOn = smartCompletionEnabled.value
           if (!smartOn) {
             suggestions.close()
             return
@@ -1692,7 +1704,7 @@ onMounted(() => {
           const isPrintable = data.length === 1 && data >= ' '
           if (!wasVisible && !isPrintable) return
           if (terminalInput.isAtLineEnd() && terminalInput.currentToken.value && !terminalInput.isPasswordMode()) {
-            suggestions.updateSuggestions(terminalInput.currentToken.value, settingsStore.settings.terminal.aiTranscription, props.mode === 'local')
+            suggestions.updateSuggestions(terminalInput.currentToken.value, aiTranscriptionEnabled.value, props.mode === 'local')
           } else {
             suggestions.close()
           }
@@ -2169,6 +2181,8 @@ onDeactivated(() => {
   // Mark inactive so session event handlers become no-ops.
   nativeDrop.unbind()
   isActive.value = false
+  suggestions.close()
+  ghostText?.set('')
   // Buffer freezes from here (live session:data handler gates on isActive) —
   // publish it so buffer readers stop trusting the screen.
   markTerminalActive(props.sessionId || '', terminalInstanceRef, false)

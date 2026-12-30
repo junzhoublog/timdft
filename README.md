@@ -174,12 +174,12 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 
 ## 下载与发布
 
-当前发布版本 **v1.5.30**（[Release 页面](https://github.com/junzhoublog/timdft/releases/tag/v1.5.30)）：
+当前发布版本 **v1.5.31**（[Release 页面](https://github.com/junzhoublog/timdft/releases/tag/v1.5.31)）：
 
 | 产物 | 说明 | 下载 |
 |---|---|---|
-| `TIMDFT.exe` | UPX 压缩绿色版（44.8 MB） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.30/TIMDFT.exe) |
-| `TIMDFT-amd64-installer.exe` | NSIS 安装包（47.3 MB，自动补 WebView2） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.30/TIMDFT-amd64-installer.exe) |
+| `TIMDFT.exe` | UPX 压缩绿色版（44.8 MB） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.31/TIMDFT.exe) |
+| `TIMDFT-amd64-installer.exe` | NSIS 安装包（47.3 MB，自动补 WebView2） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.31/TIMDFT-amd64-installer.exe) |
 
 本地复现打包：`build-local.ps1 -Target all` 产出 exe 与安装包后，再用 `upx -9` 压缩主程序并以 `-Target installer` 重打安装包即可；校验值（SHA256）随每次交付在 CHANGELOG 记录。
 

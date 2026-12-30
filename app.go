@@ -9,8 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/google/uuid"
-	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 	"github.com/junzhoublog/timdft/backend/cdpbridge"
 	"github.com/junzhoublog/timdft/backend/container"
 	"github.com/junzhoublog/timdft/backend/credentials"
@@ -32,6 +30,8 @@ import (
 	"github.com/junzhoublog/timdft/backend/sync"
 	"github.com/junzhoublog/timdft/backend/update"
 	"github.com/junzhoublog/timdft/backend/utils"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 	"golang.org/x/crypto/ssh"
 	"io"
 	"net"
@@ -117,6 +117,8 @@ type App struct {
 	credentialStore   *credentials.Store
 	storesReady       bool
 	chatCancel        atomic.Pointer[context.CancelFunc] // F-308: active stream cancellation, per-call swap so overlap is safe
+	chatCancelMu      stdsync.Mutex                      // pairs the active cancel with its owning session
+	chatCancelSession string                             // session ID used by targeted terminal-transcription cancellation
 	compactionCancels stdsync.Map                        // request ID -> context.CancelFunc; independent of chat streams
 	moveResizeCh      chan string                        // defer EventsEmit from WndProc
 	// F-043: foreground flag — true while the window is visible and the
@@ -154,8 +156,8 @@ type App struct {
 	webviewCDPPort int
 	// cdpProxy is a fixed-port local proxy to the active browser's CDP port so
 	// @playwright/mcp can use a stable --cdp-endpoint.
-	cdpProxy     *cdpbridge.Proxy
-	cdpProxyOnce stdsync.Once
+	cdpProxy       *cdpbridge.Proxy
+	cdpProxyOnce   stdsync.Once
 	playwrightOnce stdsync.Once
 	// mcpApprovals maps pending approval request ids to their answer channels.
 	mcpApprovals   map[string]chan mcpApprovalVerdict
@@ -196,8 +198,8 @@ type App struct {
 	// MCP file tools: per-SSH-session companion file-transfer session ids
 	// (created lazily, protocol per the connection's fileTransferProto) and
 	// the completion waiters registered by in-flight MCP transfers.
-	mcpFileSessions    map[string]string
-	mcpFileMu          stdsync.Mutex
+	mcpFileSessions map[string]string
+	mcpFileMu       stdsync.Mutex
 	// mcpFileCreateMu serialises mcpEnsureFileSession end-to-end so two
 	// concurrent callers cannot both create a companion file session and
 	// leak the loser (check-then-create race).

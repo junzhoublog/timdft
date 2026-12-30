@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { SaveTerminalHistory, LoadTerminalHistory, LoadShellHistory } from '../../bindings/github.com/junzhoublog/timdft/app'
-import { chat } from '../services/llm'
+import { chat, cancelChatSession } from '../services/llm'
 import { useQuickCommandStore } from '../stores/quickCommandStore'
 import { useI18n } from '../i18n'
 
@@ -18,7 +18,7 @@ export interface HistoryEntry {
 }
 
 export interface SuggestionItem {
-  type: 'history' | 'quick-command' | 'ai-preview' | 'ai-result'
+  type: 'history' | 'quick-command' | 'ai-preview' | 'ai-result' | 'ai-error'
   label: string
   value: string
   icon?: string
@@ -36,6 +36,10 @@ export interface SuggestionsState {
   items: SuggestionItem[]
   selectedIndex: number
   loading: boolean
+}
+
+function isAIItem(item: SuggestionItem): boolean {
+  return item.type === 'ai-preview' || item.type === 'ai-result' || item.type === 'ai-error'
 }
 
 const MAX_HISTORY = 500
@@ -70,6 +74,9 @@ export function useSuggestions() {
 
   let debounceTimer: ReturnType<typeof setTimeout> | null = null
   let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null
+  let aiGeneration = 0
+  let activeAISessionId = ''
+  let aiTimeoutTimer: ReturnType<typeof setTimeout> | null = null
 
   async function loadHistory(): Promise<HistoryEntry[]> {
     if (historyLoaded) {
@@ -107,6 +114,12 @@ export function useSuggestions() {
     }
   }
 
+  function containsSensitiveCommand(command: string): boolean {
+    return /\b(password|passwd|token|api[_-]?key|secret|private[_-]?key)\s*[=:]\s*\S+/i.test(command) ||
+      /\b(-p|--password)\s+\S+/i.test(command) ||
+      /Authorization:\s*Bearer\s+\S+/i.test(command)
+  }
+
   function shouldSkipCommand(command: string): boolean {
     const trimmed = command.trim()
     if (!trimmed) return true
@@ -121,9 +134,7 @@ export function useSuggestions() {
     if (/^\s*(reboot|shutdown|halt|poweroff)(\s+.*)?$/i.test(trimmed)) return true
     if (/^\s*init\s+(0|6)\b/i.test(trimmed)) return true
     // Commands with potential sensitive info (passwords, tokens, secrets, keys)
-    if (/\b(password|passwd|token|api[_-]?key|secret|private[_-]?key)\s*[=:]\s*\S+/i.test(trimmed)) return true
-    if (/\b(-p|--password)\s+\S+/i.test(trimmed)) return true
-    if (/Authorization:\s*Bearer\s+\S+/i.test(trimmed)) return true
+    if (containsSensitiveCommand(trimmed)) return true
     return false
   }
 
@@ -339,54 +350,76 @@ export function useSuggestions() {
   async function generateAISuggestion(currentInput: string): Promise<void> {
     if (!currentInput.trim() || state.value.loading) return
 
-    // Replace ai-preview with thinking state
-    const items = state.value.items.filter(item => item.type !== 'ai-preview')
-    items.push({
-      type: 'ai-preview',
-      label: 'Thinking...',
-      value: '',
-      description: 'AI',
-    })
+    if (containsSensitiveCommand(currentInput)) {
+      const items = state.value.items.filter(item => !isAIItem(item))
+      items.push({
+        type: 'ai-error',
+        label: t('terminal.aiTranscribeSensitive'),
+        value: '',
+        description: 'AI',
+      })
+      state.value.items = items
+      state.value.selectedIndex = -1
+      return
+    }
+
+    const generation = ++aiGeneration
+    const sessionId = `terminal-transcription-${Date.now()}-${generation}`
+    activeAISessionId = sessionId
+    clearAITimeout()
+
+    const items = state.value.items.filter(item => !isAIItem(item))
+    items.push({ type: 'ai-preview', label: 'Thinking...', value: '', description: 'AI' })
     state.value.items = items
+    state.value.visible = true
     state.value.loading = true
 
+    let aiResult = ''
+    let timedOut = false
     try {
-      let aiResult = ''
-      // F22：转写请求加 25s 超时，避免模型无响应时占位「AI 转写…」永久滞留；
-      // 超时走下方失败提示并复位 loading。
       await Promise.race([
         chat({
           system: '你是终端命令助手。用户正在 SSH 终端中输入命令。请根据当前输入上下文，补全或改写为一个完整、正确的命令。只返回命令本身，不要添加解释、不要添加 markdown 代码块。',
           messages: [{ role: 'user', content: `当前输入: ${currentInput}` }],
+          sessionId,
           onChunk: (chunk: string) => {
-            aiResult += chunk
+            if (generation === aiGeneration) aiResult += chunk
           },
         }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('AI 转写超时')), 25000)),
+        new Promise((_, reject) => {
+          aiTimeoutTimer = setTimeout(() => {
+            timedOut = true
+            reject(new Error('AI 转写超时'))
+          }, 25000)
+        }),
       ])
+      if (generation !== aiGeneration) return
+
       const cleaned = aiResult.trim().replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '')
-      if (cleaned) {
-        const finalItems = state.value.items.filter(item => item.type !== 'ai-preview')
-        finalItems.push({
-          type: 'ai-result',
-          label: cleaned,
-          value: cleaned,
-          description: 'AI',
-        })
-        state.value.items = finalItems
-        state.value.selectedIndex = finalItems.length - 1
-      }
+      const finalItems = state.value.items.filter(item => !isAIItem(item))
+      finalItems.push(cleaned
+        ? { type: 'ai-result', label: cleaned, value: cleaned, description: 'AI' }
+        : { type: 'ai-error', label: t('terminal.aiTranscribeEmpty'), value: '', description: 'AI' })
+      state.value.items = finalItems
+      state.value.selectedIndex = cleaned ? finalItems.length - 1 : -1
     } catch {
-      const finalItems = state.value.items.filter(item => item.type !== 'ai-preview')
+      if (generation !== aiGeneration) return
+      if (timedOut) cancelBackendAIRequest(sessionId)
+      const finalItems = state.value.items.filter(item => !isAIItem(item))
       finalItems.push({
-        type: 'ai-result',
-        label: t('terminal.aiTranscribeFailed'),
+        type: 'ai-error',
+        label: timedOut ? t('terminal.aiTranscribeTimeout') : t('terminal.aiTranscribeFailed'),
         value: '',
         description: 'AI',
       })
       state.value.items = finalItems
+      state.value.selectedIndex = -1
     } finally {
-      state.value.loading = false
+      clearAITimeout()
+      if (generation === aiGeneration) {
+        state.value.loading = false
+        if (activeAISessionId === sessionId) activeAISessionId = ''
+      }
     }
   }
 
@@ -404,7 +437,7 @@ export function useSuggestions() {
       const historyItems = getHistorySuggestions(token, includeShellHistory)
       const quickCommandItems = getQuickCommandSuggestions(token)
       const items: SuggestionItem[] = [...quickCommandItems, ...historyItems]
-      if (aiTranscriptionEnabled !== false) {
+      if (aiTranscriptionEnabled === true) {
         items.push({
           type: 'ai-preview',
           label: t('terminal.aiTranscribing'),
@@ -418,34 +451,42 @@ export function useSuggestions() {
     }, 150)
   }
 
-  function selectNext() {
-    if (state.value.items.length === 0) return
-    // Cancel any pending suggestion update to prevent the debounced
-    // timer from resetting selectedIndex after the user has navigated.
+  function selectableIndices(): number[] {
+    return state.value.items
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => item.type !== 'ai-error')
+      .map(({ index }) => index)
+  }
+
+  function cancelPendingUpdate() {
     if (debounceTimer) {
       clearTimeout(debounceTimer)
       debounceTimer = null
-    }
-    if (state.value.selectedIndex < 0) {
-      state.value.selectedIndex = 0
-    } else {
-      state.value.selectedIndex = (state.value.selectedIndex + 1) % state.value.items.length
     }
   }
 
+  function selectNext() {
+    const indices = selectableIndices()
+    if (indices.length === 0) {
+      state.value.selectedIndex = -1
+      return
+    }
+    cancelPendingUpdate()
+    const position = indices.indexOf(state.value.selectedIndex)
+    state.value.selectedIndex = position < 0 ? indices[0] : indices[(position + 1) % indices.length]
+  }
+
   function selectPrev() {
-    if (state.value.items.length === 0) return
-    // Cancel any pending suggestion update to prevent the debounced
-    // timer from resetting selectedIndex after the user has navigated.
-    if (debounceTimer) {
-      clearTimeout(debounceTimer)
-      debounceTimer = null
+    const indices = selectableIndices()
+    if (indices.length === 0) {
+      state.value.selectedIndex = -1
+      return
     }
-    if (state.value.selectedIndex < 0) {
-      state.value.selectedIndex = state.value.items.length - 1
-    } else {
-      state.value.selectedIndex = (state.value.selectedIndex - 1 + state.value.items.length) % state.value.items.length
-    }
+    cancelPendingUpdate()
+    const position = indices.indexOf(state.value.selectedIndex)
+    state.value.selectedIndex = position < 0
+      ? indices[indices.length - 1]
+      : indices[(position - 1 + indices.length) % indices.length]
   }
 
   function getSelectedItem(): SuggestionItem | null {
@@ -453,11 +494,36 @@ export function useSuggestions() {
     return state.value.items[state.value.selectedIndex]
   }
 
+  function clearAITimeout() {
+    if (aiTimeoutTimer) {
+      clearTimeout(aiTimeoutTimer)
+      aiTimeoutTimer = null
+    }
+  }
+
+  function cancelBackendAIRequest(sessionId: string) {
+    if (sessionId) void cancelChatSession(sessionId).catch(() => {})
+  }
+
+  function cancelAISuggestion() {
+    aiGeneration++
+    clearAITimeout()
+    const sessionId = activeAISessionId
+    activeAISessionId = ''
+    cancelBackendAIRequest(sessionId)
+    state.value.loading = false
+    const selected = getSelectedItem()
+    state.value.items = state.value.items.filter(item => !isAIItem(item))
+    state.value.selectedIndex = selected ? state.value.items.indexOf(selected) : -1
+    if (state.value.items.length === 0) state.value.visible = false
+  }
+
   function close() {
     if (debounceTimer) {
       clearTimeout(debounceTimer)
       debounceTimer = null
     }
+    cancelAISuggestion()
     state.value.visible = false
     state.value.items = []
     state.value.selectedIndex = -1
@@ -497,6 +563,7 @@ export function useSuggestions() {
     selectNext,
     selectPrev,
     getSelectedItem,
+    cancelAISuggestion,
     close,
     suppress,
     isVisible,

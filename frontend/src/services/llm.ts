@@ -1,4 +1,4 @@
-import { ChatCompletion } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { ChatCompletion, CancelChatStreamForSession } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { Events } from '@wailsio/runtime'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useAIStore } from '../stores/aiStore'
@@ -21,6 +21,7 @@ export function captureChatConfiguration(): ChatConfiguration | undefined {
 
 export interface ChatOptions {
   configuration?: ChatConfiguration
+  sessionId?: string
   system: string
   messages: Array<Record<string, unknown>>
   tools?: Array<{
@@ -130,13 +131,18 @@ export function buildChatRequestBody(
   }
 }
 
+export async function cancelChatSession(sessionId: string): Promise<void> {
+  if (!sessionId) return
+  await CancelChatStreamForSession(sessionId)
+}
+
 export async function chat(options: ChatOptions): Promise<void> {
   const settingsStore = useSettingsStore()
   const aiStore = useAIStore()
   const configuration = options.configuration || captureChatConfiguration()
   const activeModel = configuration?.model || settingsStore.activeModel
 
-  const sessionId = aiStore.currentSessionId || `uniterm-${Date.now()}`
+  const sessionId = options.sessionId || aiStore.currentSessionId || `uniterm-${Date.now()}`
 
   const apiKey = activeModel?.apiKey || ''
   const baseURL = activeModel?.baseURL || ''

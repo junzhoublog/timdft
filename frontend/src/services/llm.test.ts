@@ -7,18 +7,20 @@ const { settings, local, ai } = vi.hoisted(() => ({
   ai: { currentSessionId: 'session' },
 }))
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}) } }))
-vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({ ChatCompletion: vi.fn() }))
+vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({ ChatCompletion: vi.fn(), CancelChatStreamForSession: vi.fn() }))
 vi.mock('../stores/settingsStore', () => ({ useSettingsStore: () => settings }))
 vi.mock('../stores/localStateStore', () => ({ useLocalStateStore: () => local }))
 vi.mock('../stores/aiStore', () => ({ useAIStore: () => ai }))
-import { ChatCompletion } from '../../bindings/github.com/junzhoublog/timdft/app'
-import { captureChatConfiguration, chat } from './llm'
+import { ChatCompletion, CancelChatStreamForSession } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { captureChatConfiguration, chat, cancelChatSession } from './llm'
 
 beforeEach(() => {
   vi.clearAllMocks()
   settings.activeModel = { id: 'm', name: 'Model', apiKey: 'test-key', baseURL: 'https://gateway.example/v1', protocol: 'responses', model: 'alias' }
   local.state.ai.modelPreferences = {}
   vi.mocked(ChatCompletion).mockResolvedValue(JSON.stringify({ role: 'assistant', content: [{ type: 'text', text: 'ok' }] }))
+  vi.mocked(CancelChatStreamForSession).mockResolvedValue(undefined)
+  vi.mocked(CancelChatStreamForSession).mockResolvedValue(undefined)
 })
 
 describe('chat reasoning controls', () => {
@@ -49,5 +51,12 @@ describe('chat reasoning controls', () => {
     await expect(chat({ system: 'rules', messages: [] })).rejects.toThrow('Reasoning effort max is not supported')
     expect(ChatCompletion).toHaveBeenCalledTimes(1)
     expect(local.state.ai.modelPreferences.m).toEqual(preference)
+  })
+
+  it('uses a caller-owned session for targeted cancellation', async () => {
+    await chat({ system: 'rules', messages: [], sessionId: 'terminal-transcription-test' })
+    expect(vi.mocked(ChatCompletion).mock.calls[0][7]).toBe('terminal-transcription-test')
+    await cancelChatSession('terminal-transcription-test')
+    expect(CancelChatStreamForSession).toHaveBeenCalledWith('terminal-transcription-test')
   })
 })

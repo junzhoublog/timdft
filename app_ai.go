@@ -179,7 +179,7 @@ func (a *App) ChatCompletion(apiKey, baseURL, model string, requestJSON string, 
 			return "", err
 		}
 		reqBody[chatGPTPlanRequestMarker] = true
-		return a.chatCompletionResponses(accessToken, manager.ResponsesEndpoint(), model, reqBody, userAgent, "", "", client)
+		return a.chatCompletionResponses(accessToken, manager.ResponsesEndpoint(), model, reqBody, userAgent, sessionID, "", client)
 	}
 	return a.chatCompletionAnthropic(apiKey, baseURL, model, reqBody, userAgent, sessionID, sessionHeader, client)
 }
@@ -277,9 +277,9 @@ func (a *App) chatCompletionAnthropic(apiKey, baseURL, model string, reqBody map
 	// F-308: atomic pointer swap so overlapping ChatCompletion calls
 	// don't clobber each other's cancel function.
 	myCancel := cancel
-	a.chatCancel.Store(&myCancel)
+	a.registerChatCancel(sessionID, &myCancel)
 	defer func() {
-		a.chatCancel.CompareAndSwap(&myCancel, nil)
+		a.unregisterChatCancel(&myCancel)
 	}()
 
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(modifiedJSON))
@@ -722,11 +722,11 @@ func (a *App) chatCompletionOpenAI(apiKey, baseURL, model string, reqBody map[st
 	// nil'd it on defer; when two ChatCompletion calls overlapped, call A's
 	// defer wiped call B's cancel and CancelChatStream became a no-op for B.
 	myCancel := cancel
-	a.chatCancel.Store(&myCancel)
+	a.registerChatCancel(sessionID, &myCancel)
 	defer func() {
 		// CAS the slot back to nil, but only if it still points at our
 		// own cancel — a newer call may have already taken over the slot.
-		a.chatCancel.CompareAndSwap(&myCancel, nil)
+		a.unregisterChatCancel(&myCancel)
 	}()
 
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(requestJSON))
@@ -1257,11 +1257,11 @@ func (a *App) chatCompletionResponses(apiKey, baseURL, model string, reqBody map
 	// nil'd it on defer; when two ChatCompletion calls overlapped, call A's
 	// defer wiped call B's cancel and CancelChatStream became a no-op for B.
 	myCancel := cancel
-	a.chatCancel.Store(&myCancel)
+	a.registerChatCancel(sessionID, &myCancel)
 	defer func() {
 		// CAS the slot back to nil, but only if it still points at our
 		// own cancel — a newer call may have already taken over the slot.
-		a.chatCancel.CompareAndSwap(&myCancel, nil)
+		a.unregisterChatCancel(&myCancel)
 	}()
 
 	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(requestJSON))
@@ -2030,10 +2030,50 @@ func responsesStreamError(data []byte, eventType, requestID string) error {
 	return fmt.Errorf("responses stream error: %s", body)
 }
 
+// registerChatCancel pairs the active stream cancel with its owning session.
+// The session ID lets terminal transcription cancel itself without stopping a
+// newer AI-sidebar request that happens to share the single legacy cancel slot.
+func (a *App) registerChatCancel(sessionID string, cancel *context.CancelFunc) {
+	a.chatCancelMu.Lock()
+	defer a.chatCancelMu.Unlock()
+	a.chatCancel.Store(cancel)
+	a.chatCancelSession = sessionID
+}
+
+func (a *App) unregisterChatCancel(cancel *context.CancelFunc) {
+	a.chatCancelMu.Lock()
+	defer a.chatCancelMu.Unlock()
+	if a.chatCancel.CompareAndSwap(cancel, nil) {
+		a.chatCancelSession = ""
+	}
+}
+
 // CancelChatStream cancels the currently active ChatCompletion stream.
 func (a *App) CancelChatStream() {
-	if c := a.chatCancel.Load(); c != nil {
+	a.chatCancelMu.Lock()
+	c := a.chatCancel.Load()
+	a.chatCancelMu.Unlock()
+	if c != nil {
 		(*c)()
+	}
+}
+
+// CancelChatStreamForSession cancels a stream only when it still owns the
+// active slot. A late timeout from an older request cannot cancel a newer one.
+func (a *App) CancelChatStreamForSession(sessionID string) {
+	if sessionID == "" {
+		return
+	}
+	a.chatCancelMu.Lock()
+	var cancel context.CancelFunc
+	if a.chatCancelSession == sessionID {
+		if c := a.chatCancel.Load(); c != nil {
+			cancel = *c
+		}
+	}
+	a.chatCancelMu.Unlock()
+	if cancel != nil {
+		cancel()
 	}
 }
 

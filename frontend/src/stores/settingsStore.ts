@@ -455,6 +455,10 @@ function mergeSettings(loaded: AppSettings): AppSettings {
     terminal: {
       ...DEFAULT_SETTINGS.terminal,
       ...loaded.terminal,
+      smartCompletion: loaded.terminal?.smartCompletion ?? DEFAULT_SETTINGS.terminal.smartCompletion,
+      suggestionPopup: loaded.terminal?.suggestionPopup ?? DEFAULT_SETTINGS.terminal.suggestionPopup,
+      inlineHint: loaded.terminal?.inlineHint ?? DEFAULT_SETTINGS.terminal.inlineHint,
+      aiTranscription: loaded.terminal?.aiTranscription ?? DEFAULT_SETTINGS.terminal.aiTranscription,
       theme: (loaded.terminal?.theme as string) === 'dark' || (loaded.terminal?.theme as string) === 'light'
         ? DEFAULT_SETTINGS.terminal.theme
         : loaded.terminal?.theme || DEFAULT_SETTINGS.terminal.theme

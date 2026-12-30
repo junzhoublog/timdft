@@ -6,6 +6,7 @@ vi.hoisted(() => {
   vi.stubGlobal('window', { matchMedia: () => ({ matches: false, addEventListener: () => {} }) })
   vi.stubGlobal('document', { createElement: () => ({}), documentElement: { dataset: {}, style: {} } })
   vi.stubGlobal('localStorage', { setItem: () => {} })
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
 })
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}) } }))
 vi.mock('../i18n', () => ({ setLocale: vi.fn() }))
@@ -28,6 +29,23 @@ beforeEach(() => {
   vi.mocked(SaveSettings).mockResolvedValue(undefined)
   vi.mocked(GetAvailableShells).mockResolvedValue([])
   vi.mocked(SetDefaultSessionLogDir).mockResolvedValue(undefined)
+})
+
+describe('terminal completion settings', () => {
+  it('normalizes missing and null switches to consistent defaults', async () => {
+    vi.mocked(LoadSettings).mockResolvedValue({
+      ai: { maxTurns: 20, models, activeModelId: 'b' },
+      terminal: { smartCompletion: null, suggestionPopup: null, inlineHint: null, aiTranscription: null },
+    } as any)
+    const store = useSettingsStore()
+    await store.init()
+    expect(store.settings.terminal).toMatchObject({
+      smartCompletion: true,
+      suggestionPopup: true,
+      inlineHint: true,
+      aiTranscription: false,
+    })
+  })
 })
 
 describe('active AI model migration', () => {
