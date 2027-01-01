@@ -2181,7 +2181,7 @@
   "settings.mcpMaxConcurrentCommandsDesc": "1–64; default 8. Saved changes apply immediately to new tasks. Foreground jobs (shared with built-in AI) and background commands have separate global budgets; one command per foreground terminal.",
   "settings.mcpMaxConcurrentCommandsWarning": "Higher concurrency increases local memory use and remote load and may affect terminal responsiveness. The remote SSH server may still reject additional channels.",
   "settings.mcpPolicy": "Command approval policy",
-  "settings.mcpPolicyDesc": "Whether commands need your confirmation in TIMDFT before the agent runs them",
+  "settings.mcpPolicyDesc": "Whether external MCP agents need your confirmation in TIMDFT before running commands (independent of the built-in AI panel mode)",
   "mcp.sessions.title": "MCP sessions",
   "mcp.sessions.show": "View terminal",
   "mcp.sessions.hide": "Hide terminal",

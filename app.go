@@ -162,6 +162,10 @@ type App struct {
 	// mcpApprovals maps pending approval request ids to their answer channels.
 	mcpApprovals   map[string]chan mcpApprovalVerdict
 	mcpApprovalsMu stdsync.Mutex
+	// F70: built-in AI's own command approval policy (the AI panel's mode
+	// button). Independent from the external MCP policy (TIMDFT MCP settings).
+	builtinApprovalMu   stdsync.Mutex
+	builtinApprovalMode string
 	// Token hot-reload cache: mcp.json mtime → parsed token map.
 	mcpTokenCacheMu    stdsync.Mutex
 	mcpTokenCache      map[string]mcp.TokenInfo

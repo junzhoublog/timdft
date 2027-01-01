@@ -193,6 +193,12 @@ func splitQualified(q string) (server, tool string, ok bool) {
 	return server, tool, true
 }
 
+// SplitQualified reverses QualifiedName for callers outside the package (e.g.
+// the built-in AI's remote-tool gate in package main, F69).
+func SplitQualified(q string) (server, tool string, ok bool) {
+	return splitQualified(q)
+}
+
 // Reload reconciles live connections with the persisted config: connects newly
 // enabled servers, closes disabled/removed ones, leaves unchanged ones alone.
 // Connect failures are recorded on the conn (surfaced in status) rather than

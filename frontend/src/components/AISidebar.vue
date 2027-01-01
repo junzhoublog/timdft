@@ -362,7 +362,7 @@ import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'
 import { useI18n } from '../i18n'
 import { runAgent, approveTool, rejectTool, continueAgent, answerQuestion, dismissQuestion } from '../services/agent'
-import { CancelChatStream, CancelAICompaction, SaveFileDialogFiltered, WriteFileBase64, ReadLocalAttachmentFile, ClipboardGetFiles, ClipboardReadFileChunkByID } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { CancelChatStream, CancelAICompaction, SaveFileDialogFiltered, WriteFileBase64, ReadLocalAttachmentFile, ClipboardGetFiles, ClipboardReadFileChunkByID, SetBuiltinApprovalMode } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { AIAttachment, ExecutionMode, AIReasoningPreference, AIReasoningEffort } from '../types/ai'
 import { REASONING_EFFORTS, normalizeReasoning } from '../services/aiReasoning'
 import {
@@ -1752,6 +1752,9 @@ function onEscHashDropdown() {
 
 function onModeChange(mode: string) {
   aiStore.mode = mode as ExecutionMode
+  // F70：把内置 AI 的档位同步给后端——内置 AI 的工具审批（含 mcp__timdft__ /
+  // mcp__wireshark__ / mcp__playwright__）也按这个档位，与外接 MCP 的审批策略互不影响
+  SetBuiltinApprovalMode(mode).catch(() => {})
 }
 
 const emit = defineEmits<{

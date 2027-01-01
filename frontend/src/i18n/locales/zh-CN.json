@@ -2181,7 +2181,7 @@
   "settings.mcpMaxConcurrentCommandsDesc": "范围 1–64，默认 8，保存后对新任务立即生效。前台任务（与内置 AI 共用额度）和后台命令分别按全局计数；同一前台终端仍只能执行一个命令。",
   "settings.mcpMaxConcurrentCommandsWarning": "提高并发数会增加本机内存占用和远端负载，可能影响终端响应；远端 SSH 服务仍可能拒绝新增通道。",
   "settings.mcpPolicy": "命令审批策略",
-  "settings.mcpPolicyDesc": "Agent 执行命令前是否需要你在 TIMDFT 中确认",
+  "settings.mcpPolicyDesc": "外接 MCP Agent 执行命令前是否需要你在 TIMDFT 中确认（与内置 AI 面板的档位互不影响）",
   "mcp.sessions.title": "MCP 会话",
   "mcp.sessions.show": "查看终端",
   "mcp.sessions.hide": "收起终端",

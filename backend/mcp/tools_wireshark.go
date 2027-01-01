@@ -42,6 +42,17 @@ var wiresharkChainDescriptions = map[string]string{
 	"get_protocols": "【辅助｜协议清单】列出本机 TShark 支持的协议名。在写 protocol= 或显示过滤器（-Y）前先查它，可在链A/链B任意一环使用。只读。",
 }
 
+// wiresharkChainDesc returns the chain description for one tool. The text is
+// written with the external wireshark_* names; the standalone helper used by
+// the built-in AI (prefix "") exposes bare names, so strip the prefix there (F69).
+func wiresharkChainDesc(name, prefix string) string {
+	d := wiresharkChainDescriptions[name]
+	if prefix == "" {
+		d = strings.ReplaceAll(d, "wireshark_", "")
+	}
+	return d
+}
+
 // Built-in wireshark-mcp tool group. Registered unconditionally by default on
 // both the external MCP endpoint and the built-in AI's in-process server. The
 // tools remain discoverable when Wireshark is absent and return an actionable
@@ -59,51 +70,51 @@ func (s *Server) registerWiresharkToolsWithPrefix(srv *sdkmcp.Server, prefix str
 	}
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "status",
-		Description: wiresharkChainDescriptions["status"],
+		Description: wiresharkChainDesc("status", prefix),
 	}, s.toolWiresharkStatus)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "capture_guide",
-		Description: wiresharkChainDescriptions["capture_guide"],
+		Description: wiresharkChainDesc("capture_guide", prefix),
 	}, s.toolWiresharkCaptureGuide)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "list_interfaces",
-		Description: wiresharkChainDescriptions["list_interfaces"],
+		Description: wiresharkChainDesc("list_interfaces", prefix),
 	}, s.toolWiresharkListInterfaces)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "capture_live",
-		Description: wiresharkChainDescriptions["capture_live"],
+		Description: wiresharkChainDesc("capture_live", prefix),
 	}, s.toolWiresharkCaptureLive)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "analyze_pcap",
-		Description: wiresharkChainDescriptions["analyze_pcap"],
+		Description: wiresharkChainDesc("analyze_pcap", prefix),
 	}, s.toolWiresharkAnalyzePCAP)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "get_protocols",
-		Description: wiresharkChainDescriptions["get_protocols"],
+		Description: wiresharkChainDesc("get_protocols", prefix),
 	}, s.toolWiresharkGetProtocols)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "get_packet_statistics",
-		Description: wiresharkChainDescriptions["get_packet_statistics"],
+		Description: wiresharkChainDesc("get_packet_statistics", prefix),
 	}, s.toolWiresharkPacketStatistics)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "extract_fields",
-		Description: wiresharkChainDescriptions["extract_fields"],
+		Description: wiresharkChainDesc("extract_fields", prefix),
 	}, s.toolWiresharkExtractFields)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "analyze_protocols",
-		Description: wiresharkChainDescriptions["analyze_protocols"],
+		Description: wiresharkChainDesc("analyze_protocols", prefix),
 	}, s.toolWiresharkAnalyzeProtocols)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "analyze_errors",
-		Description: wiresharkChainDescriptions["analyze_errors"],
+		Description: wiresharkChainDesc("analyze_errors", prefix),
 	}, s.toolWiresharkAnalyzeErrors)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "io_stat",
-		Description: wiresharkChainDescriptions["io_stat"],
+		Description: wiresharkChainDesc("io_stat", prefix),
 	}, s.toolWiresharkIOStat)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "conversation_stats",
-		Description: wiresharkChainDescriptions["conversation_stats"],
+		Description: wiresharkChainDesc("conversation_stats", prefix),
 	}, s.toolWiresharkConversationStats)
 }
 

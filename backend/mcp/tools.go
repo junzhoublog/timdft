@@ -344,9 +344,21 @@ func (s *Server) toolInterruptCommand(ctx context.Context, req *mcp.CallToolRequ
 
 // ── Approval gating ──────────────────────────────────────────────
 
+// policyFor picks the approval policy for one tool call (F70). Calls carrying a
+// client token came from an external MCP agent → mcp.Env.Policy (TIMDFT MCP
+// settings). Token-less calls are the built-in AI (in-process session +
+// RunBuiltinRemoteTool → BuiltinPolicy, the AI panel's mode button). The two
+// settings never affect each other.
+func (s *Server) policyFor(ctx context.Context) Policy {
+	if tokenClient(ctx) == "" && s.env.BuiltinPolicy != nil {
+		return s.env.BuiltinPolicy()
+	}
+	return s.env.Policy()
+}
+
 // gateExec applies the policy matrix and, when needed, asks the user.
 func (s *Server) gateExec(ctx context.Context, req *mcp.CallToolRequest, sessionID, command string, risk RiskClass) error {
-	policy := s.env.Policy()
+	policy := s.policyFor(ctx)
 	needsDialog := false
 	switch policy {
 	case PolicyConfirmAll:
@@ -457,7 +469,7 @@ func (s *Server) commandEchoesObservedOutput(command string) bool {
 func (s *Server) gateConnect(ctx context.Context, req *mcp.CallToolRequest, connectionID string) error {
 	// Opening a new connection normally always confirms: it dials out with
 	// stored credentials. Under bypass (全部免确认) nothing prompts at all.
-	if s.env.Policy() == PolicyBypass {
+	if s.policyFor(ctx) == PolicyBypass {
 		return nil
 	}
 	return s.requestApproval(ctx, req, connectionID, "")
@@ -495,7 +507,10 @@ func (s *Server) clientLabel(ctx context.Context, req *mcp.CallToolRequest) stri
 		return name
 	}
 	if req == nil {
-		return "unknown"
+		// F69: 内置 AI 直连 mcpclient 的 playwright / wireshark 调用没有
+		// CallToolRequest（RunBuiltinRemoteTool 传入 nil）；沿用内置会话名，
+		// 与 mcp__timdft__* 的审批/审计标签保持一致。
+		return "timdft-builtin-ai"
 	}
 	if sess := req.Session; sess != nil {
 		if init := sess.InitializeParams(); init != nil && init.ClientInfo != nil {

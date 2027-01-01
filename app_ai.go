@@ -2938,7 +2938,40 @@ func (a *App) ListMCPTools() ([]mcpclient.DiscoveredTool, error) {
 	}
 	a.ensureBuiltinBrowserTools()
 	a.ensureWiresharkClient()
-	return a.ensureMCPClient().ListTools(), nil
+	tools := a.ensureMCPClient().ListTools()
+	for i := range tools {
+		addPlaywrightSessionArgHint(&tools[i])
+	}
+	return tools, nil
+}
+
+// addPlaywrightSessionArgHint 给内置 AI 的 playwright 工具补上可选的
+// session_id 参数（F69）：外接桥接在工具描述里声明并消费它；内置直连
+// mcpclient 时由 mcp.RunBuiltinRemoteTool 同样消费。这里把参数补进 schema
+// 与描述，模型才会用（指向 list_sessions 里的 browser 会话，聚焦共享 CDP 代理）。
+func addPlaywrightSessionArgHint(t *mcpclient.DiscoveredTool) {
+	if t.Server != "playwright" {
+		return
+	}
+	if !strings.Contains(t.Description, "session_id") {
+		t.Description += " Optional `session_id` (TIMDFT extension): focus that browser session (list_sessions, type browser) on the shared CDP proxy before the call."
+	}
+	schema, ok := t.InputSchema.(map[string]any)
+	if !ok || schema == nil {
+		return
+	}
+	props, _ := schema["properties"].(map[string]any)
+	if props == nil {
+		props = map[string]any{}
+	}
+	if _, exists := props["session_id"]; exists {
+		return
+	}
+	props["session_id"] = map[string]any{
+		"type":        "string",
+		"description": "optional: browser session id from list_sessions (type=browser) to focus before the call",
+	}
+	schema["properties"] = props
 }
 
 // CallMCPTool invokes an external tool by its qualified name and returns text.
@@ -2948,6 +2981,16 @@ func (a *App) CallMCPTool(qualified string, args map[string]any) (string, error)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	// F69：内置 AI 直连 mcpclient 的 playwright / wireshark 工具不经过外接桥接。
+	// 这里套上与外接 BridgeRemoteTools 同一套判级、审批、审计与后处理
+	// （RunBuiltinRemoteTool：bridgeRisk + gateExec + playwright 保存提醒/观测缓冲）。
+	if server, tool, ok := mcpclient.SplitQualified(qualified); ok && (server == "playwright" || server == "wireshark") {
+		mgr := a.ensureMCPClient()
+		call := func(ctx context.Context, name string, in map[string]any) (string, error) {
+			return mgr.CallTool(ctx, mcpclient.QualifiedName(server, name), in)
+		}
+		return a.ensureMCPServer().RunBuiltinRemoteTool(ctx, server, tool, args, call)
+	}
 	return a.ensureMCPClient().CallTool(ctx, qualified, args)
 }
 

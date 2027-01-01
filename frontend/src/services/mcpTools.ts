@@ -64,8 +64,8 @@ export function toAgentToolEntry(t: RemoteMCPTool): AgentToolEntry {
   return {
     name: t.qualifiedName,
     description:
-      (t.description || `External MCP tool ${t.name} (server: ${t.server})`) +
-      `\n\n[External MCP tool from server "${t.server}". Call it directly; arguments follow its input schema.]`,
+      (t.description || `MCP tool ${t.name} (server: ${t.server})`) +
+      `\n\n[MCP tool from server "${t.server}". Call it directly; arguments follow its input schema.]`,
     input_schema: {
       type: 'object',
       properties: schema.properties ?? {},

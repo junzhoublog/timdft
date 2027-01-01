@@ -28,6 +28,11 @@ func (s *Server) InternalToolServer() *sdkmcp.Server {
 	s.registerNetcfgTools(srv)
 	s.registerNetopsExtraTools(srv)
 	s.registerNetopsFeatureTools(srv)
+	// F69: 与外接 MCP 对齐——拓扑绘图组（serial-console-ops 技能指引的
+	// timdft_topology*）与文件传输组此前只在 registerTools（外接 HTTP MCP）
+	// 注册，内置 AI 看不到这些工具。
+	s.registerDrawioTools(srv)
+	s.registerFileTools(srv)
 	s.registerBootstrapTool(srv)
 	s.registerAgentRouteTool(srv)
 	return srv

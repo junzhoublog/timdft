@@ -65,6 +65,7 @@ func (a *App) mcpEnv() mcp.Env {
 		Approve:              a.mcpApprove,
 		Audit:                a.mcpAudit,
 		Policy:               a.mcpPolicy,
+		BuiltinPolicy:        a.builtinPolicy,
 		BrowserPort:          a.mcpBrowserPort,
 		Netops:               &netops.Service{},
 		NetopsPSRun:          a.NetopsPSRun,
@@ -1250,6 +1251,37 @@ func (a *App) mcpPolicy() mcp.Policy {
 		return p
 	default:
 		return mcp.PolicyConfirmWrite
+	}
+}
+
+// builtinPolicy returns the built-in AI's own command approval policy — the
+// mode button at the bottom of the AI panel (F70). It is independent from
+// the external MCP policy above: external MCP calls (client token in ctx)
+// use mcpPolicy, the built-in AI's calls (in-process session +
+// RunBuiltinRemoteTool, no token) use this one. Defaults to confirm_dangerous.
+func (a *App) builtinPolicy() mcp.Policy {
+	a.builtinApprovalMu.Lock()
+	defer a.builtinApprovalMu.Unlock()
+	switch p := mcp.Policy(a.builtinApprovalMode); p {
+	case mcp.PolicyConfirmAll, mcp.PolicyConfirmWrite, mcp.PolicyConfirmDangerous, mcp.PolicyBypass:
+		return p
+	default:
+		return mcp.PolicyConfirmDangerous
+	}
+}
+
+// SetBuiltinApprovalMode updates the built-in AI's command approval policy —
+// the AI panel's mode button. It never touches the external MCP policy in the
+// TIMDFT MCP settings, and vice versa (F70).
+func (a *App) SetBuiltinApprovalMode(mode string) error {
+	switch mcp.Policy(mode) {
+	case mcp.PolicyConfirmAll, mcp.PolicyConfirmWrite, mcp.PolicyConfirmDangerous, mcp.PolicyBypass:
+		a.builtinApprovalMu.Lock()
+		a.builtinApprovalMode = mode
+		a.builtinApprovalMu.Unlock()
+		return nil
+	default:
+		return fmt.Errorf("invalid built-in approval mode %q", mode)
 	}
 }
 

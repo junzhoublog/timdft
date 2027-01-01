@@ -298,3 +298,58 @@ func bridgeStringArg(args map[string]any, keys ...string) string {
 	}
 	return ""
 }
+
+// RunBuiltinRemoteTool runs a built-in AI call to an mcpclient-backed remote
+// toolset (mcp__playwright__* / mcp__wireshark__*) under the same gate the
+// external bridge applies (F69). The built-in AI reaches these tools directly
+// through the mcpclient manager (no bridge), so without this wrapper the
+// bridge's risk grading, approval and Playwright post-processing would be
+// skipped: browser_evaluate / run_code_unsafe / disruptive clicks would run
+// without confirmation, and session_id focusing / save reminder / the
+// observed-output buffer would not apply.
+//
+// server is "playwright" or "wireshark"; tool is the bare remote tool name;
+// call forwards to the internal client. Mirrors the BridgeRemoteTools handler.
+func (s *Server) RunBuiltinRemoteTool(ctx context.Context, server, tool string, args map[string]any, call BridgeCall) (string, error) {
+	if server != "playwright" && server != "wireshark" {
+		return call(ctx, tool, args)
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	isPlaywright := server == "playwright"
+	focusSID := ""
+	if isPlaywright {
+		sid, err := s.focusPlaywrightSessionArg(args)
+		if err != nil {
+			return "", err
+		}
+		focusSID = sid
+	}
+	risk := bridgeRisk(tool, args)
+	cmdLabel := server + "_" + tool
+	clickLabel := ""
+	if isPlaywright && tool == "browser_click" {
+		clickLabel = s.playwrightClickLabel(ctx, call, args)
+		if clickLabel != "" {
+			cmdLabel = cmdLabel + " " + clickLabel
+			if classifyBrowserTarget(clickLabel) == RiskDangerous {
+				risk = RiskDangerous
+			} else {
+				risk = RiskWrite
+			}
+		}
+	}
+	if err := s.gateExec(ctx, nil, focusSID, cmdLabel, risk); err != nil {
+		return "", err
+	}
+	out, err := call(ctx, tool, args)
+	s.audit(ctx, nil, server+"_"+tool, focusSID, "", nil, err)
+	if err != nil {
+		return "", err
+	}
+	if isPlaywright {
+		out = s.playwrightAfterCall(tool, clickLabel, focusSID, out)
+	}
+	return out, nil
+}

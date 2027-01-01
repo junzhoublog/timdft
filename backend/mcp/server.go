@@ -109,8 +109,14 @@ type Env struct {
 	Approve func(req ApprovalRequest) error
 	// Audit appends one JSONL entry.
 	Audit func(entry AuditEntry)
-	// Policy returns the active approval policy.
+	// Policy returns the active approval policy for external MCP calls
+	// (the call carries a client token in ctx).
 	Policy func() Policy
+	// BuiltinPolicy returns the approval policy for the built-in AI's calls
+	// (in-process "timdft" session / RunBuiltinRemoteTool — no token in ctx).
+	// F70: built-in AI and external MCP approval policies are independent;
+	// nil falls back to Policy.
+	BuiltinPolicy func() Policy
 	// BrowserPort returns the CDP loopback port of a live browser session —
 	// the browser MCP tools drive that window over DevTools. nil (or an error
 	// for non-browser sessions) disables the toolset.

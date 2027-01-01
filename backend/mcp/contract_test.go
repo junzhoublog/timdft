@@ -60,6 +60,10 @@ func TestSharedTelecomCapabilityContract(t *testing.T) {
 		"timdft_netops_subnet", "timdft_netops_ipinfo", "timdft_netops_ipquery", "timdft_netops_mac", "timdft_netops_arp",
 		"timdft_netops_routes", "timdft_netops_dns", "timdft_netops_ssl", "timdft_netops_mtu", "timdft_netops_sites",
 		"timdft_netops_connstats", "timdft_netops_portproc", "timdft_netops_conntest",
+		// F69: 拓扑绘图组与文件传输组此前只在外接服务器注册，内置 AI 也要有
+		"timdft_topology", "timdft_topology_png", "timdft_topology_pdf", "timdft_topology_edit",
+		"timdft_topology_pages", "timdft_topology_preview", "timdft_drawio_library",
+		"list_remote_dir", "upload_file", "download_file",
 	}
 	for _, name := range shared {
 		in, ok := internal[name]

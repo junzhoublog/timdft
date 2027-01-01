@@ -143,6 +143,8 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 - **远程传输保护**：非本机访问必须配置 PEM 证书和私钥并自动使用 HTTPS，缺证书拒绝启动；本机回环地址仍可使用 HTTP。
 - **一键对接**：生成令牌弹窗内置 TeleAgent / Claude Code / Codex 等客户端配置模板，复制粘贴即接入
 - **桥接工具参数透传（v1.5.81）**：`wireshark_*` / `playwright_*` 桥接工具对外暴露远端真实 InputSchema（参数名、必填、类型、说明），外接 AI 不再看到空参数表
+- **内置 AI 能力对齐（v1.5.83）**：内置 AI 补上拓扑绘图组（`timdft_topology*` / `timdft_drawio_library`）与文件传输组（`list_remote_dir` / `upload_file` / `download_file`）；内置直连的 `mcp__playwright__*` / `mcp__wireshark__*` 同样过桥接同源的判级与审批（`browser_evaluate`、危险标签 click、`capture_live` 等会弹确认），并支持 `session_id` 聚焦浏览器会话
+- **内置 AI 与外接 MCP 审批策略独立（v1.5.84）**：内置 AI 的命令审批策略由 AI 面板右下角档位控制（含其 MCP 工具）；「设置→TIMDFT MCP→命令审批策略」只作用于外接 MCP——两者互不影响，工具与判级保持一致
 
 ## 浏览器自动化与离线 Playwright 运行时（v1.5.18）
 
@@ -185,14 +187,14 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 
 ## 下载与发布
 
-当前发布版本 **v1.5.82**（[Release 页面](https://github.com/junzhoublog/timdft/releases/tag/v1.5.82)）：
+当前发布版本 **v1.5.84**（[Release 页面](https://github.com/junzhoublog/timdft/releases/tag/v1.5.84)）：
 
 | 产物 | 说明 | 下载 |
 |---|---|---|
-| `TIMDFT.exe` | UPX 压缩绿色版（44.9 MB） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.82/TIMDFT.exe) |
-| `TIMDFT-amd64-installer.exe` | NSIS 安装包（47.4 MB，自动补 WebView2） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.82/TIMDFT-amd64-installer.exe) |
+| `TIMDFT.exe` | UPX 压缩绿色版（44.9 MB） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.84/TIMDFT.exe) |
+| `TIMDFT-amd64-installer.exe` | NSIS 安装包（47.4 MB，自动补 WebView2） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.84/TIMDFT-amd64-installer.exe) |
 
-SHA256：`TIMDFT.exe` = `419ed7180ded0ca943204938e4f5ea72fcc4791fc201cffe354c869a47c53b13`；`TIMDFT-amd64-installer.exe` = `4e1f56bbb478a8ac7d79911535c13e67a3e11995070a71348711cbd7ca763843`。
+SHA256：`TIMDFT.exe` = `c78f2d27ae717995840b5a73a78619760aff6847398af696d289011d7622862c`；`TIMDFT-amd64-installer.exe` = `87341207f3b75dcb64e4e32912c66be90e7ed4615ae42fdaaf3e7511c2b6b8b5`。
 
 本地复现打包：`build-local.ps1 -Target all` 产出 exe 与安装包后，再用 `upx -9` 压缩主程序并以 `-Target installer` 重打安装包即可；校验值（SHA256）随每次交付在 CHANGELOG 记录。
 

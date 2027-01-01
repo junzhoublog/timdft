@@ -1,6 +1,25 @@
-﻿# TIMDFT 更新日志
+# TIMDFT 更新日志
 
 基于 uniTerm（Apache-2.0）fork 改造的电信装维智能交付与故障处理终端。
+
+## v1.5.84（2027-01-02）
+
+- **F70（中·审批策略独立）内置 AI 与外接 MCP 的命令审批策略分离、互不影响**（`backend/mcp/server.go`、`backend/mcp/tools.go`、`app.go`、`app_mcp.go`、`frontend/src/components/AISidebar.vue`、`frontend/src/i18n/locales/*.json`）
+  - 现状问题：内置 AI 面板右下角档位（`aiStore.mode`）只作用于内置 AI 的终端命令（execute_command/start_command）；内置 AI 的 MCP 工具（`mcp__timdft__*` / `mcp__wireshark__*` / `mcp__playwright__*`）审批走服务端 gateExec，取的是「设置→TIMDFT MCP→命令审批策略」——与外接 MCP 共用同一策略，导致内置档位管不到内置工具、改 MCP 设置会影响内置。
+  - 修复：`mcp.Env` 新增 `BuiltinPolicy`；`gateExec` / `gateConnect` 改经 `policyFor(ctx)` —— 带令牌（外接 MCP）用 `Policy`（TIMDFT MCP 设置），无令牌（内置 AI 进程内会话 + `RunBuiltinRemoteTool`）用 `BuiltinPolicy`（AI 面板档位）；内置档位由前端 `SetBuiltinApprovalMode(mode)` 同步到后端，默认 `confirm_dangerous`。工具集、判级（bridgeRisk 等）与审计保持同源一致。
+  - 文案：「设置→TIMDFT MCP→命令审批策略」描述改为「外接 MCP Agent 执行命令前是否需要你在 TIMDFT 中确认（与内置 AI 面板的档位互不影响）」。
+  - 测试：新增 `backend/mcp/gate_policy_split_test.go`（gateExec 7 组内置/外接场景 + `BuiltinPolicy` 为空回退 + gateConnect 3 组）全部通过；`go build ./...` 通过；`go test ./backend/mcp ./backend/mcpclient` 仅 3 个既有环境失败。
+- **Windows 分发**：`TIMDFT.exe` FileVersion 1.5.84，UPX 后 44,936,192 字节；`TIMDFT-amd64-installer.exe` 47,433,527 字节。SHA256：`TIMDFT.exe` = `c78f2d27ae717995840b5a73a78619760aff6847398af696d289011d7622862c`；`TIMDFT-amd64-installer.exe` = `87341207f3b75dcb64e4e32912c66be90e7ed4615ae42fdaaf3e7511c2b6b8b5`。
+
+## v1.5.83（2027-01-01）
+
+- **F69（中·内置 AI 对齐）内置 AI 补齐与外接 MCP 的能力/逻辑差距**（`backend/mcp/internal.go`、`backend/mcp/bridge.go`、`backend/mcp/tools_wireshark.go`、`app_ai.go`、`backend/mcpclient/manager.go`、`frontend/src/services/mcpTools.ts`）
+  - **工具面**：`InternalToolServer` 补注册 `registerDrawioTools` 与 `registerFileTools`——内置 AI 此前缺 12 个工具（拓扑/drawio 7 个 `timdft_topology*` / `timdft_drawio_library` + `list_remote_dir` / `upload_file` / `download_file`；`connect` / `list_connections` 属终端管理，设计差异）。`contract_test` 共享清单加入拓扑/文件 10 个工具，断言内置与外接同名同 schema。
+  - **判级/审批**：内置 AI 直连 mcpclient 的 `mcp__playwright__*` / `mcp__wireshark__*` 此前绕过桥接层（无判级无审批）。新增 `Server.RunBuiltinRemoteTool`：与外接 `BridgeRemoteTools` 同一套 `bridgeRisk` 判级（`browser_evaluate` / `browser_run_code_unsafe` / 危险标签 click → dangerous）、`gateExec` 审批（F66 只读免审批同样生效）、audit、playwright `session_id` 聚焦 + 点击标签回查 + 保存提醒 + 观测缓冲。`CallMCPTool` 对这两个 server 走该方法；`clientLabel(nil)` 记为 `timdft-builtin-ai`。
+  - **内置 playwright 补 `session_id` 可选参数**：`ListMCPTools` 返回前由 `addPlaywrightSessionArgHint` 注入 schema 与描述（外接桥接同样参数），可指向 `list_sessions` 的 browser 会话聚焦共享 CDP 代理。
+  - **口径**：独立 wireshark helper（内置 AI，无前缀工具名）的链式描述去掉 `wireshark_` 前缀（`wiresharkChainDesc`）；`toAgentToolEntry` 的「External MCP tool」后缀改为「MCP tool」。
+  - **测试**：新增 `backend/mcp/builtin_remote_test.go`（gate、confirm_dangerous 下只读豁免、click 标签判级、session_id 聚焦、bare 描述）全部通过；`go build ./...`、`go test ./backend/mcp`、`./backend/mcpclient` 通过（仅 3 个既有环境失败）。
+- **Windows 分发**：`TIMDFT.exe` FileVersion 1.5.83，UPX 后 44,931,584 字节；`TIMDFT-amd64-installer.exe` 47,427,950 字节。SHA256：`TIMDFT.exe` = `422c57fab073c3253c1b2445798ae7b35e0d69a9d5f7f1ecae9d206c75ac0f94`；`TIMDFT-amd64-installer.exe` = `7e546cbba3376520d2e8d264c0583e3adcf6807b7f987dc31a1790e91d4fb5f0`。
 
 ## v1.5.82（2027-01-01）
 
