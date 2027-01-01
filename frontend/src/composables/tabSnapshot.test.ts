@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 vi.hoisted(() => {
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: false, addEventListener: () => {} }) })
-  vi.stubGlobal('document', { createElement: () => ({}), documentElement: { dataset: {}, style: {} } })
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false, addEventListener: () => {} }), navigator: { userAgent: 'node' } })
+  vi.stubGlobal('document', {
+    createElement: () => ({}),
+    documentElement: { dataset: {}, style: {} },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })
   vi.stubGlobal('localStorage', { setItem: () => {} })
+  vi.stubGlobal('navigator', { userAgent: 'node' })
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
 })
 vi.mock('@wailsio/runtime', () => ({ Events: { On: vi.fn(() => () => {}) } }))
 vi.mock('../i18n', () => ({ setLocale: vi.fn() }))

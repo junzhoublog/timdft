@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -88,6 +89,142 @@ func TestMCPBrowserSessionsDiscoverableInBothExecModes(t *testing.T) {
 		if len(conns) != 1 || conns[0].Type != "browser" || conns[0].ID != "browser-1" {
 			t.Fatalf("%s: connections = %+v", mode, conns)
 		}
+	}
+}
+
+func TestMCPTokensPersistNameAndHashWithoutScope(t *testing.T) {
+	a := &App{dataDir: t.TempDir()}
+	if _, err := a.GenerateMCPToken("reader"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.GenerateMCPToken("operator"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := a.mcpReadTokens()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Tokens) != 2 || data.Tokens[0].Name != "reader" || data.Tokens[1].Name != "operator" {
+		t.Fatalf("tokens = %+v", data.Tokens)
+	}
+	for _, rec := range data.Tokens {
+		if rec.Hash == "" {
+			t.Fatalf("token %q has no hash", rec.Name)
+		}
+	}
+	loaded := a.mcpLoadTokens()
+	if loaded[data.Tokens[0].Hash].Name != "reader" || loaded[data.Tokens[1].Hash].Name != "operator" {
+		t.Fatalf("loaded tokens = %+v", loaded)
+	}
+	// A legacy mcp.json still carrying "scope" must load, and the field is
+	// dropped on the next write: tokens no longer gate tool access.
+	legacy := `{"tokens":[{"name":"old","hash":"abc","scope":"read"}]}`
+	if err := os.WriteFile(a.mcpTokensPath(), []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.mcpLoadTokens()["abc"]; got.Name != "old" {
+		t.Fatalf("legacy token = %+v", got)
+	}
+	if _, err := a.GenerateMCPToken("rotated"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(a.mcpTokensPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "scope") {
+		t.Fatalf("scope still persisted after removal: %s", raw)
+	}
+}
+
+// KB and generation are cross-cutting capabilities: the generation and
+// discipline skills must declare their dependency on the KB layer, so the
+// router and the graded context cannot silently drop it.
+func TestSystemSkillManifestsDeclareCrossLayerDependencies(t *testing.T) {
+	for _, test := range []struct {
+		skill       string
+		layer       string
+		dependsOnKB bool
+	}{
+		{"netcfg-studio", "generation", true},
+		{"serial-console-ops", "discipline", true},
+		{"survey-delivery-fault-kb", "kb", false},
+	} {
+		raw, err := builtinSkillsFS.ReadFile("skills/" + test.skill + "/skill-manifest.json")
+		if err != nil {
+			t.Fatalf("%s: %v", test.skill, err)
+		}
+		var doc struct {
+			Layers        []string `json:"layers"`
+			DependsOn     []string `json:"dependsOn"`
+			RequiredTools []string `json:"requiredTools"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatalf("%s: %v", test.skill, err)
+		}
+		if len(doc.Layers) != 1 || doc.Layers[0] != test.layer {
+			t.Errorf("%s layers = %v, want [%s]", test.skill, doc.Layers, test.layer)
+		}
+		hasKBDep := false
+		for _, d := range doc.DependsOn {
+			if d == "kb" {
+				hasKBDep = true
+			}
+		}
+		if hasKBDep != test.dependsOnKB {
+			t.Errorf("%s dependsOn = %v, want kb=%v", test.skill, doc.DependsOn, test.dependsOnKB)
+		}
+		if test.dependsOnKB {
+			found := false
+			for _, tool := range doc.RequiredTools {
+				if strings.HasPrefix(tool, "timdft_kb_") {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("%s must require KB tools: %v", test.skill, doc.RequiredTools)
+			}
+		}
+	}
+}
+
+func TestMCPListSkillsFiltersDisabledAndNonInvocable(t *testing.T) {
+	dir := t.TempDir()
+	skills := store.NewSkillsStore(dir)
+	write := func(name, extra string) {
+		t.Helper()
+		skillDir := filepath.Join(dir, "skills", name)
+		if err := os.MkdirAll(skillDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		content := "---\nname: " + name + "\ndescription: test skill\n" + extra + "---\nbody"
+		if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("enabled", "")
+	write("disabled", "")
+	write("non-invocable", "disable-model-invocation: true\n")
+	manifest := `{"coreSections":["核心规则"],"requiredTools":["timdft_kb_query"],"requiredGates":["cite_sources"]}`
+	if err := os.WriteFile(filepath.Join(dir, "skills", "enabled", "skill-manifest.json"), []byte(manifest), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := skills.List(); err != nil {
+		t.Fatal(err)
+	}
+	if err := skills.SetEnabled("disabled", false); err != nil {
+		t.Fatal(err)
+	}
+	a := &App{skillsStore: skills}
+	got, err := a.mcpListSkills()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Name != "enabled" || !got[0].Enabled {
+		t.Fatalf("skills = %+v", got)
+	}
+	if got[0].ContentHash == "" || got[0].ManifestPath != "skill-manifest.json" || len(got[0].RequiredGates) != 1 || got[0].RequiredGates[0] != "cite_sources" {
+		t.Fatalf("skill manifest = %+v", got[0])
 	}
 }
 
@@ -869,10 +1006,59 @@ func TestVendorHostnameStripsCommitMarker(t *testing.T) {
 		"R1#":                        "R1",
 		"<FZ-FW>":                    "FZ-FW",
 		"[*FZ-FW]":                   "FZ-FW",
+		// prompt + echoed command on the same screen line
+		"<H3C>display clock":                   "H3C",
+		"[H3C]display clock":                   "H3C",
+		"[H3C-GigabitEthernet0/0/1]display ip": "H3C",
 	}
 	for prompt, want := range cases {
 		if got := vendorHostname(prompt); got != want {
 			t.Errorf("vendorHostname(%q) = %q, want %q", prompt, got, want)
 		}
 	}
+}
+
+// F50: a resize recreates the capture emulator blank (SessionResize keeps only
+// the prompt row in carriedSeed). A freshly connected SSH/telnet session must
+// still resolve its device name, otherwise its change takes a session-scoped
+// interlock key and another channel's device:<name> lock no longer blocks it.
+func TestMcpDeviceNameFallsBackToCarriedSeedAfterResize(t *testing.T) {
+	s := session.NewSSHSession("netdev")
+	a := &App{sessionManager: session.NewSessionManager()}
+	a.sessionManager.Add(s)
+	t.Cleanup(func() { a.removeCapture(s.ID()) })
+
+	cap := a.sessionCaptureFor(s)
+	cap.mu.Lock()
+	cap.carriedSeed = mcp.ScreenSeed{Line: "<H3C>"}
+	cap.mu.Unlock()
+
+	if got := a.mcpDeviceName(s.ID()); got != "H3C" {
+		t.Fatalf("mcpDeviceName after resize = %q, want H3C from carriedSeed", got)
+	}
+}
+
+// MCP connect on a browser connection asks the UI to open the embedded browser
+// tab and blocks until McpBrowserOpened delivers the embedded session id (F52).
+func TestMcpBrowserOpenedDeliversSessionID(t *testing.T) {
+	a := &App{}
+	ch := make(chan string, 1)
+	mcpBrowserOpenWaiters.Lock()
+	mcpBrowserOpenWaiters.m["req-1"] = ch
+	mcpBrowserOpenWaiters.Unlock()
+	t.Cleanup(func() {
+		mcpBrowserOpenWaiters.Lock()
+		delete(mcpBrowserOpenWaiters.m, "req-1")
+		mcpBrowserOpenWaiters.Unlock()
+	})
+	a.McpBrowserOpened("req-1", "embedded-abc")
+	select {
+	case got := <-ch:
+		if got != "embedded-abc" {
+			t.Fatalf("delivered session id = %q, want embedded-abc", got)
+		}
+	default:
+		t.Fatal("McpBrowserOpened did not deliver the session id")
+	}
+	a.McpBrowserOpened("unknown-request", "x") // unknown request ids are a no-op
 }

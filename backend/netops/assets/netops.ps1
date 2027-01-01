@@ -55,8 +55,14 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 # Npcap (wpcap.dll) 抓包辅助：用于 环路(3) / DHCP(5) / LLDP(8)
 # =========================================================
 if (-not ('NetOpsPcap' -as [type])) {
+  # F68：Npcap 未勾选 WinPcap 兼容模式时，System32 根目录可能残留旧 WinPcap 的 wpcap.dll
+  # （4.1.x），DllImport("wpcap.dll") 会命中它，pcap_findalldevs 枚举为 0（误判未安装）。
+  # 若 Npcap 目录下有 wpcap.dll，就把内嵌 C# 的库名解析为它的绝对路径。
+  $wpcapLib = 'wpcap.dll'
+  $npcapDll = 'C:\Windows\System32\Npcap\wpcap.dll'
+  if (Test-Path -LiteralPath $npcapDll) { $wpcapLib = $npcapDll }
   try {
-    Add-Type -TypeDefinition @'
+    $npcapSrc = @'
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -66,15 +72,15 @@ using System.Threading;
 public class NetOpsPcap {
   [StructLayout(LayoutKind.Sequential)] public struct bpf_program { public uint bf_len; public IntPtr bf_insns; }
   [StructLayout(LayoutKind.Sequential)] public struct pcap_if { public IntPtr next; public IntPtr name; public IntPtr description; public IntPtr addresses; public uint flags; }
-  [DllImport("wpcap.dll", CharSet=CharSet.Ansi)] static extern IntPtr pcap_open_live(string dev, int snaplen, int promisc, int to_ms, StringBuilder errbuf);
-  [DllImport("wpcap.dll", CharSet=CharSet.Ansi)] static extern int pcap_compile(IntPtr p, ref bpf_program fp, string filter, int optimize, uint netmask);
-  [DllImport("wpcap.dll")] static extern int pcap_setfilter(IntPtr p, ref bpf_program fp);
-  [DllImport("wpcap.dll")] static extern void pcap_freecode(ref bpf_program fp);
-  [DllImport("wpcap.dll")] static extern int pcap_next_ex(IntPtr p, out IntPtr hdr, out IntPtr data);
-  [DllImport("wpcap.dll")] static extern void pcap_close(IntPtr p);
-  [DllImport("wpcap.dll")] static extern int pcap_sendpacket(IntPtr p, byte[] buf, int size);
-  [DllImport("wpcap.dll", CharSet=CharSet.Ansi)] static extern int pcap_findalldevs(out IntPtr alldevs, StringBuilder errbuf);
-  [DllImport("wpcap.dll")] static extern void pcap_freealldevs(IntPtr alldevs);
+  [DllImport(@"__WPCAP_LIB__", CharSet=CharSet.Ansi)] static extern IntPtr pcap_open_live(string dev, int snaplen, int promisc, int to_ms, StringBuilder errbuf);
+  [DllImport(@"__WPCAP_LIB__", CharSet=CharSet.Ansi)] static extern int pcap_compile(IntPtr p, ref bpf_program fp, string filter, int optimize, uint netmask);
+  [DllImport(@"__WPCAP_LIB__")] static extern int pcap_setfilter(IntPtr p, ref bpf_program fp);
+  [DllImport(@"__WPCAP_LIB__")] static extern void pcap_freecode(ref bpf_program fp);
+  [DllImport(@"__WPCAP_LIB__")] static extern int pcap_next_ex(IntPtr p, out IntPtr hdr, out IntPtr data);
+  [DllImport(@"__WPCAP_LIB__")] static extern void pcap_close(IntPtr p);
+  [DllImport(@"__WPCAP_LIB__")] static extern int pcap_sendpacket(IntPtr p, byte[] buf, int size);
+  [DllImport(@"__WPCAP_LIB__", CharSet=CharSet.Ansi)] static extern int pcap_findalldevs(out IntPtr alldevs, StringBuilder errbuf);
+  [DllImport(@"__WPCAP_LIB__")] static extern void pcap_freealldevs(IntPtr alldevs);
 
   public static string ListDevices() {
     IntPtr head; StringBuilder err = new StringBuilder(256);
@@ -233,7 +239,9 @@ public class NetOpsPcap {
     return sb.ToString();
   }
 }
-'@ -ErrorAction Stop
+'@
+    $npcapSrc = $npcapSrc.Replace('__WPCAP_LIB__', $wpcapLib)
+    Add-Type -TypeDefinition $npcapSrc -ErrorAction Stop
   } catch { }
 }
 
@@ -253,7 +261,7 @@ function Get-PcapDeviceForIfIndex([int]$ifIndex) {
 
 function Get-NpcapStatus {
   $dll = ''
-  foreach ($p in @('C:\Windows\System32\wpcap.dll', 'C:\Windows\System32\Npcap\wpcap.dll')) { if (Test-Path -LiteralPath $p) { $dll = $p; break } }
+  foreach ($p in @('C:\Windows\System32\Npcap\wpcap.dll', 'C:\Windows\System32\wpcap.dll')) { if (Test-Path -LiteralPath $p) { $dll = $p; break } }
   $svcState = 'NotInstalled'
   try { $svc = Get-Service -Name 'npcap' -ErrorAction Stop; $svcState = [string]$svc.Status } catch {}
   $typeOk = [bool]('NetOpsPcap' -as [type])

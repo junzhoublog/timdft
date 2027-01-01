@@ -179,6 +179,14 @@ describe('useTerminalInput', () => {
       expect(extracted).toEqual(['ls'])
     })
 
+    it('falls back to the local line buffer when terminal prompt extraction fails', () => {
+      const extracted: string[] = []
+      const t = makeInput(null, (cmd) => extracted.push(cmd))
+      t.handleInput('git status')
+      t.handleInput('\r')
+      expect(extracted).toEqual(['git status'])
+    })
+
     it('walks up from cursor row when the cursor row has no prompt', () => {
       const extracted: string[] = []
       const t = makeInput(mkTerminal({

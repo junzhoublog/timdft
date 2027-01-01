@@ -72,12 +72,20 @@ type CommandFunc func(commandID string) (sessionID string, exec SSHExecutor, ok 
 
 // SkillMeta is one installed skill, as seen through the MCP tool surface.
 type SkillMeta struct {
-	Name           string `json:"name"`
-	Description    string `json:"description"`
-	IsSystem       bool   `json:"isSystem"`
-	HasReferences  bool   `json:"hasReferences"`
-	ScriptCount    int    `json:"scriptCount"`
-	ModelInvocable bool   `json:"modelInvocable"`
+	Name           string   `json:"name"`
+	Description    string   `json:"description"`
+	IsSystem       bool     `json:"isSystem"`
+	HasReferences  bool     `json:"hasReferences"`
+	ScriptCount    int      `json:"scriptCount"`
+	ModelInvocable bool     `json:"modelInvocable"`
+	Enabled        bool     `json:"enabled"`
+	ContentHash    string   `json:"contentHash,omitempty"`
+	ManifestPath   string   `json:"manifestPath,omitempty"`
+	CoreSections   []string `json:"coreSections,omitempty"`
+	RequiredTools  []string `json:"requiredTools,omitempty"`
+	RequiredGates  []string `json:"requiredGates,omitempty"`
+	Layers         []string `json:"layers,omitempty"`
+	DependsOn      []string `json:"dependsOn,omitempty"`
 }
 
 // Env is everything the MCP server needs from the app. All fields are
@@ -121,9 +129,20 @@ type Env struct {
 	// NetopsPSRun runs the full 0-10 CLI (common-netops-toolbox script) and
 	// returns parsed key=value output. nil disables timdft_netops_run.
 	NetopsPSRun func(action, target, extra string) netops.PSResult
+	// NetopsCameraSnapshot grabs a single JPEG frame from a camera RTSP stream
+	// (read-only). nil disables timdft_netops_camera action=snapshot.
+	NetopsCameraSnapshot func(target, rtsp string) map[string]string
+	// NetopsLocalService starts/stops a built-in local server (write-class).
+	NetopsLocalService func(in LocalServiceRequest) (string, error)
+	// NetopsFirewall probes/lists/changes a saved remote host's firewall using
+	// the saved connection's credentials (never inline passwords).
+	NetopsFirewall func(action, connID string) (any, error)
 	// NetcfgValidate runs skills/netcfg-studio/scripts/validate_config.py on the
 	// generated configuration and returns its report (生成后自动预检回灌).
 	NetcfgValidate func(vendor, script string) (string, error)
+	// ResolveTokenInfo resolves a token hash to its current client name.
+	// When set, it is preferred over ResolveToken for hot-reloaded tokens.
+	ResolveTokenInfo func(hash string) TokenInfo
 	// ResolveToken resolves a token hash to its client name, re-reading
 	// persisted tokens when the file changed (so tokens written elsewhere
 	// take effect without a restart). "" = unknown token. When nil, the
@@ -136,7 +155,7 @@ type Env struct {
 	FileSession func(sessionID string) (FileExecutor, error)
 	// Foreground runs a command in the live terminal PTY as an async job and
 	// completes on a shell acknowledgement, never terminal silence. When nil the
-	// unified uniterm_exec tool reports foreground mode unsupported; background
+	// unified timdft_exec tool reports foreground mode unsupported; background
 	// mode still works over Sessions/Commands.
 	Foreground ForegroundJobs
 	// ExecMode returns the user-selected execution mode: "background" (SSH
@@ -161,6 +180,9 @@ type Env struct {
 	// sessions to network-device CLIs. Used to pick the network-device command
 	// risk classifier on vendor CLIs.
 	SessionShell func(sessionID string) string
+	// StateDir persists validation/change workflow state (agent-changes.json).
+	// Empty keeps the in-memory behavior used by isolated tests.
+	StateDir func() string
 	// DeviceName returns the device's name for a session (parsed from its
 	// vendor prompt, falling back to the session title). Used for backup
 	// file naming; "" when unknown.
@@ -261,6 +283,12 @@ const (
 	RiskRead RiskClass = iota
 	RiskWrite
 	RiskDangerous
+	// RiskUnknown: the verb is not in the read/write vocabulary (O12). It is
+	// ordered after RiskDangerous so every confirmation policy that covers
+	// writes (risk >= RiskWrite) covers unknown commands too — an unknown
+	// command is never treated as read-only. Its output ordering above
+	// dangerous is only the numeric encoding; gateExec compares thresholds.
+	RiskUnknown
 )
 
 // ApprovalRequest is one confirmation dialog.
@@ -306,6 +334,8 @@ type Server struct {
 	started bool
 	// finishedBg caches sync-completed background results for the unified
 	// uniterm_exec_result poll path (keyed by bg- jobId).
+	tlsCertFile      string
+	tlsKeyFile       string
 	finishedBg       map[string]finishedBackground
 	foregroundOutput map[string]terminalOutputOptions
 	// previews tracks live draw.io preview servers by port (killed/replaced
@@ -319,25 +349,58 @@ type Server struct {
 	// normalization middleware can repair client-side type drift (argnorm.go).
 	argMu      sync.RWMutex
 	argSchemas map[string]*jsonschema.Schema
+	// toolNames records every registered tool name, so an unknown-name call can
+	// be audited before the SDK rejects it. Guarded by argMu.
+	toolNames map[string]bool
+
+	// changeMu guards validation and per-change workflow records.
+	changeMu    sync.Mutex
+	validations map[string]validationRecord
+	changes     map[string]*changeRecord
+
+	// rulesMu guards per-client bootstrap receipts for the write-tool gate.
+	rulesMu  sync.Mutex
+	receipts map[string]rulesReceipt
+
+	// skillReadMu guards per-client skill-file read receipts, so re-reading an
+	// unchanged file does not resend the full text.
+	skillReadMu sync.Mutex
+	skillReads  map[string]map[string]string
 
 	// observedOutput is the anti-injection buffer (echoed rule): recent tool
 	// output lines. A command that appears in them was copied out of untrusted
 	// output — a prompt-injection replay — and must be confirmed regardless of
-	// its graded risk. Only ever ADDS confirmation; bypass stays bypass.
+	// its graded risk. This deliberately adds confirmation even in bypass mode.
 	observedMu    sync.Mutex
 	observedLines []string
 	observedSize  int
+
+	// deviceNameMu guards lastDeviceName: the last non-empty device name each
+	// session resolved to. A transient resolution failure must not degrade
+	// deviceKey to a session-scoped interlock key while another channel holds
+	// device:<name> for the same physical device (F47).
+	deviceNameMu   sync.Mutex
+	lastDeviceName map[string]string
+
+	// vendorMu guards vendorByDevice: the vendor identified from a device's own
+	// version banner (display version), cached per device key so repeated
+	// validations do not re-run the command (F55).
+	vendorMu       sync.Mutex
+	vendorByDevice map[string]string
 }
 
-// TokenInfo is the stored form of one client token.
+// TokenInfo is the stored form of one client token. Tokens identify the client
+// for approvals and audit; they carry no per-tool permission profile. Tool
+// access is uniform across clients and gated by the approval policy instead.
 type TokenInfo struct {
-	Name  string `json:"name"`
-	Scope string `json:"scope,omitempty"`
+	Name string `json:"name"`
 }
 
 // NewServer builds a server (not yet listening).
 func NewServer(env Env) *Server {
-	return &Server{env: env, tokens: make(map[string]TokenInfo)}
+	srv := &Server{env: env, tokens: make(map[string]TokenInfo), validations: make(map[string]validationRecord), changes: make(map[string]*changeRecord)}
+	srv.loadPersistedChanges()
+	return srv
 }
 
 // Port reports the listening port (0 when not running).
@@ -361,12 +424,24 @@ func (s *Server) SetTokens(tokens map[string]TokenInfo) {
 	s.tokens = tokens
 }
 
+// SetTLSFiles configures the PEM certificate and key required for remote
+// (non-loopback) MCP serving. Loopback HTTP remains unchanged.
+func (s *Server) SetTLSFiles(certFile, keyFile string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tlsCertFile = certFile
+	s.tlsKeyFile = keyFile
+}
+
 // Start preserves active sessions when the listener configuration is unchanged.
 // Otherwise it restarts the listener on the requested port. Remote access must be
 // explicitly enabled; otherwise both the listener and SDK restrict it to localhost.
 func (s *Server) Start(port int, allowRemote bool) error {
 	s.lifecycleMu.Lock()
 	defer s.lifecycleMu.Unlock()
+	if allowRemote && (strings.TrimSpace(s.tlsCertFile) == "" || strings.TrimSpace(s.tlsKeyFile) == "") {
+		return fmt.Errorf("remote MCP requires tlsCertFile and tlsKeyFile (PEM); loopback HTTP remains available")
+	}
 	s.mu.Lock()
 	unchanged := s.started && s.listenPort == port && s.allowRemote == allowRemote
 	s.mu.Unlock()
@@ -381,7 +456,7 @@ func (s *Server) Start(port int, allowRemote bool) error {
 	}, s.serverOptions())
 	// Normalization runs inside recoverMiddleware so a panic while repairing
 	// arguments is still contained, and before the SDK validates them.
-	srv.AddReceivingMiddleware(recoverMiddleware, s.normalizeArgsMiddleware)
+	srv.AddReceivingMiddleware(recoverMiddleware, s.normalizeArgsMiddleware, s.auditUnknownToolMiddleware)
 	s.registerTools(srv)
 
 	handler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
@@ -397,7 +472,7 @@ func (s *Server) Start(port int, allowRemote bool) error {
 		return fmt.Errorf("mcp: listen: %w", err)
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", s.authMiddleware(handler))
+	mux.Handle("/mcp", s.authMiddleware(s.auditHTTPRejections(handler)))
 	httpSrv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 
 	s.mu.Lock()
@@ -412,7 +487,13 @@ func (s *Server) Start(port int, allowRemote bool) error {
 	s.mu.Unlock()
 
 	go func() {
-		if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
+		var err error
+		if allowRemote {
+			err = httpSrv.ServeTLS(ln, s.tlsCertFile, s.tlsKeyFile)
+		} else {
+			err = httpSrv.Serve(ln)
+		}
+		if err != nil && err != http.ErrServerClosed {
 			log.Writef("mcp: serve: %v", err)
 		}
 	}()
@@ -477,27 +558,41 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		// Validate browser origins on every method, including GET streams.
 		// CLI clients and SSH forwarding normally send no Origin header.
 		if !validRequestOrigin(r) {
+			s.auditRejection(r.Context(), "(auth)", fmt.Sprintf(
+				"invalid Origin header from %s on %s %s", r.RemoteAddr, r.Method, r.URL.Path))
 			http.Error(w, "Forbidden: invalid Origin header", http.StatusForbidden)
 			return
 		}
 		token := bearerToken(r)
 		key := HashToken(token)
-		name := ""
-		if s.env.ResolveToken != nil {
-			name = s.env.ResolveToken(key)
+		info := TokenInfo{}
+		if s.env.ResolveTokenInfo != nil {
+			info = s.env.ResolveTokenInfo(key)
+		} else if s.env.ResolveToken != nil {
+			info.Name = s.env.ResolveToken(key)
 		}
-		if name == "" {
+		if info.Name == "" {
 			s.mu.Lock()
-			info, ok := s.tokens[key]
+			resolved, ok := s.tokens[key]
 			s.mu.Unlock()
 			if !ok {
+				// Never record the token itself — only whether it was absent or
+				// unrecognized, which is what distinguishes a config mistake
+				// from a rotated token.
+				reason := "invalid or revoked bearer token"
+				if token == "" {
+					reason = "missing bearer token"
+				}
+				s.auditRejection(r.Context(), "(auth)", fmt.Sprintf(
+					"%s from %s on %s %s", reason, r.RemoteAddr, r.Method, r.URL.Path))
 				w.Header().Set("WWW-Authenticate", `Bearer realm="TIMDFT"`)
 				http.Error(w, "invalid or missing token", http.StatusUnauthorized)
 				return
 			}
-			name = info.Name
+			info = resolved
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tokenNameContextKey{}, name)))
+		ctx := context.WithValue(r.Context(), tokenNameContextKey{}, info.Name)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

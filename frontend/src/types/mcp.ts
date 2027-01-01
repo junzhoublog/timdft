@@ -21,6 +21,8 @@ export interface MCPSettings {
   port?: number
   policy?: string
   execMode?: string
+  tlsCertFile?: string
+  tlsKeyFile?: string
   maxConcurrentCommands?: number
 }
 
@@ -28,6 +30,6 @@ export const DEFAULT_MCP_SETTINGS: MCPSettings = {
   enabled: false,
   allowRemote: false,
   policy: 'confirm_write',
-  execMode: 'background',
+  execMode: 'foreground',
   maxConcurrentCommands: 8,
 }

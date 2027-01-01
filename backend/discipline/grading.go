@@ -117,6 +117,49 @@ var netdevReadVerbs = []string{
 	"ping", "tracert", "traceroute",
 }
 
+// netdevNeutralVerbs are recognised commands that neither modify state nor
+// query the device: view switches and session control. They stay read-level;
+// without them system-view/quit would be graded unknown after O12.
+var netdevNeutralVerbs = []string{
+	"system-view", "configure", "end", "quit", "exit", "return",
+	"enable", "disable", "screen-length", "terminal", "help",
+}
+
+// netdevFilterVerbs are display-pipeline filter verbs. splitSegments cuts a
+// command on '|', so "display current-configuration | include local-user"
+// yields the segment "include local-user" — without this list its head was
+// not in any vocabulary and the whole read-only command graded unknown (F46,
+// prompted under confirm_write / confirm_dangerous). Exact match only:
+// prefix matching would let short heads like "in" pass as read.
+var netdevFilterVerbs = []string{"include", "exclude", "begin", "section", "count"}
+
+// isNetdevKnownVerb reports whether the segment's head is a recognised read
+// verb, a display pipeline filter verb or a neutral (view/session) verb. A
+// segment that is neither dangerous nor write nor recognised gets the unknown
+// grade instead of defaulting to read-only (O12).
+func isNetdevKnownVerb(low string) bool {
+	head := low
+	if i := strings.IndexByte(low, ' '); i >= 0 {
+		head = low[:i]
+	}
+	for _, v := range netdevReadVerbs {
+		if prefixesVerb(head, v) {
+			return true
+		}
+	}
+	for _, v := range netdevNeutralVerbs {
+		if prefixesVerb(head, v) {
+			return true
+		}
+	}
+	for _, v := range netdevFilterVerbs {
+		if head == v {
+			return true
+		}
+	}
+	return false
+}
+
 // prefixesVerb reports whether head is verb itself or a unique-prefix-style
 // abbreviation of it (same >=2 rune rule as the write matcher).
 func prefixesVerb(head, verb string) bool {
@@ -184,11 +227,19 @@ func ClassifyNetdevCommandFamily(cmd string, ciscoStyle bool) Risk {
 		if isNetdevDanger(low) {
 			return RiskDangerous
 		}
-		if isNetdevWrite(low) {
-			if ciscoStyle && ambiguousReadAbbrev(low) {
-				continue
+		if isNetdevWrite(low) && !(ciscoStyle && ambiguousReadAbbrev(low)) {
+			if overall == RiskRead || overall == RiskUnknown {
+				overall = RiskWrite
 			}
-			overall = RiskWrite
+			continue
+		}
+		// O12: a head that is neither a write verb nor a known read/neutral
+		// verb is graded unknown rather than read-only, so it cannot slip
+		// past the write-level confirmation policy as a “read” command.
+		if !isNetdevKnownVerb(low) {
+			if overall == RiskRead {
+				overall = RiskUnknown
+			}
 		}
 	}
 	return overall

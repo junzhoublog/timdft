@@ -17,6 +17,7 @@ const (
 	RiskRead      Risk = iota // display / ping / show — no confirmation
 	RiskWrite                 // configuration change — write-level policy
 	RiskDangerous             // reboot / reset / delete — explicit approval
+	RiskUnknown               // verb not in the vocabulary — never treated as read-only
 )
 
 func (r Risk) String() string {
@@ -25,6 +26,8 @@ func (r Risk) String() string {
 		return "danger"
 	case RiskWrite:
 		return "write"
+	case RiskUnknown:
+		return "unknown"
 	default:
 		return "read"
 	}
@@ -41,11 +44,12 @@ const (
 
 // ScriptLine is one parsed line of a NetCfg-style script.
 type ScriptLine struct {
-	No      int      `json:"no"`      // 1-based line number in the script
-	Raw     string   `json:"raw"`     // original line text
-	Kind    LineKind `json:"kind"`    // command / confirm / save
-	Command string   `json:"command"` // the command to send (KindCommand)
-	Risk    Risk     `json:"risk"`    // graded risk of the command
+	No      int      `json:"no"`             // 1-based line number in the script
+	Raw     string   `json:"raw"`            // original line text
+	Kind    LineKind `json:"kind"`           // command / confirm / save
+	Command string   `json:"command"`        // the command to send (KindCommand)
+	Risk    Risk     `json:"risk"`           // graded risk of the command
+	Note    string   `json:"note,omitempty"` // grading hint (e.g. unrecognized command)
 }
 
 // ParseScript parses a NetCfg-style script:
@@ -76,6 +80,9 @@ func ParseScript(text string) []ScriptLine {
 			sl.Kind = KindCommand
 			sl.Command = line
 			sl.Risk = ClassifyNetdevCommand(line)
+			if sl.Risk == RiskUnknown {
+				sl.Note = "unrecognized command: not in the read/write vocabulary — graded unknown (confirmed under confirm_write; never auto-graded read-only)"
+			}
 		}
 		out = append(out, sl)
 	}

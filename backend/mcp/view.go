@@ -21,15 +21,17 @@ import (
 //   - The command is typed exactly as given; the echo is the receipt and
 //     the caller always sees the full byte stream (a retry's preamble
 //     echo is prepended to the returned output too).
-//   - Only a vendor error marker in the output triggers one climb and
-//     retry, and ONLY for read-level commands: user view → "system-view",
-//     system view → "return", deep view → "return" then "system-view" —
-//     read queries land where they belong, while user-view commands
-//     (screen-length / dir / boot / startup …) run clean with no preamble
-//     at all. Write/danger commands are never retried (a false-positive
-//     error match would re-send a state-changing command twice), so a
-//     configuration script must carry its own view navigation — first
-//     line "system-view", deeper levels via quit/return.
+//   - Only a line-anchored vendor REJECTION in the output triggers one climb
+//     and retry: user view → "system-view", system view → "return", deep
+//     view → "return" then "system-view". A parse rejection means the device
+//     refused to run the command at all, so retrying it from the view it
+//     belongs to is safe for read AND write commands alike; user-view
+//     commands (screen-length / dir / boot / startup …) run clean with no
+//     preamble at all. Destructive commands, and commands that were accepted
+//     and THEN failed, are never retried (re-sending could repeat a state
+//     change). A configuration script must still carry its own view
+//     navigation — first line "system-view", deeper levels via quit/return —
+//     because the retry only fires AFTER a rejection, never before it.
 //   - No command dictionary: the previous six-word "user-view command"
 //     whitelist classified everything else as a configuration command and
 //     dragged user-view commands into the system view, where they always
@@ -198,6 +200,17 @@ func (s *Server) tryAfter(ctx context.Context, sessionID, preamble, cmd string) 
 	return out, err
 }
 
+// restoreUserView steps the terminal back to the user view after a failed
+// climb retry: the retry preamble (system-view / configure terminal) was
+// already sent and may have left the session in the system view or a deeper
+// nested view. Best effort — the caller's error is what gets reported.
+func (s *Server) restoreUserView(ctx context.Context, sessionID, exitToUser string) {
+	if exitToUser == "" {
+		return
+	}
+	_, _ = s.runForeground(ctx, sessionID, exitToUser, 10000)
+}
+
 // execNetdevCommand sends cmd on a network-device session — probe first,
 // climb on rejection, no command dictionary:
 //   - save / reboot / reload prompt an interactive Y/N: pre-aligned to the
@@ -229,9 +242,16 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 	// ("sh") is a read command, so it must be known before the gate.
 	prompt := s.capturePrompt(sessionID)
 	ciscoStyle := isCiscoStylePrompt(prompt)
-	// Danger gate first: reboot / reset saved-configuration need explicit
-	// approval no matter which view they are sent from.
-	if risk := classifyNetdevCommandFamily(cmd, ciscoStyle); risk != RiskRead {
+	// Gate every risk level (F31): gateExec's policy matrix already keeps
+	// read-level commands free under confirm_write / confirm_dangerous /
+	// bypass, while confirm_all must confirm every command and the
+	// echoed-output backstop (anti-injection) applies at any risk — including
+	// read-level commands. Skipping gateExec for reads made both unreachable.
+	// The Wails-only built-in Agent entry already passed the frontend risk
+	// gate and carries a server-side approval marker; external MCP and direct
+	// MCP-internal tools do not.
+	risk := classifyNetdevCommandFamily(cmd, ciscoStyle)
+	if preApproved, _ := ctx.Value(builtinAgentApprovedKey{}).(bool); !preApproved {
 		if err := s.gateExec(ctx, req, sessionID, cmd, risk); err != nil {
 			return "", err
 		}
@@ -261,7 +281,6 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 	// read-only command can legitimately quote "failed to" in its output, and
 	// reporting that as a failure is a false negative. Only a line-anchored
 	// vendor rejection counts.
-	risk := classifyNetdevCommandFamily(cmd, ciscoStyle)
 	stdout, err := s.runForegroundWithPrompts(ctx, sessionID, cmd, 30000)
 	if err != nil {
 		return stdout, err
@@ -279,6 +298,7 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 				!discipline.LooksLikeVendorRejection(out) {
 				return out, nil
 			}
+			s.restoreUserView(ctx, sessionID, exitToUser)
 			return stdout, fmt.Errorf("command %q rejected at the user view and again after retrying from the system view", cmd)
 		case viewSystem:
 			if out, err := s.tryAfter(ctx, sessionID, exitToUser, cmd); err == nil &&
@@ -295,6 +315,7 @@ func (s *Server) execNetdevCommand(ctx context.Context, req *mcp.CallToolRequest
 				!discipline.LooksLikeVendorRejection(out) {
 				return out, nil
 			}
+			s.restoreUserView(ctx, sessionID, exitToUser)
 			return stdout, fmt.Errorf("command %q not valid from any view", cmd)
 		default: // viewUnknown: report the probe honestly, never navigate blind
 			return stdout, fmt.Errorf("command %q rejected while the view is undeterminable; not retried blind", cmd)

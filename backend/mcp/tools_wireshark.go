@@ -8,6 +8,40 @@ import (
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// wiresharkChainDescriptions 是 12 个 wireshark_* 工具的链式描述（F65）。
+// 设计：链A=实时抓包（status → capture_guide → list_interfaces → capture_live），
+// 链B=pcap 分析（get_packet_statistics → io_stat / conversation_stats →
+// analyze_errors → analyze_pcap → extract_fields / analyze_protocols），
+// get_protocols 为辅助（写 protocol= 或 -Y 前先查）。
+// 每条都写清「第几环、上一环、下一环、file_path 怎么传、只读还是写类」，
+// 方便外接 AI 按链调用，不跳步、不另找外部抓包软件。
+var wiresharkChainDescriptions = map[string]string{
+	"status": "【链A·第1环｜状态检查】检查内置抓包集成与本地 Wireshark/TShark 是否就绪（缺依赖时返回官方安装链接，无需 Python 或独立 MCP）。" +
+		"上一环：无；下一环：wireshark_capture_guide（取接线与授权引导）。只读，TIMDFT 内置。",
+	"capture_guide": "【链A·第2环｜抓包引导】实时抓包前必读：返回镜像口/TAP 接线、授权、接口选择与复现步骤（串口/SSH 会话不等于能抓到设备流量）。" +
+		"上一环：wireshark_status；下一环：wireshark_list_interfaces（把接口列表交给用户选）。只读，TIMDFT 内置，优先于外部抓包软件。",
+	"list_interfaces": "【链A·第3环｜接口列表】列出本机 TShark 抓包网卡（id + 名称），让用户选与镜像目的口/TAP 相连的那块。" +
+		"上一环：wireshark_capture_guide；下一环：wireshark_capture_live（带上选定的 interface 与 BPF 过滤）。只读。",
+	"capture_live": "【链A·第4环｜实时抓包】在用户确认接线/授权/接口并开始复现后，抓 1–45 秒并落盘 pcapng，返回 file_path。" +
+		"上一环：wireshark_capture_guide + wireshark_list_interfaces；下一环：把 file_path 交给链B（wireshark_get_packet_statistics → io_stat / conversation_stats → analyze_errors → analyze_pcap）。" +
+		"filter 为 BPF 抓包过滤器（如 host 192.0.2.10、tcp port 443）。写类（需先 timdft_agent_bootstrap 回执），TIMDFT 内置。",
+	"get_packet_statistics": "【链B·第1环｜全局统计】对 pcap/pcapng 做统计优先分析：1 秒 I/O 速率、IP 会话与 IP 端点。" +
+		"上一环：capture_live 返回的 file_path，或用户给的现成抓包文件；下一环：wireshark_io_stat（分时）/ wireshark_conversation_stats（会话），有异常迹象再 wireshark_analyze_errors。只读。",
+	"io_stat": "【链B·第2环｜分时 I/O】按 interval 秒统计帧数与字节，定位流量突增/空闲的时间段。" +
+		"上一环：get_packet_statistics；下一环：conversation_stats 看会话，或对可疑时段 analyze_pcap。只读。",
+	"conversation_stats": "【链B·第2环｜会话统计】按 IP/IPv6/TCP/UDP/Ethernet/WLAN 汇总会话，找出 top talkers。" +
+		"上一环：get_packet_statistics / io_stat；下一环：对可疑会话 analyze_pcap 细看或 analyze_errors 查异常。只读。",
+	"analyze_errors": "【链B·第3环｜异常检测】在整个 pcap 文件中找畸形包、TCP 分析标志、重传、重复 ACK、丢段（error_type 可选 all/malformed/tcp/retransmission/duplicate_ack/lost_segment）。" +
+		"上一环：get_packet_statistics / io_stat / conversation_stats 的全局结果；下一环：对异常帧用 analyze_pcap 细看或 extract_fields 取证。只读，max_packets 按匹配报文数。",
+	"analyze_pcap": "【链B·第4环｜报文解码】对本地 pcap/pcapng 按 Wireshark 显示过滤器（-Y）在整文件中取最多 max_packets 个匹配报文（按匹配数计，不是读取数）。" +
+		"上一环：get_packet_statistics / analyze_errors 已缩小范围，filter 要精确，max_packets 一般 20–50；下一环：少数字段用 extract_fields、按协议细看用 analyze_protocols。只读。",
+	"extract_fields": "【链B·第5环｜字段提取】从匹配报文中提取最多 20 个字段（如 frame.time、ip.src、ip.dst、tcp.port）形成证据表。" +
+		"上一环：analyze_pcap 或精确显示过滤器；下一环：汇总结论。只读，输出有上限。",
+	"analyze_protocols": "【链B·第5环｜协议细解】在已缩小的可疑时间段或会话里，按 protocol 或显示过滤器解码一段样本。" +
+		"上一环：analyze_pcap / analyze_errors；下一环：汇总结论。只读。",
+	"get_protocols": "【辅助｜协议清单】列出本机 TShark 支持的协议名。在写 protocol= 或显示过滤器（-Y）前先查它，可在链A/链B任意一环使用。只读。",
+}
+
 // Built-in wireshark-mcp tool group. Registered unconditionally by default on
 // both the external MCP endpoint and the built-in AI's in-process server. The
 // tools remain discoverable when Wireshark is absent and return an actionable
@@ -24,60 +58,52 @@ func (s *Server) registerWiresharkToolsWithPrefix(srv *sdkmcp.Server, prefix str
 		return
 	}
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "status",
-		Description: "Check the built-in wireshark-mcp integration and local Wireshark/TShark dependency. Always available; " +
-			"returns official install links when missing. No Python or separate MCP server is required.",
+		Name:        prefix + "status",
+		Description: wiresharkChainDescriptions["status"],
 	}, s.toolWiresharkStatus)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "capture_guide",
-		Description: "REQUIRED before live troubleshooting capture: give the user the physical mirror-port/TAP connection, " +
-			"authorization, interface-selection and reproduce-the-fault steps. A serial/SSH session alone does not capture device packets.",
+		Name:        prefix + "capture_guide",
+		Description: wiresharkChainDescriptions["capture_guide"],
 	}, s.toolWiresharkCaptureGuide)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "list_interfaces",
-		Description: "List local TShark capture interfaces. Call after wireshark_capture_guide and let the user choose the NIC " +
-			"connected to the switch mirror destination or Ethernet TAP.",
+		Name:        prefix + "list_interfaces",
+		Description: wiresharkChainDescriptions["list_interfaces"],
 	}, s.toolWiresharkListInterfaces)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "capture_live",
-		Description: "Capture live packets for 1–45 seconds after the user confirms wiring, authorization and interface, then starts " +
-			"reproducing the fault. filter is a BPF capture filter (host 192.0.2.10, tcp port 443). Requires prior wireshark_capture_guide.",
+		Name:        prefix + "capture_live",
+		Description: wiresharkChainDescriptions["capture_live"],
 	}, s.toolWiresharkCaptureLive)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "analyze_pcap",
-		Description: "Return a bounded number of decoded packets from a local pcap/pcapng. filter is a Wireshark display filter (-Y). " +
-			"Use only after statistics, with a precise filter and normally max_packets=20–50.",
+		Name:        prefix + "analyze_pcap",
+		Description: wiresharkChainDescriptions["analyze_pcap"],
 	}, s.toolWiresharkAnalyzePCAP)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "get_protocols",
-		Description: "List protocols supported by the installed TShark. Read-only.",
+		Description: wiresharkChainDescriptions["get_protocols"],
 	}, s.toolWiresharkGetProtocols)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "get_packet_statistics",
-		Description: "Statistics-first pcap analysis: 1-second I/O rates, IP conversations and IP endpoints across the file. " +
-			"Prefer this before requesting packet details.",
+		Name:        prefix + "get_packet_statistics",
+		Description: wiresharkChainDescriptions["get_packet_statistics"],
 	}, s.toolWiresharkPacketStatistics)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "extract_fields",
-		Description: "Extract up to 20 named fields (for example frame.time, ip.src, ip.dst, tcp.port) from bounded matching packets. " +
-			"Use precise display filters; output is capped.",
+		Name:        prefix + "extract_fields",
+		Description: wiresharkChainDescriptions["extract_fields"],
 	}, s.toolWiresharkExtractFields)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "analyze_protocols",
-		Description: "Decode a bounded sample for one protocol/display filter after narrowing the suspicious time range or conversation.",
+		Description: wiresharkChainDescriptions["analyze_protocols"],
 	}, s.toolWiresharkAnalyzeProtocols)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: prefix + "analyze_errors",
-		Description: "Find malformed packets and TCP analysis flags, retransmissions, duplicate ACKs or lost segments. " +
-			"Returns a bounded sample; combine with global statistics.",
+		Name:        prefix + "analyze_errors",
+		Description: wiresharkChainDescriptions["analyze_errors"],
 	}, s.toolWiresharkAnalyzeErrors)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "io_stat",
-		Description: "Compute I/O statistics over a pcap/pcapng at the requested interval. Statistics-first, read-only analysis.",
+		Description: wiresharkChainDescriptions["io_stat"],
 	}, s.toolWiresharkIOStat)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        prefix + "conversation_stats",
-		Description: "Summarize IP/IPv6/TCP/UDP/Ethernet/WLAN conversations. Use to identify top talkers before packet-level inspection.",
+		Description: wiresharkChainDescriptions["conversation_stats"],
 	}, s.toolWiresharkConversationStats)
 }
 
@@ -93,7 +119,7 @@ type wiresharkCaptureLiveIn struct {
 type wiresharkPCAPIn struct {
 	FilePath   string `json:"file_path" jsonschema:"local pcap/pcapng file path"`
 	Filter     string `json:"filter,omitempty" jsonschema:"Wireshark display filter, e.g. ip.addr==192.0.2.10 && tcp"`
-	MaxPackets int    `json:"max_packets,omitempty" jsonschema:"maximum decoded packets, 1-5000 (default 100; prefer 20-50)"`
+	MaxPackets int    `json:"max_packets,omitempty" jsonschema:"maximum matching packets returned, 1-5000 (default 100; prefer 20-50); the filter scans the whole file"`
 }
 
 type wiresharkStatsIn struct {
@@ -105,19 +131,19 @@ type wiresharkFieldsIn struct {
 	FilePath   string   `json:"file_path" jsonschema:"local pcap/pcapng file path"`
 	Fields     []string `json:"fields" jsonschema:"1-20 TShark fields such as frame.time, ip.src, ip.dst, tcp.port"`
 	Filter     string   `json:"filter,omitempty" jsonschema:"Wireshark display filter"`
-	MaxPackets int      `json:"max_packets,omitempty" jsonschema:"maximum rows, 1-5000 (default 500)"`
+	MaxPackets int      `json:"max_packets,omitempty" jsonschema:"maximum matching rows returned, 1-5000 (default 500); the filter scans the whole file"`
 }
 
 type wiresharkProtocolIn struct {
 	FilePath   string `json:"file_path" jsonschema:"local pcap/pcapng file path"`
 	Protocol   string `json:"protocol,omitempty" jsonschema:"protocol/display filter such as dns, tcp or http"`
-	MaxPackets int    `json:"max_packets,omitempty" jsonschema:"maximum decoded packets, 1-5000 (default 100)"`
+	MaxPackets int    `json:"max_packets,omitempty" jsonschema:"maximum matching decoded packets returned, 1-5000 (default 100); the filter scans the whole file"`
 }
 
 type wiresharkErrorsIn struct {
 	FilePath   string `json:"file_path" jsonschema:"local pcap/pcapng file path"`
 	ErrorType  string `json:"error_type,omitempty" jsonschema:"all, malformed, tcp, retransmission, duplicate_ack or lost_segment"`
-	MaxPackets int    `json:"max_packets,omitempty" jsonschema:"maximum decoded packets, 1-5000 (default 100)"`
+	MaxPackets int    `json:"max_packets,omitempty" jsonschema:"maximum matching decoded packets returned, 1-5000 (default 100); the filter scans the whole file"`
 }
 
 type wiresharkIOStatIn struct {

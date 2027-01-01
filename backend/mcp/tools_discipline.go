@@ -16,17 +16,12 @@ import (
 // tool group: script execution with dry-run plans, first-login backups,
 // per-day operation logs and the save gate.
 func (s *Server) registerDisciplineTools(srv *mcp.Server) {
-	addTool(s, srv, &mcp.Tool{
-		Name: "timdft_script",
-		Description: "Execute a NetCfg-style command script on a network-device session " +
-			"(serial/telnet/SSH-to-vendor). dry_run (default true) only parses the script and " +
-			"returns the execution plan (line numbers, commands, risk grades, danger flags, save " +
-			"lines pulled out). With dry_run=false each command is sent line by line, its echo " +
-			"checked for vendor errors (stop on first error), and confirmation lines ('y') are " +
-			"sent verbatim. Save lines are never executed here — run them through timdft_save_gate.",
+	addAuditedTool(s, srv, &mcp.Tool{
+		Name:        "timdft_script",
+		Description: "Execute a NetCfg-style command script on a network-device session. In the full TIMDFT app, validate the identical script first, then dry_run with validation_id to approve the complete plan and receive change_id + approval_id. Execution requires validation_id, change_id and approval_id for an approved change. Vendor errors stop at the first failure, and save lines always remain for timdft_save_gate.",
 	}, s.toolTimdftScript)
 
-	addTool(s, srv, &mcp.Tool{
+	addAuditedTool(s, srv, &mcp.Tool{
 		Name: "timdft_backup",
 		Description: "Back up the device's running configuration to the backups directory and " +
 			"return the file path. The read-back command is chosen from the CLI family " +
@@ -35,28 +30,39 @@ func (s *Server) registerDisciplineTools(srv *mcp.Server) {
 			"command execution also auto-backs-up when no backup exists yet.",
 	}, s.toolTimdftBackup)
 
-	addTool(s, srv, &mcp.Tool{
+	addAuditedTool(s, srv, &mcp.Tool{
 		Name:        "timdft_audit",
 		Description: "Read the tail of today's TIMDFT operation log (operations-YYYYMMDD.log).",
 	}, s.toolTimdftAudit)
 
-	addTool(s, srv, &mcp.Tool{
+	addAuditedTool(s, srv, &mcp.Tool{
 		Name: "timdft_save_gate",
 		Description: "Send the save command on its own — never inside a script. " +
 			"Automatically detects the current view: if the terminal sits in a " +
 			"configuration view ([FZ-FW] / [FZ-FW-GigabitEthernet0/0/1]) it sends " +
 			"return first, then save from the user view (<FZ-FW>). Any y/n prompt " +
-			"the device raises is answered with 'y'. Use after display verification " +
-			"of the configuration change.",
+			"the device raises is answered with 'y'. When the session has an unfinished " +
+			"change, pass its change_id after the live timdft_config_diff review.",
 	}, s.toolTimdftSaveGate)
+
+	addAuditedTool(s, srv, &mcp.Tool{
+		Name: "timdft_change_cancel",
+		Description: "Abandon a change the operator decided not to proceed with (a dry_run that was approved but should not run, or a script that failed midway). " +
+			"Cancelling releases the device interlock so a new validated dry_run can start and a direct timdft_save_gate is no longer blocked. " +
+			"Only planned / approved / failed / stale changes can be cancelled: once commands ran, the change must still go through timdft_config_diff review and timdft_save_gate. " +
+			"change_id is required; session_id is optional and, when given, must own the change.",
+	}, s.toolTimdftChangeCancel)
 }
 
 // ── Inputs / outputs ──────────────────────────────────────────────────
 
 type scriptIn struct {
-	SessionID string `json:"session_id" jsonschema:"session id from list_sessions"`
-	Script    string `json:"script" jsonschema:"NetCfg-style script: # and ! lines are comments, blank lines skipped, lone y = confirmation line, save lines are pulled out"`
-	DryRun    *bool  `json:"dry_run,omitempty" jsonschema:"parse only and return the plan (default true)"`
+	SessionID    string `json:"session_id" jsonschema:"session id from list_sessions"`
+	Script       string `json:"script" jsonschema:"NetCfg-style script: # and ! lines are comments, blank lines skipped, lone y = confirmation line, save lines are pulled out"`
+	DryRun       *bool  `json:"dry_run,omitempty" jsonschema:"parse only and return the plan (default true)"`
+	ValidationID string `json:"validation_id,omitempty" jsonschema:"validation id returned by timdft_netcfg_validate for the identical script"`
+	ChangeID     string `json:"change_id,omitempty" jsonschema:"change id returned by the validated dry_run"`
+	ApprovalID   string `json:"approval_id,omitempty" jsonschema:"approval id returned after the user approves the complete dry_run plan"`
 }
 
 type scriptPlanOut struct {
@@ -69,12 +75,22 @@ type scriptPlanOut struct {
 // scriptOut carries the dry-run plan (dry_run=true) or the execution report
 // (dry_run=false) — one tool, two shapes, one schema.
 type scriptOut struct {
-	Plan        scriptPlanOut `json:"plan,omitempty"`
-	Executed    []lineResult  `json:"executed,omitempty"`
-	Failed      *lineResult   `json:"failed,omitempty"`
-	Remaining   []string      `json:"remaining,omitempty"`
-	Saves       []string      `json:"saves,omitempty"`        // save lines awaiting the gate
-	SavedBackup string        `json:"saved_backup,omitempty"` // first-login auto-backup path
+	Plan         scriptPlanOut `json:"plan,omitempty"`
+	Executed     []lineResult  `json:"executed,omitempty"`
+	Failed       *lineResult   `json:"failed,omitempty"`
+	Remaining    []string      `json:"remaining,omitempty"`
+	Saves        []string      `json:"saves,omitempty"`
+	SavedBackup  string        `json:"saved_backup,omitempty"`
+	ValidationID string        `json:"validation_id,omitempty"`
+	ChangeID     string        `json:"change_id,omitempty"`
+	ApprovalID   string        `json:"approval_id,omitempty"`
+	State        string        `json:"state,omitempty"`
+	// DeviceKey/DeviceIdentified report the interlock scope; BaselineProtected
+	// and BaselineNote report whether pre-execute drift detection is armed.
+	DeviceKey         string `json:"device_key,omitempty"`
+	DeviceIdentified  bool   `json:"device_identified,omitempty"`
+	BaselineProtected bool   `json:"baseline_protected,omitempty"`
+	BaselineNote      string `json:"baseline_note,omitempty"`
 }
 
 type lineResult struct {
@@ -104,11 +120,24 @@ type auditOut struct {
 
 type saveGateIn struct {
 	SessionID string `json:"session_id" jsonschema:"session id from list_sessions"`
+	ChangeID  string `json:"change_id,omitempty" jsonschema:"change id after its live ConfigDiff review; required when the session has an unfinished change"`
 }
 
 type saveGateOut struct {
 	Stdout   string `json:"stdout"`
-	Answered bool   `json:"answered"` // whether a y/n prompt was auto-confirmed
+	Answered bool   `json:"answered"`
+	ChangeID string `json:"change_id,omitempty"`
+}
+
+type changeCancelIn struct {
+	ChangeID  string `json:"change_id" jsonschema:"change id returned by the validated dry_run"`
+	SessionID string `json:"session_id,omitempty" jsonschema:"session id from list_sessions; optional, when given it must own the change"`
+}
+
+type changeCancelOut struct {
+	ChangeID  string `json:"change_id"`
+	State     string `json:"state"`
+	DeviceKey string `json:"device_key,omitempty"`
 }
 
 // opsDir resolves the operation-log directory (nil-safe).
@@ -127,12 +156,38 @@ func (s *Server) backupsDir() string {
 	return ""
 }
 
-// deviceName resolves the device's name from the session (nil-safe).
+// deviceName resolves the device's name from the session (nil-safe). The last
+// non-empty name a session resolved to is remembered: a transient parsing miss
+// (prompt momentarily unreadable) falls back to that name instead of returning
+// "" — which would turn deviceKey into a session-scoped key and let a second
+// channel take a device-level interlock on the same device (F47).
 func (s *Server) deviceName(sessionID string) string {
+	name := ""
 	if s.env.DeviceName != nil {
-		return s.env.DeviceName(sessionID)
+		name = strings.TrimSpace(s.env.DeviceName(sessionID))
 	}
-	return ""
+	if name == "" {
+		// A just-connected session may not have been seen by the app-side name
+		// resolver yet (its screen still holds the prompt). Read the prompt
+		// line straight from the terminal before giving up — otherwise this
+		// session gets a session-scoped interlock key while another channel
+		// holds device:<name> for the same device (F47 boundary).
+		if prompt := s.capturePrompt(sessionID); prompt != "" {
+			name = promptDeviceName(prompt)
+		}
+	}
+	if name != "" {
+		s.deviceNameMu.Lock()
+		if s.lastDeviceName == nil {
+			s.lastDeviceName = make(map[string]string)
+		}
+		s.lastDeviceName[sessionID] = name
+		s.deviceNameMu.Unlock()
+		return name
+	}
+	s.deviceNameMu.Lock()
+	defer s.deviceNameMu.Unlock()
+	return s.lastDeviceName[sessionID]
 }
 
 // netdevSession reports whether the session is a network-device CLI console
@@ -177,11 +232,14 @@ func (s *Server) autoBackupIfFirst(sessionID string) (string, bool, error) {
 	readCmd := backupReadCommand(s.capturePrompt(sessionID))
 	jobID, err := s.env.Foreground.StartForeground(sessionID, readCmd, 60000)
 	if err != nil {
-		return "", false, nil
+		return "", false, err
 	}
-	stdout, _, _, state, _ := s.pollForeground(ctx, jobID, 90000)
+	stdout, _, _, state, pollErr := s.pollForeground(ctx, jobID, 90000)
+	if pollErr != nil {
+		return "", false, pollErr
+	}
 	if state != StateExited {
-		return "", false, nil
+		return "", false, fmt.Errorf("configuration collection did not complete (state=%s)", state)
 	}
 	if dropped := s.captureDropped(jobID); dropped > 0 {
 		return "", false, fmt.Errorf("configuration capture incomplete: %d bytes discarded at the buffer cap; refusing to store a truncated baseline", dropped)
@@ -191,6 +249,26 @@ func (s *Server) autoBackupIfFirst(sessionID string) (string, bool, error) {
 		return "", false, err
 	}
 	return path, true, nil
+}
+
+// PrepareForegroundCommand establishes the first-login baseline before any
+// device command reaches the terminal. The backup read itself is the explicit
+// recursion guard because it also travels through App.StartForeground.
+func (s *Server) PrepareForegroundCommand(sessionID, command string) error {
+	if !s.netdevSession(sessionID) || s.env.Foreground == nil {
+		return nil
+	}
+	if strings.TrimSpace(command) == backupReadCommand(s.capturePrompt(sessionID)) {
+		return nil
+	}
+	path, ok, err := s.autoBackupIfFirst(sessionID)
+	if err != nil {
+		return fmt.Errorf("first-login backup refused the command: %w", err)
+	}
+	if ok {
+		s.opsAppend("timdft_backup", "auto first-login backup: "+path, "ok")
+	}
+	return nil
 }
 
 // captureDropped reports bytes a job discarded when its output buffer filled.
@@ -277,10 +355,32 @@ func (s *Server) toolTimdftScript(ctx context.Context, req *mcp.CallToolRequest,
 		}
 	}
 	if dry {
-		return nil, scriptOut{Plan: plan}, nil
+		out := scriptOut{Plan: plan, ValidationID: in.ValidationID}
+		if in.ValidationID != "" {
+			change, err := s.createChange(in.SessionID, in.Script, in.ValidationID)
+			if err != nil {
+				return nil, scriptOut{}, err
+			}
+			if err := s.approveChange(ctx, req, change, plan); err != nil {
+				s.dropPlannedChange(change.ID)
+				return nil, scriptOut{}, err
+			}
+			out.ChangeID = change.ID
+			out.ApprovalID = change.ApprovalID
+			out.State = change.State
+			out.DeviceKey = change.DeviceKey
+			out.DeviceIdentified = change.DeviceIdentified
+			out.BaselineProtected = change.BaselineHash != ""
+			out.BaselineNote = change.BaselineNote
+		}
+		return nil, out, nil
 	}
 
-	execOut := scriptOut{Saves: []string{}}
+	change, err := s.changeForExecution(ctx, in.ChangeID, in.ValidationID, in.ApprovalID, in.SessionID, in.Script)
+	if err != nil {
+		return nil, scriptOut{}, err
+	}
+	execOut := scriptOut{Saves: []string{}, ValidationID: in.ValidationID, ChangeID: in.ChangeID, ApprovalID: in.ApprovalID, State: "executing"}
 	cmdLines := discipline.CommandLines(lines)
 	for i, l := range cmdLines {
 		summary := fmt.Sprintf("timdft_script line %d: %s", l.No, l.Command)
@@ -310,6 +410,14 @@ func (s *Server) toolTimdftScript(ctx context.Context, req *mcp.CallToolRequest,
 	}
 	for _, l := range discipline.SaveLines(lines) {
 		execOut.Saves = append(execOut.Saves, l.Command)
+	}
+	s.finishChange(change, execOut.Failed != nil)
+	if change != nil {
+		execOut.State = change.State
+	} else if execOut.Failed != nil {
+		execOut.State = "failed"
+	} else {
+		execOut.State = "executed"
 	}
 	return nil, execOut, nil
 }
@@ -394,6 +502,9 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 	if strings.TrimSpace(in.SessionID) == "" {
 		return nil, saveGateOut{}, fmt.Errorf("session_id is required")
 	}
+	if err := s.changeForSave(in.ChangeID, in.SessionID); err != nil {
+		return nil, saveGateOut{}, err
+	}
 	if err := s.gateExec(ctx, req, in.SessionID, "save", RiskWrite); err != nil {
 		return nil, saveGateOut{}, err
 	}
@@ -406,7 +517,7 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 	// prompt inline. The audit and the tool result only say ok when the
 	// flow verified: device back at its prompt AND a recognized success
 	// marker in the output (the discipline: 保存必须看到成功回显).
-	out := saveGateOut{}
+	out := saveGateOut{ChangeID: in.ChangeID}
 	stdout, answered, err := s.saveWithPromptAnswer(ctx, in.SessionID, "save")
 	out.Stdout = stdout
 	out.Answered = answered
@@ -415,7 +526,23 @@ func (s *Server) toolTimdftSaveGate(ctx context.Context, req *mcp.CallToolReques
 		return nil, out, err
 	}
 	s.opsAppend("timdft_save_gate", "save", "ok")
+	s.markSaved(in.ChangeID)
 	return nil, out, nil
+}
+
+// toolTimdftChangeCancel implements timdft_change_cancel: the explicit way out
+// of an abandoned dry_run (F42) and of a failed script that must not block a
+// later direct save (F43).
+func (s *Server) toolTimdftChangeCancel(ctx context.Context, req *mcp.CallToolRequest, in changeCancelIn) (*mcp.CallToolResult, changeCancelOut, error) {
+	if strings.TrimSpace(in.ChangeID) == "" {
+		return nil, changeCancelOut{}, fmt.Errorf("change_id is required")
+	}
+	change, err := s.cancelChange(strings.TrimSpace(in.ChangeID), strings.TrimSpace(in.SessionID))
+	if err != nil {
+		return nil, changeCancelOut{}, err
+	}
+	s.opsAppend("timdft_change_cancel", change.ID+" -> cancelled", "ok")
+	return nil, changeCancelOut{ChangeID: change.ID, State: change.State, DeviceKey: change.DeviceKey}, nil
 }
 
 // lastPromptLine returns the last non-empty screen line of a capture — the

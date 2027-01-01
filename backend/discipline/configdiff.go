@@ -1,6 +1,8 @@
 package discipline
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strings"
@@ -160,6 +162,22 @@ type configLine struct {
 	indent  int
 	no      int // 1-based line number in the original text
 	section string
+}
+
+// ConfigFingerprint returns a stable hash of the comparable configuration
+// lines, using exactly the volatility rules ConfigDiff applies. Two captures
+// of an unchanged device therefore produce the same fingerprint even though
+// their banners and timestamps differ. Used to detect configuration drift
+// between approving a change and executing it.
+func ConfigFingerprint(text, commandEcho string) string {
+	lines, _ := normalizeConfig(text, false, commandEcho)
+	var sb strings.Builder
+	for _, l := range lines {
+		sb.WriteString(l.text)
+		sb.WriteByte('\n')
+	}
+	sum := sha256.Sum256([]byte(sb.String()))
+	return hex.EncodeToString(sum[:])
 }
 
 // IsPageFooterLine reports whether a captured row is nothing but a pagination

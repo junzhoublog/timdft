@@ -52,21 +52,24 @@ description_cn: 通过 TIMDFT 原生 MCP 工具操作 Console 接入的网络设
 
 1. **自动翻页**：长输出撞 `---- More ----` 时自动逐页发空格收全，识别 ANSI 反显页脚、跨读分片、被限流推迟的页脚会补发。**不需要先发 `screen-length disable`**，也不需要手工翻空格。备份落盘前页脚行已剔除，`.cfg` 可直接 diff/回灌。
 2. **首登自动备份**：串口/telnet 会话首次执行命令且该设备尚无备份时，自动跑 `display current-configuration` 全量留存。
-3. **只读命令的视图自动重试**：**只读**命令按原样探发，被设备拒绝后自动换视图重试一次（用户视图→system-view，系统视图→return，深层→return 再 system-view）。**写命令不在此列**——见下方「写命令必须自带视图导航」。
+3. **解析被拒后的视图重试**：命令按原样探发，被设备**解析拒绝**（`% Unrecognized command` 等，说明这条根本没执行）后自动换视图重试一次（用户视图→system-view，系统视图→return，深层→return 再 system-view）。**危险命令、以及已被接受后执行失败的命令不重试**。写命令不会被预先对齐视图——见下方「写命令必须自带视图导航」。
 4. **保存多段交互**：`timdft_save_gate` 自动判断视图（在配置视图先 `return`）、驱动整段 Y/N → 文件名 → 覆盖确认对话，并**只在看到成功回显且提示符回归时才报 ok**。不要手工分三段发 `y`。
 5. **报错即停**：脚本逐行核对回显，命中厂商报错（含 `% Ambiguous command` / `% Unknown command` / `Too many parameters`）立即停，返回失败行、已执行行与剩余行。
 6. **写命令缩写防护**：`int g0/0/1` / `shut` 这类缩写按写操作分级，不会被误判只读而跳过确认或自动重试。
 
 ## 写命令必须自带视图导航（实测口径，别踩）
 
-**写命令一律不自动重试**——这是刻意的防重复执行保护：厂商报错匹配一旦误判，重试会把改状态的命令（尤其 `undo`）发两遍。代价是**写命令从错误视图发出去撞墙一次就被放弃，不会自动爬升**。
+**写命令不会被预先对齐视图**；只有在设备**解析拒绝**后才换视图重试一次。危险命令、以及已被接受后执行失败的命令**不重试**——重发可能重复改状态。
+
+**注意（v1.5.54 起与实现一致的口径）**：写命令在错误视图被解析拒绝后，会在它所属的视图里**真正执行**。所以「发错视图就等于安全失败」并不成立，写命令前必须自己先确认视图。
 
 真机实测（H3C Comware，会话停在 `<H3C>` 用户视图）：
 
 ```
-script: interface GigabitEthernet0/0/1
-→ 设备回 % Unrecognized command found at '^' position.
-→ 工具报 rejected (write-level, not auto-retried)，剩余行不再执行
+timdft_exec: description TIMDFT-WRONGVIEW
+→ 用户视图回 % Unrecognized command found at '^' position.
+→ 工具自动 system-view 重发（该命令在系统视图同样不合法，再次报错）
+→ 工具 return 回用户视图，报 rejected at the user view and again after retrying from the system view
 ```
 
 **正确写法：配置脚本首行显式带 `system-view`**，之后逐级视图由命令自身推进：
@@ -94,15 +97,17 @@ description XXX
 4. **换线/换设备后必须验明正身**。提示符相同不代表是同一台设备（H3C 交换机与路由器都显示 `<H3C>`）——console 线挪到新设备后先 `display version` 核对型号/运行时长/镜像，确认接的是目标设备再操作。
 5. **翻页结束后清行缓冲再发命令**。长输出收尾后设备行缓冲可能残留字符，把下一条命令的前缀啃掉（实测 `display clock` 被啃成 `clock`，回显 `<H3C>clock` 报 Incomplete command）。先用 `uniterm_send_key` 的 `control="enter"` 清行，再重发原命令。
 6. **Y/N 确认提示会吞字、会超时**。悬挂的 Y/N 会把下一条命令的首字符吞作回答——实测 `network-extension manual-route` 的 `n` 被吞成"否"导致路由静默丢失、错掩码触发 Y/N 后 `egress-interface` 首字符被吞导致 NAT 规则缺两行。**Y/N 悬挂期间绝不发下一条业务命令**；用 `timdft_script` 把 `y` 单独一行紧跟着发（确认行自动识别），保存走 `timdft_save_gate`。
-7. **网络设备不要用 `uniterm_exec` 跑单条命令**。该工具靠 shell 退出码判完成，设备 CLI 没有退出码 → 必然等到超时。单条查询用 `uniterm_send_key` + `uniterm_capture`/`uniterm_collect_output`；成组命令用 `timdft_script`。
+7. **网络设备单条查询可用 `timdft_exec`**：netdev 会话（无登录 shell 的串口/telnet 等）上它走厂商执行器——提示符 + 静默窗口完成判定、自动翻页、解析被拒后换视图重试，并受风险闸门/审批约束；交互应答未定时先 `uniterm_capture` 看屏再 `uniterm_send_key`；成组命令仍用 `timdft_script`。
 
 ## 改配置五步法（不可跳步）
 
-1. **列清单**：把要发的命令原样列出（含连带改动，如改 WAN IP 要连带处理默认路由下一跳），摆给用户。**配置脚本首行必须显式写 `system-view`**，深层视图切换靠脚本自身的 `quit` / `return`——写命令不会被程序自动对齐视图（见上节）。
+1. **列清单**：把要发的命令原样列出（含连带改动，如改 WAN IP 要连带处理默认路由下一跳），摆给用户。**配置脚本首行必须显式写 `system-view`**，深层视图切换靠脚本自身的 `quit` / `return`——写命令不会被程序预先对齐视图（见上节）。
 2. **等确认**：用户明确同意才执行；`reboot / reset saved-configuration / delete / format` 类危险命令必须单独点名确认。
-3. **逐行执行**：`timdft_script` 先 `dry_run`（默认）出计划 → 用户确认 → `dry_run=false` 执行。每条核对回显。Comware 静默成功、报错才出文字——"无报错 + 提示符回归"才算这条成功。
+3. **逐行执行**：`timdft_script` 先 `dry_run`（默认）出计划（获得 change_id 与 approval_id）→ `dry_run=false` 携带三 ID 执行。计划级审批已取消：执行时每条命令按 4 档命令审批策略过闸门（全部确认/写指令确认/高危指令确认/全部免确认）。每条核对回显。Comware 静默成功、报错才出文字——"无报错 + 提示符回归"才算这条成功。
 4. **回读验证：全量比对，不靠肉眼**。`timdft_config_diff` 传 `session_id` 即把**首登备份**与**当前运行配置**逐行比对，返回每条差异的所属配置段与原始行号；只看单个接口段用 `section="interface GigabitEthernet0/0/1"`。**发了什么不算数，设备里是什么才算数；改动段干净也不算数，全量零差异才算数。** 需要单项确认时再补 `display current-configuration interface ...` / `| include xxx`。
 5. **单独 save**：`timdft_save_gate`，永远最后一步、单独确认后执行。脚本里的 save 行会被自动摘出交闸门，不会在脚本内执行。改完不 save 掉电即丢——必须主动提醒用户当前未保存。
+
+**放弃与失败善后**：`dry_run` 获批后决定不做、或脚本失败后不再继续时，用 `timdft_change_cancel(change_id)` 放弃该 change（planned / approved / failed / stale 可取消）——释放设备互斥，并允许之后直接 `save_gate` 保存已成功的部分。已执行（executed / diff_reviewed / saved）的 change **不能取消**，仍需 `config_diff` 复核后保存。重启后未执行的计划自动作废（failed），重新 dry_run 即可。
 
 ## 回退不等于复原（真机事故，务必看）
 

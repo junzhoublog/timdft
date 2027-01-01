@@ -43,6 +43,44 @@ var netdevPromptStopwords = map[string]bool{
 	"FAIL": true, "ERROR": true, "TRUE": true, "FALSE": true,
 }
 
+// promptDeviceName extracts the device hostname from a vendor prompt line (the
+// mcp-layer twin of the app's vendorHostname): "<H3C>" → H3C,
+// "[H3C-GigabitEthernet0/0/1]" → H3C, "Switch#" → Switch.
+func promptDeviceName(prompt string) string {
+	p := strings.TrimSpace(prompt)
+	if p == "" {
+		return ""
+	}
+	// Buffers up to the closing bracket: a screen line may carry an echoed
+	// command after the prompt ("<H3C>display clock").
+	if strings.HasPrefix(p, "<") {
+		if j := strings.Index(p, ">"); j > 1 {
+			return strings.TrimSpace(p[1:j])
+		}
+	}
+	if strings.HasPrefix(p, "[") {
+		if j := strings.Index(p, "]"); j > 1 {
+			inner := strings.TrimLeft(p[1:j], "~*")
+			if i := strings.Index(inner, "-"); i > 0 {
+				head := inner[:i]
+				rest := strings.ToLower(inner[i+1:])
+				if strings.Contains(rest, "/") || strings.Contains(rest, "gigabit") {
+					return head
+				}
+			}
+			return inner
+		}
+	}
+	if i := strings.IndexAny(p, "#>"); i > 0 {
+		name := p[:i]
+		if j := strings.Index(name, "("); j > 0 {
+			name = name[:j]
+		}
+		return strings.TrimSpace(name)
+	}
+	return ""
+}
+
 const netdevPromptMaxLen = 64
 
 // isNetdevPromptLine reports whether line (a screen row, trimmed) looks like
@@ -91,6 +129,8 @@ func classifyNetdevCommandFamily(cmd string, ciscoStyle bool) RiskClass {
 		return RiskDangerous
 	case discipline.RiskWrite:
 		return RiskWrite
+	case discipline.RiskUnknown:
+		return RiskUnknown
 	default:
 		return RiskRead
 	}
@@ -271,6 +311,13 @@ func (t *netdevTracker) answerPageLocked(now time.Time) bool {
 // skipped, so the echo never re-triggers the same question.
 func answerPendingPromptLocked(job *Job, data []byte) string {
 	job.ynBuf = append(job.ynBuf, data...)
+	// Only the MOST RECENT prompt in the buffer is answered. When the device
+	// has already moved past an earlier prompt, several prompt-looking lines
+	// can sit in one read (observed on H3C save: the stale "overwrite? [Y/N]:"
+	// plus the re-asked "Before pressing ENTER … [Y/N]:"); answering each of
+	// them sent a second "y" AFTER the save had completed, which the device
+	// printed as "% Unrecognized command" (O4).
+	candidate := ""
 	for {
 		i := bytes.IndexAny(job.ynBuf, "\r\n")
 		if i < 0 {
@@ -278,7 +325,26 @@ func answerPendingPromptLocked(job *Job, data []byte) string {
 		}
 		line := string(job.ynBuf[:i])
 		job.ynBuf = job.ynBuf[i+1:]
-		if answer := answerPendingLine(job, line); answer != "" {
+		if classifyCompleteLine(strings.TrimSpace(line)) != promptNone {
+			candidate = line
+		}
+	}
+	// A device prompt sitting on the cursor row has NO trailing newline on
+	// the wire (Comware "Are you sure? [Y/N]:" waits on the same row; the
+	// newline only arrives when the device times the question out). Waiting
+	// for a complete line therefore answered too late: the device had
+	// already fallen back to its prompt and the late "y" was rejected as an
+	// unknown command (F32, 2026-12-31 MSR1000 serial save). Classify the
+	// unterminated tail once it ends with the actionable ":" — the same rule
+	// the non-armed fallback in saveWithPromptAnswer already applies. The
+	// tail is newer than any complete line, so it wins as the candidate.
+	if tail := strings.TrimSpace(string(job.ynBuf)); tail != "" && strings.HasSuffix(tail, ":") && tailBracketsBalanced(tail) {
+		if classifyCompleteLine(tail) != promptNone {
+			candidate = tail
+		}
+	}
+	if candidate != "" {
+		if answer := answerPendingLine(job, candidate); answer != "" {
 			return answer
 		}
 	}
@@ -306,6 +372,29 @@ func answerPendingLine(job *Job, line string) string {
 		return "\n"
 	}
 	return ""
+}
+
+// tailBracketsBalanced reports whether an unterminated tail can be an
+// actionable prompt line: its closing colon must not sit inside an unclosed
+// [ ... ] or ( ... ). On a byte-streaming console the file-name prompt line
+// passes through "Please input the file name(*.cfg)[flash:" — a tail that ends
+// with ':' and mentions the file name, which the old heuristic answered with
+// Enter mid-line; that premature Enter then answered the NEXT prompt (the
+// device already read it as the file-name default) and every later answer
+// landed one prompt late, leaving a stray "y" on the prompt (O4 root cause).
+func tailBracketsBalanced(t string) bool {
+	depth := 0
+	for _, r := range t {
+		switch r {
+		case '[', '(', '（', '【':
+			depth++
+		case ']', ')', '）', '】':
+			if depth > 0 {
+				depth--
+			}
+		}
+	}
+	return depth == 0
 }
 
 // classifyCompleteLine classifies a COMPLETE device line: a Y/N question

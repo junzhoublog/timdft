@@ -10,6 +10,7 @@
 package kb
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -133,10 +134,10 @@ type Subsection struct {
 }
 
 type Chapter struct {
-	ID          string        `json:"id"`
-	Title       string        `json:"title"`
-	Pages       []int         `json:"pages"`
-	Subsections []Subsection  `json:"subsections"`
+	ID          string       `json:"id"`
+	Title       string       `json:"title"`
+	Pages       []int        `json:"pages"`
+	Subsections []Subsection `json:"subsections"`
 }
 
 type KBData struct {
@@ -154,19 +155,29 @@ type Section struct {
 	Attachments []string `json:"attachments"`
 }
 
-// loaded holds the parsed knowledge base (loaded once, read-only after).
+// loaded is an immutable snapshot. Every Load checks the effective raw JSON so
+// a valid disk override can replace it without restarting the application.
 var loaded *KBData
+var loadedRaw []byte
+var loadedMu sync.RWMutex
 
-// Load parses the embedded main library. Safe to call multiple times.
+// Load parses the effective main library and refreshes only changed content.
 func Load() error {
-	if loaded != nil {
+	raw := readKB("kb_data.json")
+	loadedMu.RLock()
+	unchanged := loaded != nil && bytes.Equal(raw, loadedRaw)
+	loadedMu.RUnlock()
+	if unchanged {
 		return nil
 	}
 	var data KBData
-	if err := json.Unmarshal(readKB("kb_data.json"), &data); err != nil {
+	if err := json.Unmarshal(raw, &data); err != nil {
 		return fmt.Errorf("parse kb_data.json: %w", err)
 	}
+	loadedMu.Lock()
 	loaded = &data
+	loadedRaw = append([]byte(nil), raw...)
+	loadedMu.Unlock()
 	return nil
 }
 
@@ -175,8 +186,11 @@ func Sections() ([]Section, error) {
 	if err := Load(); err != nil {
 		return nil, err
 	}
+	loadedMu.RLock()
+	data := loaded
+	loadedMu.RUnlock()
 	var out []Section
-	for _, ch := range loaded.Chapters {
+	for _, ch := range data.Chapters {
 		for _, ss := range ch.Subsections {
 			var b strings.Builder
 			for _, ln := range ss.Lines {
@@ -237,65 +251,92 @@ func cleanPages(p []int) []int {
 // ── Synonyms ─────────────────────────────────────────────────────────
 
 var synonymIndex = map[string][]string{}
+var synonymRaw []byte
+var synonymMu sync.RWMutex
 
 func loadSynonyms() {
-	var syn map[string][]string
-	if err := json.Unmarshal(readKB("synonyms.json"), &syn); err != nil {
+	raw := readKB("synonyms.json")
+	synonymMu.RLock()
+	unchanged := synonymIndex != nil && bytes.Equal(raw, synonymRaw)
+	synonymMu.RUnlock()
+	if unchanged {
 		return
 	}
+	var syn map[string][]string
+	if err := json.Unmarshal(raw, &syn); err != nil {
+		return
+	}
+	synonymMu.Lock()
 	synonymIndex = syn
+	synonymRaw = append([]byte(nil), raw...)
+	synonymMu.Unlock()
 }
 
-// expandTerms splits a query into terms and adds synonym variants so a
-// "卡顿" query also matches "慢/丢包" phrasing.
-func expandTerms(query string) []string {
+// expandTermGroups keeps each original term's synonyms in one OR group, so AND
+// search requires every user-supplied concept, not every possible synonym.
+func expandTermGroups(query string) [][]string {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		return nil
 	}
-	raw := strings.Fields(q)
+	loadSynonyms()
+	synonymMu.RLock()
+	defer synonymMu.RUnlock()
+	var groups [][]string
+	for _, term := range strings.Fields(q) {
+		group := []string{}
+		seen := map[string]bool{}
+		add := func(value string) {
+			value = strings.TrimSpace(value)
+			if value != "" && !seen[value] {
+				seen[value] = true
+				group = append(group, value)
+			}
+		}
+		add(term)
+		for _, words := range synonymIndex {
+			for _, word := range words {
+				if strings.Contains(strings.ToLower(term), strings.ToLower(word)) || strings.Contains(strings.ToLower(word), strings.ToLower(term)) {
+					for _, variant := range words {
+						add(variant)
+					}
+					break
+				}
+			}
+		}
+		groups = append(groups, group)
+	}
+	return groups
+}
+
+func flattenTermGroups(groups [][]string) []string {
 	seen := map[string]bool{}
 	var out []string
-	add := func(t string) {
-		t = strings.TrimSpace(t)
-		if t == "" || seen[t] {
-			return
-		}
-		seen[t] = true
-		out = append(out, t)
-	}
-	for _, t := range raw {
-		add(t)
-	}
-	if len(synonymIndex) > 0 {
-		for _, t := range raw {
-			for cat, words := range synonymIndex {
-				for _, w := range words {
-					if strings.Contains(strings.ToLower(t), strings.ToLower(w)) ||
-						strings.Contains(strings.ToLower(w), strings.ToLower(t)) {
-						for _, v := range words {
-							add(v)
-						}
-						_ = cat
-						break
-					}
-				}
+	for _, group := range groups {
+		for _, term := range group {
+			if !seen[term] {
+				seen[term] = true
+				out = append(out, term)
 			}
 		}
 	}
 	return out
 }
 
+func expandTerms(query string) []string {
+	return flattenTermGroups(expandTermGroups(query))
+}
+
 // ── Search ───────────────────────────────────────────────────────────
 
 // SearchHit is one search result.
 type SearchHit struct {
-	SectionID string   `json:"section_id"`
-	Chapter   string   `json:"chapter"`
-	Title     string   `json:"title"`
-	Pages     []int    `json:"pages"`
-	Snippet   string   `json:"snippet"`
-	Matched   int      `json:"matched"` // number of query terms matched
+	SectionID string `json:"section_id"`
+	Chapter   string `json:"chapter"`
+	Title     string `json:"title"`
+	Pages     []int  `json:"pages"`
+	Snippet   string `json:"snippet"`
+	Matched   int    `json:"matched"` // number of query terms matched
 }
 
 // Search runs a keyword search over the main library.
@@ -307,7 +348,8 @@ func Search(query, mode, chapter string, limit int) ([]SearchHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	terms := expandTerms(query)
+	groups := expandTermGroups(query)
+	terms := flattenTermGroups(groups)
 	if len(terms) == 0 {
 		return nil, fmt.Errorf("query is required")
 	}
@@ -318,16 +360,24 @@ func Search(query, mode, chapter string, limit int) ([]SearchHit, error) {
 		}
 		low := strings.ToLower(s.Title + "\n" + s.Text)
 		matched := 0
-		for _, t := range terms {
-			if strings.Contains(low, t) {
-				matched++
+		matchedGroups := 0
+		for _, group := range groups {
+			groupMatched := false
+			for _, t := range group {
+				if strings.Contains(low, t) {
+					matched++
+					groupMatched = true
+				}
+			}
+			if groupMatched {
+				matchedGroups++
 			}
 		}
 		ok := false
 		if strings.EqualFold(mode, "or") {
-			ok = matched > 0
+			ok = matchedGroups > 0
 		} else {
-			ok = matched == len(terms)
+			ok = matchedGroups == len(groups)
 		}
 		if !ok {
 			continue

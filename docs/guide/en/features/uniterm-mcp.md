@@ -218,13 +218,23 @@ If you don't respond within 110 seconds (switched away, away from the machine), 
 
 Local and remote paths of `upload_file` / `download_file` are unrestricted, but **every transfer raises an approval dialog** — transfers are write operations that overwrite the same-named file on either side. The dialog shows the full source and destination paths; reject it if the transfer looks wrong.
 
+## Task Routing and Capability Layers
+
+`timdft_agent_route` picks a primary scenario (kb / netcfg / device_change / general) and returns **every matched scenario** (`kinds`), **how it was matched** (`match=intent` for a keyword hit, `domain` for the vocabulary fallback), **every capability layer** the task needs (`layers` / `skills`, primary first) and an ordered workflow.
+
+**Fault intent takes precedence as the primary layer**: whenever troubleshooting wording matches, KB is primary (look up the KB first) with generation and discipline as supporting layers. A compound task like "diagnose the outage and generate a Huawei config" therefore keeps the KB full text instead of losing it to a sub-scenario. When no intent keyword matches but the text carries maintenance vocabulary (device / switch / ONT / VLAN …), it falls back to KB and is labelled `match=domain` — a heuristic, so verify the scenario before acting. Ordinary questions without that vocabulary stay `general` and load no skill.
+
+The KB and generation layers are **cross-cutting capabilities**, not mutually exclusive task classes: both configuration work and fault handling use them. The KB layer is therefore always present; the generation layer joins when the task involves authoring config; the discipline layer joins when it involves delivery or a follow-up change after fault handling. The generation workflow keeps the skill's own "KB supplement query" step, and change/fault workflows start from "look up the KB first".
+
+The built-in AI loads this through `GetAgentSkillContext` in graded form: the primary layer gets the full skill text, supporting layers get a named pointer only (their core sections already ride in the shared rules every turn and are not repeated), so device output and Diff results keep their context space. External agents read the listed `skills` in order via `timdft_skill_read`.
+
 ## Security Model at a Glance
 
 | Layer | Mechanism |
 |-------|-----------|
 | Transport | Loopback by default; opt-in remote IPv4 access; Origin validation; all clients need a Bearer token. Use SSH for encryption |
-| Auth | Per-client token, SHA-256 at rest, revocable, hot-reloaded |
-| Authorization | Approval policy matrix (commands are risk-classified; the policy decides when to prompt) |
+| Auth | Per-client token, SHA-256 at rest, revocable, hot-reloaded; a token only identifies the client, it carries no per-tool permission profile |
+| Authorization | Approval policy matrix (commands are risk-classified; the policy decides when to prompt); every token and the built-in AI expose the same toolset. Write/change tools additionally require a current rules receipt (call `timdft_agent_bootstrap` first); without one the call is rejected with a short next step, and the full rules ride in the bootstrap response. Read-only tools are never gated |
 | Execution | Dedicated exec channel, never touches your interactive terminal; concurrency cap 8, 5-minute hard timeout per command |
 | Audit | Full JSONL log (client / tool / command / exit code / approval outcome) |
 | Credentials | Never leave the app — agents never see passwords, keys, or key contents |
@@ -236,6 +246,12 @@ Verify the switch is on and the status line says "Running"; if you changed the p
 
 **Calls return 401?**
 Wrong, revoked, or rotated token. Regenerate and update the client config.
+
+**A write call was rejected and returned a long block of rules?**
+That is the rules-receipt gate: write/change tools require a current `rulesVersion`, obtained by calling `timdft_agent_bootstrap` (no arguments). The rejection gives a short next step and the required version; the full shared rules ride in the bootstrap response. Fetch the receipt, then retry. Editing a skill file changes `rulesVersion`, so a fresh receipt is needed. Read-only queries and KB retrieval are unaffected.
+
+**Why does re-reading the same skill file return only a short notice?**
+`timdft_skill_read` tracks, per client, which files it already received and their content hash, so an unchanged file is not resent in full. Pass `force=true` when you genuinely need it again (e.g. after context compaction). Changed content is always resent in full.
 
 **A command never executes?**
 Most likely waiting for the approval dialog — switch back to uniTerm. It auto-denies after 110 seconds.

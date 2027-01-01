@@ -33,13 +33,34 @@ import (
 
 // addTool registers a tool and records its inferred input schema for the
 // normalization middleware. It is a drop-in replacement for mcp.AddTool.
+//
+// Every tool passes through here, so this is the single place that enforces the
+// write-tool rules receipt gate and appends the read-tool layer reminders.
 func addTool[In, Out any](s *Server, srv *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
-	mcp.AddTool(srv, t, h)
+	name := t.Name
+	mcp.AddTool(srv, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		if res, blocked := s.enforceRulesReceipt(ctx, req, name); blocked {
+			var zero Out
+			return res, zero, nil
+		}
+		res, out, err := h(ctx, req, in)
+		if err == nil {
+			if note := layerReminder(name); note != "" {
+				res = appendLayerReminder(res, out, note)
+			}
+		}
+		return res, out, err
+	})
 	sch, err := jsonschema.For[In](nil)
+	s.argMu.Lock()
+	if s.toolNames == nil {
+		s.toolNames = make(map[string]bool)
+	}
+	s.toolNames[name] = true
 	if err != nil || sch == nil {
+		s.argMu.Unlock()
 		return
 	}
-	s.argMu.Lock()
 	if s.argSchemas == nil {
 		s.argSchemas = make(map[string]*jsonschema.Schema)
 	}
@@ -47,11 +68,22 @@ func addTool[In, Out any](s *Server, srv *mcp.Server, t *mcp.Tool, h mcp.ToolHan
 	s.argMu.Unlock()
 }
 
+// addAuditedTool wraps addTool with a single audit entry for tool groups whose
+// handlers do not already call s.audit. It avoids duplicate audit rows.
+func addAuditedTool[In, Out any](s *Server, srv *mcp.Server, t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
+	addTool(s, srv, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		res, out, err := h(ctx, req, in)
+		s.audit(ctx, req, t.Name, "", "", nil, err)
+		return res, out, err
+	})
+}
+
 // resetArgSchemas drops recorded schemas before a re-registration (Start can
 // build a fresh SDK server on a port change).
 func (s *Server) resetArgSchemas() {
 	s.argMu.Lock()
 	s.argSchemas = make(map[string]*jsonschema.Schema)
+	s.toolNames = make(map[string]bool)
 	s.argMu.Unlock()
 }
 

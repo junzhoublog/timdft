@@ -82,9 +82,24 @@ func BrowserURL(config ConnectionConfig) string {
 	return "http://" + h
 }
 
+// hasLiveWindow reports whether the browser window launched by this session
+// is still running (a process handle is held and the session is connected).
+func (s *BrowserSession) hasLiveWindow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cmd != nil && s.Status() == StatusConnected
+}
+
 // Connect launches the browser window (address bar included).
 func (s *BrowserSession) Connect(config ConnectionConfig) error {
-	s.SetLogOnConnect(config.LogOnConnect)
+	// Idempotent while a window is live: CreateSession and SessionStart can
+	// both drive Connect for the same browser session. A second Edge on the
+	// same profile hands off to the running window and exits immediately,
+	// which flips the session to disconnected via watch() while the first
+	// window is still alive (F49).
+	if s.hasLiveWindow() {
+		return nil
+	}
 	exe, err := browserExecutable()
 	if err != nil {
 		s.setStatus(StatusError)
@@ -151,9 +166,14 @@ func (s *BrowserSession) Connect(config ConnectionConfig) error {
 }
 
 // watch flips the session to disconnected when the browser window closes.
+// Edge relaunches itself (compat-layer relaunch) on some setups: the process
+// we started exits while the relaunched browser keeps the same CDP port. So a
+// cmd.Wait() return only ends the session when CDP stops answering; otherwise
+// the session stays connected and the endpoint is watched instead (F51).
 func (s *BrowserSession) watch(done chan struct{}) {
 	s.mu.Lock()
 	cmd := s.cmd
+	port := s.cdpPort
 	s.mu.Unlock()
 	if cmd != nil {
 		_ = cmd.Wait()
@@ -163,8 +183,53 @@ func (s *BrowserSession) watch(done chan struct{}) {
 	current := s.done == done
 	s.mu.Unlock()
 	if current && s.Status() == StatusConnected {
+		if browserAlive(port) {
+			s.watchCDPAlive(port, done)
+			return
+		}
 		s.releaseEmbed()
 		s.setStatus(StatusDisconnected)
+	}
+}
+
+// browserAlive reports whether the CDP endpoint still answers — the browser
+// window lives on even when the launched process handed over to a relaunch.
+func browserAlive(port int) bool {
+	if port <= 0 {
+		return false
+	}
+	client := &http.Client{Timeout: 1500 * time.Millisecond}
+	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/json/version", port))
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+// watchCDPAlive keeps the session connected while the browser still serves
+// CDP after the launched process exited, and flips it to disconnected once the
+// window is really gone (three consecutive misses).
+func (s *BrowserSession) watchCDPAlive(port int, done chan struct{}) {
+	missing := 0
+	for {
+		time.Sleep(time.Second)
+		s.mu.Lock()
+		current := s.done == done
+		s.mu.Unlock()
+		if !current || s.Status() != StatusConnected {
+			return
+		}
+		if browserAlive(port) {
+			missing = 0
+			continue
+		}
+		missing++
+		if missing >= 3 {
+			s.releaseEmbed()
+			s.setStatus(StatusDisconnected)
+			return
+		}
 	}
 }
 

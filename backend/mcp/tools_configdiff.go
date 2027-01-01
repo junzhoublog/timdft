@@ -25,7 +25,7 @@ import (
 
 // registerConfigDiffTool installs the configuration comparison tool.
 func (s *Server) registerConfigDiffTool(srv *mcp.Server) {
-	addTool(s, srv, &mcp.Tool{
+	addAuditedTool(s, srv, &mcp.Tool{
 		Name: "timdft_config_diff",
 		Description: "Compare two network-device configurations and report every differing " +
 			"line with its configuration block and original line number. Read-only: sends no " +
@@ -33,7 +33,8 @@ func (s *Server) registerConfigDiffTool(srv *mcp.Server) {
 			"session read-back, a backup of the session's device (use_backup=first|latest), " +
 			"any .cfg file, or inline text. With only session_id given it compares the " +
 			"first-login backup against the live running configuration — i.e. everything that " +
-			"changed since first login. Volatile capture stamps (version banners, 'last " +
+			"changed since first login. With change_id after an executed change, performs the live " +
+			"read-back review required before timdft_save_gate. Volatile capture stamps (version banners, 'last " +
 			"configuration updated at', 'Current configuration : N bytes') are ignored by " +
 			"default and reported. Use after a config change to verify what actually landed, " +
 			"and before a rollback to find the original value.",
@@ -52,12 +53,14 @@ type configDiffIn struct {
 	ReadCommand  string `json:"read_command,omitempty" jsonschema:"read-only command for the live read-back (default 'display current-configuration'; Cisco/Ruijie use 'show running-config')"`
 	Section      string `json:"section,omitempty" jsonschema:"restrict the comparison to one block, e.g. 'interface GigabitEthernet0/0/1'"`
 	KeepVolatile *bool  `json:"keep_volatile,omitempty" jsonschema:"keep the normally-ignored capture stamps and version banners (default false)"`
+	ChangeID     string `json:"change_id,omitempty" jsonschema:"executed change id; performs the live read-back review required before save_gate"`
 }
 
 type configDiffOut struct {
-	Left  string                      `json:"left"`
-	Right string                      `json:"right"`
-	Diff  discipline.ConfigDiffResult `json:"diff"`
+	Left     string                      `json:"left"`
+	Right    string                      `json:"right"`
+	Diff     discipline.ConfigDiffResult `json:"diff"`
+	ChangeID string                      `json:"change_id,omitempty"`
 }
 
 // toolTimdftConfigDiff implements timdft_config_diff.
@@ -70,6 +73,9 @@ func (s *Server) toolTimdftConfigDiff(ctx context.Context, req *mcp.CallToolRequ
 	// ── Resolve the current (right) side ──────────────────────────────
 	// An explicit right_file / right_text wins; session_id then only serves
 	// to locate the device's backups for the baseline side.
+	if in.ChangeID != "" && (strings.TrimSpace(in.RightText) != "" || strings.TrimSpace(in.RightFile) != "") {
+		return nil, configDiffOut{}, fmt.Errorf("change review requires a live session read-back, not right_file/right_text")
+	}
 	explicitRight := 0
 	if strings.TrimSpace(in.RightText) != "" {
 		explicitRight++
@@ -89,7 +95,7 @@ func (s *Server) toolTimdftConfigDiff(ctx context.Context, req *mcp.CallToolRequ
 	case strings.TrimSpace(in.RightText) != "":
 		rightText, rightLabel = in.RightText, "inline text (right_text)"
 	case strings.TrimSpace(in.RightFile) != "":
-		t, err := readConfigFile(in.RightFile)
+		t, err := s.readConfigFileAllowed(in.RightFile)
 		if err != nil {
 			return nil, configDiffOut{}, err
 		}
@@ -118,7 +124,7 @@ func (s *Server) toolTimdftConfigDiff(ctx context.Context, req *mcp.CallToolRequ
 	case strings.TrimSpace(in.LeftText) != "":
 		leftText, leftLabel = in.LeftText, "inline text (left_text)"
 	case strings.TrimSpace(in.LeftFile) != "":
-		t, err := readConfigFile(in.LeftFile)
+		t, err := s.readConfigFileAllowed(in.LeftFile)
 		if err != nil {
 			return nil, configDiffOut{}, err
 		}
@@ -162,7 +168,12 @@ func (s *Server) toolTimdftConfigDiff(ctx context.Context, req *mcp.CallToolRequ
 		return nil, configDiffOut{}, err
 	}
 
-	out := configDiffOut{Left: leftLabel, Right: rightLabel, Diff: res}
+	out := configDiffOut{Left: leftLabel, Right: rightLabel, Diff: res, ChangeID: in.ChangeID}
+	if in.ChangeID != "" {
+		if err := s.markDiffReviewed(in.ChangeID, in.SessionID); err != nil {
+			return nil, configDiffOut{}, err
+		}
+	}
 	s.opsAppend("timdft_config_diff",
 		fmt.Sprintf("%s vs %s -> %s", leftLabel, rightLabel, res.Summary), "ok")
 	return nil, out, nil

@@ -19,9 +19,9 @@ sys.stdout.reconfigure(encoding='utf-8')
 
 # ── 厂商识别 ──────────────────────────────────────────────
 VENDOR_SIGNATURES = [
-    ('huawei',  [r'\bsystem-view\b', r'\bdisplay\s+', r'\bVlanif\b', r'\bstelnet\b', r'\bsnmp-agent\b', r'\binfo-center\b', r'\bEth-Trunk\b', r'\btraffic-filter\b', r'\blocal-user\b.*\bpassword\s+ir\b']),
-    ('h3c',     [r'\bsystem-view\b', r'\bdisplay\s+', r'\bVlan-interface\b', r'\bBridge-Aggregation\b', r'\bsave\s+force\b', r'\blocal-user\b.*\bclass\b', r'\birf\b', r'\bauthentication-mode\s+scheme\b']),
-    ('ruijie',  [r'\bconfigure\s+terminal\b', r'\bshow\s+running', r'\bAggregatePort\b', r'\benable\s+service\b', r'\bwrite\b', r'\bswitchport\b', r'\bVSU\b', r'\bvsl-port\b']),
+    ('huawei',  [r'\bsystem-view\b', r'\bdisplay\s+', r'\bVlanif\d*\b', r'\bstelnet\b', r'\bsnmp-agent\b', r'\binfo-center\b', r'\bEth-Trunk\d*\b', r'\btraffic-filter\b', r'\blocal-user\b.*\bpassword\s+ir\b']),
+    ('h3c',     [r'\bsystem-view\b', r'\bdisplay\s+', r'\bVlan-interface\d*\b', r'\bBridge-Aggregation\d*\b', r'\bsave\s+force\b', r'\blocal-user\b.*\bclass\b', r'\birf\b', r'\bauthentication-mode\s+scheme\b']),
+    ('ruijie',  [r'\bconfigure\s+terminal\b', r'\bshow\s+running', r'\bAggregatePort\d*\b', r'\benable\s+service\b', r'\bwrite\b', r'\bswitchport\b', r'\bVSU\b', r'\bvsl-port\b']),
     ('zte',     [r'\bconfigure\s+terminal\b', r'\bgei-\d', r'\bsmartgroup\b', r'\bswitchvlan-configuration\b', r'\bZXWT\b', r'\bip\s+pool\b', r'\bip\s+dhcp\s+policy\b', r'\bsystem-user\b', r'\bipv4-access-list\b', r'\bsyslog-server\s+host\b', r'\bssh\s+server\s+enable\b']),
     ('maipu',   [r'\bconfigure\s+terminal\b', r'\blink-aggregation\b', r'\bip\s+ssh\s+server\b', r'\buser\s+\S+\s+password\b', r'\bdhcp-snooping\b', r'\bMyPower\b']),
     ('tplink',  [r'\bTP-LINK\b', r'\bTL-\w+', r'\bWeb\b.*管理', r'\bER\d{4}\b', r'\bSG\d{4}\b']),
@@ -29,9 +29,9 @@ VENDOR_SIGNATURES = [
 ]
 
 VENDOR_STRONG_SIGNATURES = [
-    ('huawei',  [r'\bstelnet\b', r'\btraffic-filter\b', r'\bVlanif\b']),
-    ('h3c',     [r'\bVlan-interface\b', r'\bBridge-Aggregation\b', r'\bauthentication-mode\s+scheme\b', r'\birf\b']),
-    ('ruijie',  [r'\bAggregatePort\b', r'\benable\s+service\b', r'\bVSU\b', r'\bvsl-port\b']),
+    ('huawei',  [r'\bstelnet\b', r'\btraffic-filter\b', r'\bVlanif\d*\b']),
+    ('h3c',     [r'\bVlan-interface\d*\b', r'\bBridge-Aggregation\d*\b', r'\bauthentication-mode\s+scheme\b', r'\birf\b']),
+    ('ruijie',  [r'\bAggregatePort\d*\b', r'\benable\s+service\b', r'\bVSU\b', r'\bvsl-port\b']),
     ('zte',     [r'\bsystem-user\b', r'\bipv4-access-list\b', r'\bgei-\d', r'\bsyslog-server\s+host\b', r'\bssh\s+server\s+enable\b']),
     ('maipu',   [r'\bip\s+ssh\s+server\b', r'\buser\s+\S+\s+password\s+\d', r'\bMyPower\b', r'\bssh\s+hostKey\s+length\b']),
     ('tplink',  [r'\bTP-LINK\b', r'\bTL-\w+', r'\bER\d{4}\b', r'\bSG\d{4}\b']),

@@ -107,9 +107,10 @@ const WRITE_PATTERNS: RegExp[] = [
   /\bdocker\s+container\s+rm\b/,
   // kubectl delete
   /\bkubectl\s+delete\b/,
-  // systemctl stop/disable
-  /\bsystemctl\s+stop\b/,
-  /\bsystemctl\s+disable\b/,
+  // systemctl state changes (mirrors the backend classifier's subcommand list)
+  /\bsystemctl\s+(?:restart|start|stop|disable|enable|mask|kill)\b/,
+  // git mutations that rewrite history or the working tree
+  /\bgit\s+(?:push|reset|clean|checkout|rebase|rm)\b/,
   // iptables -F (flush firewall rules)
   /\biptables\s+-F\b/,
   /\biptables\s+--flush\b/,
@@ -177,6 +178,23 @@ function stripQuoted(command: string): string {
     .replace(/"(?:[^"\\]|\\.)*"/g, '""')
 }
 
+// ---- Dangerous system-path writes (force 'dangerous') ----
+// Mirrors the backend classifier: writing into a system path is dangerous even
+// when the command itself looks benign (`echo x > /etc/passwd`). Runs on the
+// quote-stripped command because stripShellNoise removes redirection targets.
+// /dev/null is the universal silencer and stays exempt.
+const SYSTEM_PATH_WRITE_CMD =
+  /\b(?:cp|mv|tee|install|rsync|dd|truncate)\b[^;&|]*\s\/(?:etc|boot|sys|proc\/sys|dev)\//
+
+function writesSystemPath(noQuotes: string): boolean {
+  for (const r of noQuotes.match(/>>?\s*\/[^\s;&|]*/g) ?? []) {
+    const target = r.replace(/^>>?\s*/, '')
+    if (target.startsWith('/dev/null')) continue
+    if (/^\/(?:etc|boot|sys|proc\/sys|dev)\//.test(target)) return true
+  }
+  return SYSTEM_PATH_WRITE_CMD.test(noQuotes)
+}
+
 /**
  * Assesses the local risk level of a single command.
  *
@@ -229,11 +247,19 @@ export function assessLocalRisk(command: string): LocalRiskLevel {
   if (!isDangerous && isForceRecursiveRm(stripped)) {
     isDangerous = true
   }
+  if (!isDangerous && writesSystemPath(noQuotes)) {
+    isDangerous = true
+  }
 
   // Write patterns run on the quote-stripped command: redirection targets
-  // are real writes and must stay visible.
+  // are real writes and must stay visible. A redirection to the universal
+  // silencer exempts the probe, mirroring the backend (it checks ">/dev/null"
+  // anywhere in the line); other redirections still grade as writes.
+  const writeProbe = />>?\s*\/dev\/null\b/.test(noQuotes)
+    ? noQuotes.replace(/(?:&|\d+)?>>?\s*[^\s;&|]*/g, '')
+    : noQuotes
   for (const re of WRITE_PATTERNS) {
-    if (re.test(noQuotes)) {
+    if (re.test(writeProbe)) {
       isWrite = true
       break
     }

@@ -147,6 +147,7 @@ func TestBrowserMCPEndToEnd(t *testing.T) {
 	srv := NewServer(env)
 	token, hash := GenerateToken()
 	srv.SetTokens(map[string]TokenInfo{hash: {Name: "e2e-agent"}})
+	grantRulesReceipt(srv, "e2e-agent")
 	if err := srv.Start(0, false); err != nil {
 		t.Fatal(err)
 	}

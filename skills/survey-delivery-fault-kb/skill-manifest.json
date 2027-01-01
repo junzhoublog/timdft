@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "layers": ["kb"],
+  "dependsOn": [],
+  "coreSections": ["检索策略"],
+  "requiredTools": ["timdft_agent_bootstrap", "timdft_kb_search", "timdft_kb_show", "timdft_kb_query", "timdft_kb_docs", "timdft_kb_images"],
+  "requiredGates": ["cite_sources", "report_coverage", "no_fabrication"]
+}

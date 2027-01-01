@@ -8,7 +8,7 @@ import (
 // discovery plus the browser and NetOps toolsets. Wireshark runs as a separate
 // stdio process, like Playwright, instead of being native to the main app.
 func (s *Server) InternalToolServer() *sdkmcp.Server {
-	srv := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "TIMDFT", Version: "1.0.0"}, nil)
+	srv := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "TIMDFT", Version: "1.0.0"}, s.serverOptions())
 	srv.AddReceivingMiddleware(recoverMiddleware, s.normalizeArgsMiddleware)
 	s.resetArgSchemas()
 	addTool(s, srv, &sdkmcp.Tool{
@@ -18,6 +18,18 @@ func (s *Server) InternalToolServer() *sdkmcp.Server {
 	}, s.toolListSessions)
 	s.registerBrowserTools(srv)
 	s.registerNetopsTools(srv)
+	// Built-in AI and external agents share the same telecom capabilities and
+	// backend approval policy. No HTTP listener or token is involved internally.
+	s.registerJobTools(srv)
+	s.registerDisciplineTools(srv)
+	s.registerConfigDiffTool(srv)
+	s.registerKBTools(srv)
+	s.registerSkillTools(srv)
+	s.registerNetcfgTools(srv)
+	s.registerNetopsExtraTools(srv)
+	s.registerNetopsFeatureTools(srv)
+	s.registerBootstrapTool(srv)
+	s.registerAgentRouteTool(srv)
 	return srv
 }
 

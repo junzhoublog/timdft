@@ -10,33 +10,33 @@ import (
 )
 
 // registerKBTools installs the TIMDFT knowledge-base tool group: the
-// embedded 274-page survey/delivery/fault library, 83 attachment manuals
-// and 375 image semantic records, reachable from any AI client without an
+// embedded survey/delivery/fault library, 107 text attachment manuals
+// and 844 image semantic records, reachable from any AI client without an
 // external skill install.
 func (s *Server) registerKBTools(srv *mcp.Server) {
-	addTool(s, srv, &mcp.Tool{
+	addAuditedTool(s, srv, &mcp.Tool{
 		Name: "timdft_kb_search",
 		Description: "Search the embedded telecom I&M knowledge base (274 pages: survey design, delivery configs, fault handling) by keywords. " +
 			"Multiple keywords separated by spaces; mode=and (default) requires all terms, mode=or matches any. " +
 			"chapter restricts to a chapter id ('13') or title fragment. Returns section ids + snippets; read full text with timdft_kb_show.",
 	}, s.toolKBSearch)
 
-	addTool(s, srv, &mcp.Tool{
-		Name: "timdft_kb_show",
+	addAuditedTool(s, srv, &mcp.Tool{
+		Name:        "timdft_kb_show",
 		Description: "Read one knowledge-base section in full (section id like '13-05' from timdft_kb_search), or a whole chapter by two-digit id ('13'). Includes attachment references.",
 	}, s.toolKBShow)
 
-	addTool(s, srv, &mcp.Tool{
-		Name: "timdft_kb_query",
+	addAuditedTool(s, srv, &mcp.Tool{
+		Name:        "timdft_kb_query",
 		Description: "Three-library query: one keyword searched across the main library, attachment manual full texts and image semantic descriptions at once. Best with a single keyword.",
 	}, s.toolKBQuery)
 
-	addTool(s, srv, &mcp.Tool{
+	addAuditedTool(s, srv, &mcp.Tool{
 		Name:        "timdft_kb_docs",
-		Description: "Search the 107 attachment manuals' full texts (deployment guides, fault case PDFs) by keyword. Returns matching manuals with content snippets.",
+		Description: "Search the 107 attachment manuals' full texts (deployment guides, fault case PDFs) by keyword. Returns matching manuals with their text content and page list.",
 	}, s.toolKBDocs)
 
-	addTool(s, srv, &mcp.Tool{
+	addAuditedTool(s, srv, &mcp.Tool{
 		Name:        "timdft_kb_images",
 		Description: "Semantic image search over the 844 knowledge-base screenshot descriptions (topologies, configuration UIs, device photos) by description keywords. Returns image descriptions and page locations.",
 	}, s.toolKBImages)
@@ -77,8 +77,18 @@ type kbDocsIn struct {
 	Limit *int   `json:"limit,omitempty" jsonschema:"max results (default 5)"`
 }
 
+// kbDocHit is the wire shape of a timdft_kb_docs hit. The internal AttDoc
+// carries content AND lines[] (content is the join of lines) plus pages AND
+// kb_pages — sending both halves doubled the payload for no information (O10).
+// The tool returns content (joined text) and pages only.
+type kbDocHit struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+	Pages   []int  `json:"pages,omitempty"`
+}
+
 type kbDocsOut struct {
-	Docs []kb.AttDoc `json:"docs"`
+	Docs  []kbDocHit `json:"docs"`
 	Names []string   `json:"names"`
 }
 
@@ -102,6 +112,9 @@ func (s *Server) toolKBSearch(ctx context.Context, req *mcp.CallToolRequest, in 
 	hits, err := kb.Search(in.Query, in.Mode, in.Chapter, limit)
 	if err != nil {
 		return nil, kbSearchOut{}, err
+	}
+	if hits == nil {
+		hits = []kb.SearchHit{}
 	}
 	s.opsAppend("timdft_kb_search", in.Query, "ok")
 	return nil, kbSearchOut{Hits: hits}, nil
@@ -131,6 +144,9 @@ func (s *Server) toolKBQuery(ctx context.Context, req *mcp.CallToolRequest, in k
 	if err != nil {
 		return nil, kbQueryOut{}, err
 	}
+	if hits == nil {
+		hits = []kb.QueryHit{}
+	}
 	s.opsAppend("timdft_kb_query", in.Query, "ok")
 	return nil, kbQueryOut{Hits: hits}, nil
 }
@@ -147,12 +163,14 @@ func (s *Server) toolKBDocs(ctx context.Context, req *mcp.CallToolRequest, in kb
 	if err != nil {
 		return nil, kbDocsOut{}, err
 	}
+	hits := make([]kbDocHit, 0, len(docs))
 	names := make([]string, 0, len(docs))
 	for _, d := range docs {
+		hits = append(hits, kbDocHit{Name: d.Name, Content: d.Content, Pages: d.Pages})
 		names = append(names, d.Name)
 	}
 	s.opsAppend("timdft_kb_docs", in.Query, "ok")
-	return nil, kbDocsOut{Docs: docs, Names: names}, nil
+	return nil, kbDocsOut{Docs: hits, Names: names}, nil
 }
 
 func (s *Server) toolKBImages(ctx context.Context, req *mcp.CallToolRequest, in kbImagesIn) (*mcp.CallToolResult, kbImagesOut, error) {
@@ -166,6 +184,9 @@ func (s *Server) toolKBImages(ctx context.Context, req *mcp.CallToolRequest, in 
 	imgs, err := kb.ImagesSearch(in.Query, limit)
 	if err != nil {
 		return nil, kbImagesOut{}, err
+	}
+	if imgs == nil {
+		imgs = []kb.ImageDesc{}
 	}
 	s.opsAppend("timdft_kb_images", in.Query, "ok")
 	return nil, kbImagesOut{Images: imgs}, nil

@@ -87,6 +87,9 @@ func (s *Server) toolUploadFile(ctx context.Context, req *mcp.CallToolRequest, i
 	if strings.TrimSpace(in.SessionID) == "" {
 		return nil, uploadOut{}, fmt.Errorf("sessionId is required")
 	}
+	if err := s.allowLocalPath(in.LocalPath); err != nil {
+		return nil, uploadOut{}, err
+	}
 	fe, err := s.env.FileSession(in.SessionID)
 	if err != nil {
 		return nil, uploadOut{}, err
@@ -103,6 +106,9 @@ func (s *Server) toolUploadFile(ctx context.Context, req *mcp.CallToolRequest, i
 func (s *Server) toolDownloadFile(ctx context.Context, req *mcp.CallToolRequest, in downloadIn) (*mcp.CallToolResult, downloadOut, error) {
 	if strings.TrimSpace(in.SessionID) == "" {
 		return nil, downloadOut{}, fmt.Errorf("sessionId is required")
+	}
+	if err := s.allowLocalPath(in.LocalPath); err != nil {
+		return nil, downloadOut{}, err
 	}
 	fe, err := s.env.FileSession(in.SessionID)
 	if err != nil {

@@ -40,9 +40,7 @@ func (a *App) internalBrowserPolicy() mcp.Policy {
 }
 
 func (a *App) registerBuiltinBrowserTools() error {
-	env := a.mcpEnv()
-	env.Policy = a.internalBrowserPolicy
-	srv := mcp.NewServer(env)
+	srv := a.ensureMCPServer()
 	toolServer := srv.InternalToolServer()
 
 	st, ct := sdkmcp.NewInMemoryTransports()
@@ -281,7 +279,7 @@ func (a *App) tryBridgePlaywright() bool {
 	var specs []mcp.RemoteToolSpec
 	for _, t := range mgr.ListTools() {
 		if t.Server == "playwright" {
-			specs = append(specs, mcp.RemoteToolSpec{Name: t.Name, Description: t.Description})
+			specs = append(specs, mcp.RemoteToolSpec{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema})
 		}
 	}
 	if len(specs) == 0 {

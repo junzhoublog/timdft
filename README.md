@@ -27,7 +27,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 | 层 | 内容 | 内嵌归属 |
 |---|---|---|
 | **全协议终端底座**（继承 uniTerm） | 串口 / SSH / Telnet / Mosh / Raw TCP、SFTP/SCP/FTP、RDP/VNC、30+ 数据库、K8s/容器；xterm.js 真终端、分屏工作区、GB 串口编码；原生 WebView2 内嵌浏览器 | — |
-| **装维知识库层** | 274 页主库 + 83 手册 + 375 图数据；`survey-delivery-fault-kb` 技能（用法指导 + build_kb 重建/脱敏流水线） | 数据 `backend/kb/kb.go` `kb_data.json`；技能 `skills_seed.go` `all:skills` |
+| **装维知识库层** | 274 页主库 + 107 个文本附件（共 111 条目，4 个 shell 类仅索引）+ 844 条图片语义描述；`survey-delivery-fault-kb` 技能（用法指导 + kb.py 检索 CLI） | 数据 `backend/kb/kb.go` `kb_data.json`；技能 `skills_seed.go` `all:skills` |
 | **生成规范层** | `netcfg-studio` 技能（NetCfg Studio V2：七厂商×六设备类型，真实示例库、知识库检索、六层预检；纯命令、无包裹、不编造） | `skills_seed.go` `all:skills` |
 | **纪律执行层** | `backend/mcp` 纪律引擎代码（dry_run/回显核对/save 闸门/首登备份/config_diff/审计/gateExec）+ `serial-console-ops` 技能（操作规程：五步法、回退不等于复原） | 引擎为 Go 代码（非内嵌资源）；规程 `skills_seed.go` `all:skills` |
 
@@ -64,23 +64,24 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 └─────────────────────────────────────────────────────────────┘
         │                                    │
    串口线/SSH/Telnet                  TeleAgent 等 AI 客户端
-   （工程师的双手）                    （经 MCP 调 25+ 工具）
+   （工程师的双手）                    （经 MCP 调 100+ 工具）
 ```
 
 **数据双层架构**（知识库与技能）：`embed.FS` 内嵌基线随 exe 分发 → 首启释放到 `%APPDATA%\TIMDFT\kb\`（技能装进 `skills/.system/`）→ 之后**磁盘版优先**——外部落新 JSON 即生效，免重编译。
 
-**MCP 工具面**（25+）：
+**MCP 工具面**（100+）：
 
 | 组 | 工具 | 职责 |
 |---|---|---|
-| 连接/执行 | `list_connections` `list_sessions` `connect` `uniterm_exec` | 会话与命令执行（ netdev 完成判定） |
+| 连接/执行 | `list_connections` `list_sessions` `connect` `timdft_exec` | 会话与命令执行（ netdev 完成判定） |
 | 装维纪律 | `timdft_script` `timdft_backup` `timdft_config_diff` `timdft_audit` `timdft_save_gate` | dry_run 脚本 / 首登备份 / 全量配置比对 / 审计 / save 闸门 |
-| 知识库 | `timdft_kb_search` `kb_show` `kb_query` `kb_docs` `kb_images` | 主库 + 83 手册 + 375 图 三库检索 |
+| 知识库 | `timdft_kb_search` `kb_show` `kb_query` `kb_docs` `kb_images` | 主库 + 107 文本附件 + 844 条图片语义 三库检索 |
 | 技能 | `timdft_skill_list` `timdft_skill_read` | 调阅内置装维技能细则 |
 | 文件 | `list_remote_dir` `download` `upload` | SFTP/SCP 传输 |
 | 浏览器 | `browser_open` `browser_snapshot` `browser_click` `browser_fill` `browser_press` `browser_screenshot` | 内嵌 WebView2 设备 Web UI 驱动（CDP）；select 支持按显示文本选值 |
 | 全量 Playwright | `playwright_*`（桥接内部 client） | 导航/点击/填表/evaluate/网络/控制台等全量 Playwright 工具，内外 AI 同源 |
-| Wireshark 抓包分析 | `wireshark_*`（默认 12 工具） | 安装检测、镜像/TAP 接线引导、实时抓包、pcap/pcapng 统计与协议/错误分析；内外 AI 同源，无需 Python |
+| Wireshark 抓包分析 | `wireshark_*`（默认 12 工具，两条链） | 链A 实时抓包 `status → capture_guide → list_interfaces → capture_live`；链B pcap 分析 `get_packet_statistics → io_stat / conversation_stats → analyze_errors → analyze_pcap → extract_fields / analyze_protocols`；辅助 `get_protocols`。`max_packets` 为匹配报文数上限，带显示过滤器不漏帧；内外 AI 同源，无需 Python |
+| 网络工具箱 | `timdft_toolbox_catalog` + `timdft_netops_*`（37 个） | 23 项 UI 工具箱功能的 MCP 版：目录查询 + 各项工具；只读调用在全部审批档位免命令审批，写/危险动作仍弹窗确认 |
 | 拓扑 | `timdft_topology*` `timdft_drawio*` | Draw.io 拓扑生成/编辑/导出 |
 
 ## 交付能力：AI 改配置，纪律兜底
@@ -101,7 +102,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 ## 故障处理能力：知识库 + 终端联动
 
 - **内嵌装维知识库**（274 页主库）：四川电信装维/政企条线实战知识结构化入库——安全大脑部署（二层/三层/旁路）、FTTR-B/无线 AC+AP、视频监控勘查、局域网设计选型（带机量/带宽公式）、二层环路/断网卡顿/私接路由器/NAT 回流排障、SDWAN、OTN 两线业务等
-- **三库检索**：主库速记 + **83 份附件手册全文**（部署手册/故障案例）+ **375 张截图语义描述**（拓扑图/配置界面）一次查全
+- **三库检索**：主库速记 + **107 个附件手册全文**（共 111 条目，含 4 个 shell 类仅索引；部署手册/故障案例）+ **844 条截图语义描述**（拓扑图/配置界面）一次查全
 - **排障闭环**：`timdft_kb_search` 拿处置步骤 → 知识库命令直接经纪律引擎下发设备 → 回读验证——查到即修好，不用切窗口抄命令
 
 ## 网络工具箱（23 项功能）
@@ -123,6 +124,8 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 - **摄像头四页签**：扫描发现（组播/快速/深度指纹、品牌分布、设备详情）；厂商操控（ONVIF 只读探测厂商/型号/固件，修改密码需勾选授权并二次确认）；在线预览（RTSP 地址生成、JPEG 快照、25s 自动刷新）；批量升级（灰度首台 → 队列串行、失败即停、导出报告）。**写操作默认预演（dry-run），必须显式授权才执行；凭证仅内存使用，日志脱敏。**
 - **厂商 CLI 适配修复**：SSH 到华为 MA5680T 等 OLT 时不再收到 `echo __UT_…` 回执（此前报 `% Too many parameters`）——提示符未识别的会话一律走无回执静默判定；明确 POSIX/Windows 提示符才保留 echo 回执。
 - **主题与交互修复**：终端端口、环路检测、DHCP 检测、IP 冲突检测四个页面跟随系统浅色主题；设置里的「建议弹窗」开关已真正生效（弹窗关闭不再出下拉，行内灰字独立可控）。
+- **MCP 化（v1.5.78–1.5.80）**：23 项功能各有对应 MCP 工具与中文功能描述，`timdft_toolbox_catalog` 可按功能名查工具、覆盖度与风险级；只读调用（扫描/探测/分析，含 `wireshark_*` 只读工具）在全部审批档位免命令审批；压测、服务启停、WiFi 密码 show、防火墙启停、全端口扫描、实时抓包等写/危险动作仍逐项确认。
+- **Npcap 兼容（v1.5.82）**：优先加载 `System32\Npcap\wpcap.dll`，修复「Npcap 未勾 WinPcap 兼容模式且系统残留旧 WinPcap wpcap.dll」时环路/DHCP/LLDP 检测误报 Npcap 缺失的问题。
 
 功能对账与逆向依据见 `reverse-network-toolkit/AUDIT-23.md` 及各专项 `REPORT-*.md`。
 
@@ -130,8 +133,16 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 
 - **内置 AI 面板**：TIMDFT 自带 AI Agent，装维技能作为系统提示词自动生效，单机开箱即用
 - **独立 Wireshark MCP 进程**：`status / capture_guide / list_interfaces / capture_live / analyze_pcap / get_packet_statistics / io_stat / conversation_stats / extract_fields / analyze_protocols / analyze_errors / get_protocols` 由单独 `wireshark-mcp.exe` 以 stdio 提供，无需 Python。内置 AI 使用 `mcp__wireshark__*`，外接智能体经桥接使用 `wireshark_*`。安装提示仅在设置→MCP 或 AI 实际调用抓包/分析且依赖缺失时显示；实时抓包先引导用户接交换机镜像目的端口或以太网 TAP、选择网卡并复现故障。
-- **MCP Server**（25+ 工具）：连接/执行/文件 + 装维纪律 5 工具（script/backup/config_diff/audit/save_gate）+ 知识库 5 工具（search/show/query/docs/images）+ 技能读取 2 工具——TeleAgent 等 AI 客户端经 HTTP 61207 + Bearer 令牌接入，凭据不出应用；`initialize` 握手即通过 `instructions` 自动下发五步法、回退取原值、危险确认与厂商控制台判定规则，外接智能体与内置 AI 纪律一致，无需先读技能文件（细则全文仍可用 `timdft_skill_read` 调阅）
+- **MCP Server**（25+ 工具）：连接/执行/文件 + 装维纪律 5 工具（script/backup/config_diff/audit/save_gate）+ 知识库 5 工具（search/show/query/docs/images）+ 技能读取 2 工具——TeleAgent 等 AI 客户端经 HTTP 61207 + Bearer 令牌接入，凭据不出应用；`initialize` 握手即通过 `instructions` 自动下发五步法、回退取原值、危险确认与厂商控制台判定规则，外接智能体与内置 AI 纪律一致，无需先读技能文件（细则全文仍可用 `timdft_skill_read` 调阅）。执行模式默认**前台执行（任意终端）**，串口/Telnet/SSH/本地终端均可；仅显式选择后台才切换到 SSH-only 非 PTY 工具集
+- **三层共享内核**：内置 AI 每次任务经 `GetAgentBootstrap`、外接智能体经 `timdft_agent_bootstrap` 获取同一核心规则及版本；技能清单返回内容哈希、核心小节、所需工具、必经闸门与能力层依赖（`layers` / `dependsOn`）。知识库层与生成规范层是横切能力——网络配置与故障处理两个场景都会用到：`timdft_agent_route` 返回主场景、全部命中场景（`kinds`）、判定依据（`match=intent|domain`）与完整能力层集合（kb 层常驻）；**排障意图优先作主层**（查库定策先行），意图词全不命中但含装维域词汇时兜底归 kb 并标记为启发式。内置 AI 经 `GetAgentSkillContext` 分级加载（主层全文 + 支撑层具名指引，不重复已在共享规则里的核心小节）。KB 主库/附件/图片语义及同义词支持有效磁盘覆盖刷新。
+- **变更单闭环**：NetCfg 预检返回 validation_id、脚本哈希和结构化 findings；dry_run 形成完整计划并经用户确认后返回 change_id + approval_id；执行、全量 ConfigDiff 与独立保存按状态推进。校验/变更状态保存在本机 `agent-changes.json`。互斥按**设备身份**判定，同一设备的串口/Telnet/SSH 多会话共享一个活动变更名额；设备名无法解析时保守回退到会话级，并在审批文案与 dry_run 输出中标明。批准时采集运行配置指纹，执行前重采比对，配置漂移即中止并要求重新校验与预演——以乐观并发控制替代分布式锁。
+- **统一工具面 + 审批把关**：所有 MCP 令牌可用的工具一致，与内置 AI 相同，不再区分只读/完整/自定义 scope；是否弹窗由命令审批策略决定，防注入回显确认在「全部免确认」下仍生效。外接文件与配置路径限制在应用数据目录，桥接调用纳入审计。
+- **外接规则回执闸门**：写/变更类工具（连接、执行、按键、上传下载、script/backup/save_gate、netops_run、拓扑绘图、浏览器交互、实时抓包）要求客户端先调 `timdft_agent_bootstrap` 取得当前 rulesVersion 回执；未持有或版本过期即拒绝执行，拒绝响应只给短指引与所需版本号，完整规则由随后的 bootstrap 响应携带，避免同一份文本在一次往返里送两遍。只读与检索类工具不设卡，KB 检索与 NetCfg 预检结果尾部附对应层口径。内置 AI 每轮自动注入规则，不受此闸门限制。
+- **技能读取去重**：`timdft_skill_read` 按客户端记录已读文件与内容哈希，重复读取同一未变文件只返回简短提示，不再重发全文；传 `force=true` 可重新获取（如上下文被压缩后）。内容变更、不同客户端、内置会话均照常返回全文。
+- **危险判定同源契约**：内置 AI 的本地风险守卫（`localRisk.ts`）与外接 MCP 的服务端分类器（`backend/mcp/risk.go`）共享同一组命令向量 `backend/mcp/testdata/risk_contract.json`，Go 与 Vitest 双向断言危险/写/只读判定一致。eval、base64 管道、变量间接执行、命令替换、kill -9/killall/pkill、chmod 777、下载管道接解释器、系统路径写入两边同判危险；systemctl 状态变更、git 变更类子命令同判写，`> /dev/null` 静默器两边同判只读。**唯一保留的差异是默认策略**（前端未匹配 read、只升级，模型声明为主闸门；后端未匹配 write，未知不得当只读），已在契约中锁定，不会静默漂移。
+- **远程传输保护**：非本机访问必须配置 PEM 证书和私钥并自动使用 HTTPS，缺证书拒绝启动；本机回环地址仍可使用 HTTP。
 - **一键对接**：生成令牌弹窗内置 TeleAgent / Claude Code / Codex 等客户端配置模板，复制粘贴即接入
+- **桥接工具参数透传（v1.5.81）**：`wireshark_*` / `playwright_*` 桥接工具对外暴露远端真实 InputSchema（参数名、必填、类型、说明），外接 AI 不再看到空参数表
 
 ## 浏览器自动化与离线 Playwright 运行时（v1.5.18）
 
@@ -162,7 +173,7 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 |---|---|---|
 | 定位 | 通用一站式终端 | 电信装维智能交付与故障处理终端 |
 | 命令风险分级 | Linux Shell 导向 | 网络设备命令分级 + 视图对齐 |
-| 装维知识库 | 无 | 274 页主库 + 83 手册 + 375 图，MCP 检索 |
+| 装维知识库 | 无 | 274 页主库 + 107 文本附件 + 844 条图片语义，MCP 检索 |
 | 配置纪律 | 无 | dry_run/回显核对/save 闸门/首登备份/审计日志 |
 | 设备 Web 配置 | 无 | 原生 WebView2 内嵌 + 全量 Playwright + 内置 Node，playwright/mcp+Chromium 首次静默拉取 |
 | 界面语言 | 11 种 | 简体中文 + English |
@@ -174,12 +185,14 @@ TIMDFT 是面向电信装维场景的智能执行终端：网络设备的交付�
 
 ## 下载与发布
 
-当前发布版本 **v1.5.31**（[Release 页面](https://github.com/junzhoublog/timdft/releases/tag/v1.5.31)）：
+当前发布版本 **v1.5.82**（[Release 页面](https://github.com/junzhoublog/timdft/releases/tag/v1.5.82)）：
 
 | 产物 | 说明 | 下载 |
 |---|---|---|
-| `TIMDFT.exe` | UPX 压缩绿色版（44.8 MB） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.31/TIMDFT.exe) |
-| `TIMDFT-amd64-installer.exe` | NSIS 安装包（47.3 MB，自动补 WebView2） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.31/TIMDFT-amd64-installer.exe) |
+| `TIMDFT.exe` | UPX 压缩绿色版（44.9 MB） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.82/TIMDFT.exe) |
+| `TIMDFT-amd64-installer.exe` | NSIS 安装包（47.4 MB，自动补 WebView2） | [下载](https://github.com/junzhoublog/timdft/releases/download/v1.5.82/TIMDFT-amd64-installer.exe) |
+
+SHA256：`TIMDFT.exe` = `419ed7180ded0ca943204938e4f5ea72fcc4791fc201cffe354c869a47c53b13`；`TIMDFT-amd64-installer.exe` = `4e1f56bbb478a8ac7d79911535c13e67a3e11995070a71348711cbd7ca763843`。
 
 本地复现打包：`build-local.ps1 -Target all` 产出 exe 与安装包后，再用 `upx -9` 压缩主程序并以 `-Target installer` 重打安装包即可；校验值（SHA256）随每次交付在 CHANGELOG 记录。
 

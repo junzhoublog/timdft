@@ -138,6 +138,15 @@ func newFakeDevice(prompt string) *fakeDevice {
 	return &fakeDevice{prompt: prompt, replies: map[string][]string{}, firsts: map[int]string{}}
 }
 
+// fakeValidConfig is a minimal capture that passes discipline.ValidateBackup
+// (>= 200 bytes, ends with return) — used by tests that trigger a first-login
+// backup (O7: an unrealistically small capture is now refused).
+func fakeValidConfig() string {
+	return "display current-configuration\n" +
+		strings.Repeat("#\ninterface Vlan-interface1\n description test\n", 5) +
+		"#\nreturn\n<H3C>"
+}
+
 func (f *fakeDevice) on(cmd string, outputs ...string) *fakeDevice {
 	f.mu.Lock()
 	defer f.mu.Unlock()

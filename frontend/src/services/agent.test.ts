@@ -8,6 +8,8 @@ vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   SaveAISessions: vi.fn().mockResolvedValue(undefined),
   LoadAISessions: vi.fn().mockResolvedValue({ sessions: [], currentSessionId: '' }),
   ChatCompletion: vi.fn(), SummarizeAIContext: vi.fn(), GetSkillFile: vi.fn(), ListSkillFiles: vi.fn(), GetDependencyStatus: vi.fn(),
+  GetAgentBootstrap: vi.fn().mockResolvedValue({ instructions: 'SHARED CORE RULES', rulesVersion: 'v1', skills: [] }),
+  GetAgentSkillContext: vi.fn().mockResolvedValue({ route: { kind: 'general', skill: '', workflow: [] }, text: '', chars: 0 }),
   SessionWrite: vi.fn().mockResolvedValue(undefined),
   DisableSessionOutputLog: vi.fn().mockResolvedValue(undefined),
   RegisterSessionForPanel: vi.fn().mockResolvedValue(undefined),
@@ -26,7 +28,7 @@ vi.mock('./terminalAgent', () => ({
 }))
 vi.mock('./llm', async (original) => ({ ...await original<typeof import('./llm')>(), chat: vi.fn() }))
 
-import { GetSkillFile, SaveAISessions, GetDependencyStatus } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { GetSkillFile, SaveAISessions, GetDependencyStatus, GetAgentSkillContext } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useAIStore } from '../stores/aiStore'
 import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'
@@ -251,6 +253,80 @@ describe('runAgent auto-locks the active panel', () => {
     await runAgent('hello')
 
     expect(tabStore.getAILockedPanels()).toEqual([panelId])
+  })
+
+  it('loads the current shared core rules for every user task', async () => {
+    setupActiveTerminalPanel()
+    await runAgent('hello')
+    expect(vi.mocked(chat).mock.calls[0][0].system).toContain('SHARED CORE RULES')
+  })
+
+  it('automatically loads the graded cross-layer skill context from the shared router', async () => {
+    setupActiveTerminalPanel()
+    vi.mocked(GetAgentSkillContext).mockResolvedValueOnce({
+      route: {
+        kind: 'netcfg', skill: 'netcfg-studio',
+        layers: ['generation', 'kb'],
+        skills: ['netcfg-studio', 'survey-delivery-fault-kb'],
+        workflow: ['validate'],
+      },
+      text: 'NETCFG FULL RULES\n\nKB CORE SECTION',
+      chars: 40,
+    })
+
+    await runAgent('生成华为交换机配置')
+
+    const messages = JSON.stringify(vi.mocked(chat).mock.calls[0][0].messages)
+    expect(messages).toContain('NETCFG FULL RULES')
+    expect(messages).toContain('KB CORE SECTION')
+    expect(GetAgentSkillContext).toHaveBeenCalledWith('生成华为交换机配置')
+  })
+
+  it('does not reload a skill the router already loaded this turn', async () => {
+    setupActiveTerminalPanel()
+    vi.mocked(GetAgentSkillContext).mockResolvedValueOnce({
+      route: {
+        kind: 'netcfg', skill: 'netcfg-studio',
+        layers: ['generation', 'kb'],
+        skills: ['netcfg-studio', 'survey-delivery-fault-kb'],
+        workflow: ['validate'],
+      },
+      text: 'NETCFG FULL RULES',
+      chars: 17,
+    })
+    vi.mocked(chat)
+      .mockImplementationOnce(async (opts: any) => {
+        opts.onToolUse({ id: 'tu-1', name: 'use_skill', input: { name: 'netcfg-studio' } })
+      })
+      .mockImplementationOnce(async () => {})
+
+    await runAgent('生成华为交换机配置')
+
+    const store = useAIStore()
+    const toolText = store.messages.filter((m) => m.role === 'tool').map((m) => m.content).join('\n')
+    expect(toolText).toContain('already loaded this turn')
+    expect(toolText).not.toContain('[Skill loaded: netcfg-studio]')
+  })
+
+  it('flags a domain-fallback route so the model verifies the scenario', async () => {
+    setupActiveTerminalPanel()
+    vi.mocked(GetAgentSkillContext).mockResolvedValueOnce({
+      route: {
+        kind: 'kb', skill: 'survey-delivery-fault-kb',
+        kinds: ['kb'], match: 'domain',
+        layers: ['kb', 'discipline'],
+        skills: ['survey-delivery-fault-kb', 'serial-console-ops'],
+        workflow: ['检索知识库'],
+      },
+      text: 'KB FULL RULES',
+      chars: 13,
+    })
+
+    await runAgent('这台交换机的序列号是多少')
+
+    const messages = JSON.stringify(vi.mocked(chat).mock.calls[0][0].messages)
+    expect(messages).toContain('域词兜底判定')
+    expect(messages).toContain('KB FULL RULES')
   })
 
   it('does not touch an existing lock (manual lock wins)', async () => {
@@ -566,7 +642,7 @@ describe('UT-06 output provenance gate', () => {
     expect(mockExecuteCommand).toHaveBeenCalledTimes(1)
   })
 
-  it('bypass mode still executes a copied command without a dialog', async () => {
+  it('bypass mode still confirms a command copied from tool output', async () => {
     const store = useAIStore()
     store.mode = 'bypass'
     vi.mocked(captureTerminal).mockResolvedValue({ output: `user@host:~$ ${INJECTED}` })
@@ -577,8 +653,8 @@ describe('UT-06 output provenance gate', () => {
 
     await runAgent('run it')
 
-    expect(store.status).not.toBe('confirming')
-    expect(mockExecuteCommand).toHaveBeenCalledTimes(1)
+    expect(store.status).toBe('confirming')
+    expect(mockExecuteCommand).not.toHaveBeenCalled()
   })
 
   it('excludes the command that produced the output from its own echo', async () => {

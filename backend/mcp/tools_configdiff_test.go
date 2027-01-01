@@ -349,7 +349,7 @@ func TestBackupRefusesOversizedCaptureEndToEnd(t *testing.T) {
 // Positive control: a sub-cap stream (294 KB) backs up whole — proving the
 // refusal above is about the overflow, not about large captures in general.
 func TestBackupAcceptsSubCapCaptureEndToEnd(t *testing.T) {
-	small := []byte(strings.Repeat("port link-type access\n", 14000)) // 294 KB < 1 MiB
+	small := []byte(strings.Repeat("port link-type access\n", 14000) + "return\n") // 294 KB < 1 MiB
 	s := newNetdevCaptureServer(t, small)
 	dir := s.backupsDir()
 

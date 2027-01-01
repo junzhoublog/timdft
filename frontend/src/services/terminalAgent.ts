@@ -1,4 +1,4 @@
-import { CaptureScreen, SendKey, StartForegroundCapture, InterruptForeground, PollForeground, StartForeground } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { CaptureScreen, SendKey, StartForegroundCapture, InterruptForeground, PollForeground, StartBuiltinAgentCommand } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useTabStore } from '../stores/tabStore'
 import { usePanelStore } from '../stores/panelStore'
 import { useSessionStore } from '../stores/sessionStore'
@@ -150,12 +150,21 @@ export async function executeCommand(
   // shared with the MCP foreground toolset. timeoutMs is the max wait: the
   // engine moves the job to the pollable "timeout" state on expiry, matching
   // the built-in AI's timedOut + collect_output flow.
-  let jobId: string
+  let started: { job_id?: string; stdout?: string; state: string; exit_code: number }
   try {
-    jobId = await StartForeground(sessionId, buildCommand(command, shellPath, remoteOS), timeoutMs)
+    started = await StartBuiltinAgentCommand(sessionId, buildCommand(command, shellPath, remoteOS), timeoutMs)
   } catch (e: any) {
     throw new Error(e?.message ?? String(e))
   }
+  if (!started.job_id) {
+    return {
+      output: truncateOutput(started.stdout || '', headLines, tailLines),
+      exitCode: started.exit_code,
+      timedOut: started.state === 'timeout',
+      completed: started.state === 'exited',
+    }
+  }
+  const jobId = started.job_id
 
   const cursor = { jobId, offset: 0 }
   foregroundCursors.set(sessionId, cursor)
@@ -230,12 +239,16 @@ export async function startCommand(command: string, panelTitle?: string): Promis
   // Same engine as executeCommand; start_command just samples the job's
   // screen-resolved output after a short window and returns while the
   // command and output capture keep running until shell completion or retention expiry.
-  let jobId: string
+  let started: { job_id?: string; stdout?: string; state: string; exit_code: number }
   try {
-    jobId = await StartForeground(sessionId, buildCommand(command, shellPath, remoteOS), 5 * 60_000)
+    started = await StartBuiltinAgentCommand(sessionId, buildCommand(command, shellPath, remoteOS), 5 * 60_000)
   } catch (e: any) {
     throw new Error(e?.message ?? String(e))
   }
+  if (!started.job_id) {
+    return { output: started.stdout || '(no output yet)', started: true }
+  }
+  const jobId = started.job_id
 
   const cursor = { jobId, offset: 0 }
   foregroundCursors.set(sessionId, cursor)

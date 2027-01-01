@@ -84,7 +84,7 @@ func (a *App) tryBridgeWireshark() bool {
 	var specs []mcp.RemoteToolSpec
 	for _, t := range mgr.ListTools() {
 		if t.Server == "wireshark" {
-			specs = append(specs, mcp.RemoteToolSpec{Name: t.Name, Description: t.Description})
+			specs = append(specs, mcp.RemoteToolSpec{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema})
 		}
 	}
 	if len(specs) == 0 {

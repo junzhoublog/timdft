@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -15,6 +16,10 @@ func stubService(out commandResult) (*Service, *[]string) {
 	s := &Service{
 		lookPath: func(string) (string, error) { return "fake-tshark", nil },
 		runCommand: func(_ context.Context, _ string, args ...string) (commandResult, error) {
+			argsSeen = append([]string{}, args...)
+			return out, nil
+		},
+		runStream: func(_ context.Context, _ string, _ int, _ packetStreamMode, args ...string) (commandResult, error) {
 			argsSeen = append([]string{}, args...)
 			return out, nil
 		},
@@ -66,6 +71,9 @@ func TestListInterfacesParsesTsharkOutput(t *testing.T) {
 
 func TestCaptureLiveBuildsBoundedShellFreeArguments(t *testing.T) {
 	t.Setenv("TIMDFT_TSHARK_PATH", "")
+	oldPath, oldActive, oldLaunch := wiresharkGuiPath, wiresharkGuiIsActive, launchGuiProcess
+	t.Cleanup(func() { wiresharkGuiPath, wiresharkGuiIsActive, launchGuiProcess = oldPath, oldActive, oldLaunch })
+	wiresharkGuiPath = "" // 不拉起真实 GUI
 	s, args := stubService(commandResult{stdout: "[]"})
 	got, err := s.CaptureLive(context.Background(), "2", 0, "host 192.0.2.10", 20)
 	if err != nil || got.Status != "success" {
@@ -105,9 +113,34 @@ func TestAnalyzePCAPUsesDisplayFilterAsOneArgument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"-r", pcap, "-T", "json", "-c", "50", "-Y", "ip.addr==192.0.2.10 && tcp"}
+	// O14：不再传 -c（tshark -c 只读前 N 帧），改由 stream 在读够 N 个匹配报文后停止。
+	want := []string{"-r", pcap, "-T", "json", "-Y", "ip.addr==192.0.2.10 && tcp"}
 	if !reflect.DeepEqual(*args, want) {
 		t.Fatalf("args = %v, want %v", *args, want)
+	}
+}
+
+func TestAnalyzeErrorsAndFieldsDropReadCapArgument(t *testing.T) {
+	t.Setenv("TIMDFT_TSHARK_PATH", "")
+	pcap := filepath.Join(t.TempDir(), "fault.pcapng")
+	if err := os.WriteFile(pcap, []byte("test"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, args := stubService(commandResult{stdout: "[]"})
+	if _, err := s.AnalyzeErrors(context.Background(), pcap, "tcp", 10); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"-r", pcap, "-Y", "tcp.analysis.flags", "-T", "json"}
+	if !reflect.DeepEqual(*args, want) {
+		t.Fatalf("analyze_errors args = %v, want %v", *args, want)
+	}
+	s, args = stubService(commandResult{stdout: "1\n2\n"})
+	if _, err := s.ExtractFields(context.Background(), pcap, []string{"frame.number"}, "tcp", 5); err != nil {
+		t.Fatal(err)
+	}
+	want = []string{"-r", pcap, "-T", "fields", "-e", "frame.number", "-Y", "tcp"}
+	if !reflect.DeepEqual(*args, want) {
+		t.Fatalf("extract_fields args = %v, want %v", *args, want)
 	}
 }
 
@@ -147,5 +180,42 @@ func TestCommandFailureIsActionable(t *testing.T) {
 	got := s.ListInterfaces(context.Background())
 	if got.Status != "error" || !strings.Contains(got.Message, "permission denied") {
 		t.Fatalf("error result = %+v", got)
+	}
+}
+
+// F60: the old "Wireshark -k -r <pcapng>" never opened a window on Wireshark
+// 4.4.7 (exit 1); the GUI is started in live-capture mode on the same
+// interface / duration / filter.
+func TestLaunchWiresharkGuiUsesLiveCaptureArgs(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("wireshark GUI launcher is Windows-only")
+	}
+	oldPath, oldActive, oldLaunch := wiresharkGuiPath, wiresharkGuiIsActive, launchGuiProcess
+	t.Cleanup(func() { wiresharkGuiPath, wiresharkGuiIsActive, launchGuiProcess = oldPath, oldActive, oldLaunch })
+	gui := filepath.Join(t.TempDir(), "Wireshark.exe")
+	if err := os.WriteFile(gui, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wiresharkGuiPath = gui
+	wiresharkGuiIsActive = func() bool { return false }
+	var gotArgs []string
+	launchGuiProcess = func(_ string, args []string) { gotArgs = append([]string{}, args...) }
+
+	launchWiresharkGui("9", 5, "tcp port 80")
+	want := []string{"-k", "-i", "9", "-a", "duration:5", "-f", "tcp port 80"}
+	if !reflect.DeepEqual(gotArgs, want) {
+		t.Fatalf("gui args = %v, want %v", gotArgs, want)
+	}
+	gotArgs = nil
+	launchWiresharkGui("9", 3, "  ")
+	if !reflect.DeepEqual(gotArgs, []string{"-k", "-i", "9", "-a", "duration:3"}) {
+		t.Fatalf("gui args without filter = %v", gotArgs)
+	}
+	// An already-running GUI must not get a second window.
+	wiresharkGuiIsActive = func() bool { return true }
+	gotArgs = nil
+	launchWiresharkGui("9", 3, "")
+	if gotArgs != nil {
+		t.Fatalf("active GUI must not launch another window: %v", gotArgs)
 	}
 }

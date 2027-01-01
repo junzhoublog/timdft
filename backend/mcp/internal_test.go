@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junzhoublog/timdft/backend/netops"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -19,6 +20,7 @@ func TestInternalToolServerForBuiltinAI(t *testing.T) {
 		Policy:      func() Policy { return PolicyConfirmWrite },
 		Audit:       func(AuditEntry) {},
 		BrowserPort: func(string) (int, error) { return 0, context.DeadlineExceeded },
+		Netops:      &netops.Service{},
 	})
 	toolServer := s.InternalToolServer()
 	st, ct := sdk.NewInMemoryTransports()
@@ -42,7 +44,12 @@ func TestInternalToolServerForBuiltinAI(t *testing.T) {
 	for _, tool := range tools.Tools {
 		got[tool.Name] = true
 	}
-	for _, name := range []string{"list_sessions", "browser_open", "browser_snapshot", "browser_click", "browser_fill", "browser_press", "browser_screenshot"} {
+	for _, name := range []string{
+		"list_sessions", "timdft_agent_bootstrap", "browser_open", "browser_snapshot", "browser_click", "browser_fill", "browser_press", "browser_screenshot",
+		"timdft_kb_search", "timdft_kb_show", "timdft_kb_query", "timdft_kb_docs", "timdft_kb_images",
+		"timdft_skill_list", "timdft_skill_read", "timdft_netcfg_validate", "timdft_netops_subnet", "timdft_netops_dns",
+		"timdft_exec", "timdft_script", "timdft_backup", "timdft_config_diff", "timdft_save_gate", "timdft_audit",
+	} {
 		if !got[name] {
 			t.Errorf("internal tool %s missing (got %v)", name, got)
 		}

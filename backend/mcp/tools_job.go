@@ -10,7 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// Unified async-job tools: uniterm_exec launches a command as an async job and
+// Unified async-job tools: timdft_exec launches a command as an async job and
 // always returns a jobId; uniterm_exec_result polls it; uniterm_interrupt
 // stops it.
 //
@@ -52,7 +52,7 @@ type finishedBackground struct {
 	expiresAt time.Time
 }
 
-// bgExecIn is the background-mode uniterm_exec input. timeoutMs is the sync
+// bgExecIn is the background-mode timdft_exec input. timeoutMs is the sync
 // wait budget before the job goes async and a commandId is returned;
 // hardLimitMs is the hard runtime cap after which the command is reported
 // failed.
@@ -63,7 +63,7 @@ type bgExecIn struct {
 	HardLimitMs int    `json:"hardLimitMs,omitempty" jsonschema:"hard runtime cap in ms (default 300000)"`
 }
 
-// fgExecIn is the foreground-mode uniterm_exec input. Timeout semantics mirror
+// fgExecIn is the foreground-mode timdft_exec input. Timeout semantics mirror
 // the built-in AI panel's execute_command: the caller sets timeoutMs based on
 // expected duration; on expiry the job moves to the pollable "timeout" state
 // instead of being killed. Silence never counts as completion.
@@ -144,7 +144,7 @@ type unitermExecOut struct {
 }
 
 type unitermResultIn struct {
-	JobID     string `json:"job_id" jsonschema:"job id returned by uniterm_exec"`
+	JobID     string `json:"job_id" jsonschema:"job id returned by timdft_exec"`
 	Offset    int    `json:"offset,omitempty" jsonschema:"byte offset to resume stdout from (default 0)"`
 	MaxBytes  int    `json:"max_bytes,omitempty" jsonschema:"maximum raw output bytes per page (default and maximum 65536)"`
 	HeadLines *int   `json:"head_lines,omitempty" jsonschema:"override head lines kept per output page"`
@@ -163,7 +163,7 @@ type unitermResultOut struct {
 }
 
 type unitermInterruptIn struct {
-	JobID  string `json:"job_id" jsonschema:"job id from uniterm_exec"`
+	JobID  string `json:"job_id" jsonschema:"job id from timdft_exec"`
 	Signal string `json:"signal,omitempty" jsonschema:"SIGINT (default), SIGTERM or SIGKILL"`
 }
 
@@ -188,37 +188,35 @@ type unitermSendKeyOut struct {
 	Sent bool `json:"sent"`
 }
 
-// execMode resolves the configured execution mode; unknown/empty falls back to
-// background so hand-edited settings never strand the agent with a mode the
-// app can't honor.
+// execMode resolves the configured execution mode. The product default is
+// foreground (any terminal): unknown/empty falls back to it, matching
+// DefaultMCPSettings and mcpExecMode. Only an explicit "background" selects the
+// SSH-only non-PTY toolset.
 func (s *Server) execMode() string {
-	if s.env.ExecMode == nil {
+	if s.env.ExecMode != nil && s.env.ExecMode() == ModeBackground {
 		return ModeBackground
 	}
-	if s.env.ExecMode() == ModeForeground {
-		return ModeForeground
-	}
-	return ModeBackground
+	return ModeForeground
 }
 
 // registerJobTools installs the uniterm_* toolset for the configured mode.
 func (s *Server) registerJobTools(srv *mcp.Server) {
 	if s.execMode() == ModeForeground {
 		addTool(s, srv, &mcp.Tool{
-			Name: "uniterm_exec",
+			Name: "timdft_exec",
 			Description: "Run a command by typing it into the user's live terminal. Works on any connected terminal (SSH, local, telnet, serial). " +
-				"Completion requires a shell completion signal with exit code. Silence never means completion; unsupported shells wait for timeout. " +
+				"Shell sessions complete on a shell completion signal with exit code. Network-device CLI sessions (no login shell detected) run through the vendor executor instead: completion is a vendor prompt on the idle cursor row, with auto-paging and one read-only view-climb retry; they are risk-gated like any other command. Silence never means completion; unsupported shells wait for timeout. " +
 				"Set timeout_ms from the expected duration (see its schema). Returns a job_id; poll with uniterm_exec_result(job_id), stop with uniterm_interrupt(job_id). " +
 				"A new command on the same session automatically stops a timed-out or long-running previous one (state killed) instead of failing busy. " +
 				"Check the screen with uniterm_capture first when the command may hit an interactive prompt, and answer prompts with uniterm_send_key.",
 		}, s.toolUnitermExecFg)
 		addTool(s, srv, &mcp.Tool{
 			Name:        "uniterm_exec_result",
-			Description: "Fetch output (and status) of a job started by uniterm_exec, by job_id. Supports paging via offset. Output is the screen-resolved terminal text — no escape sequences, no duplicated redraw lines.",
+			Description: "Fetch output (and status) of a job started by timdft_exec, by job_id. Supports paging via offset. Output is the screen-resolved terminal text — no escape sequences, no duplicated redraw lines.",
 		}, s.toolUnitermResult)
 		addTool(s, srv, &mcp.Tool{
 			Name:        "uniterm_interrupt",
-			Description: "Stop a still-running job started by uniterm_exec (detaches the job watcher; the command itself may need ctrl_c via uniterm_send_key).",
+			Description: "Stop a still-running job started by timdft_exec (detaches the job watcher; the command itself may need ctrl_c via uniterm_send_key).",
 		}, s.toolUnitermInterrupt)
 		addTool(s, srv, &mcp.Tool{
 			Name: "uniterm_capture",
@@ -240,21 +238,21 @@ func (s *Server) registerJobTools(srv *mcp.Server) {
 	}
 
 	addTool(s, srv, &mcp.Tool{
-		Name: "uniterm_exec",
+		Name: "timdft_exec",
 		Description: "Run a command on a connected SSH session over a separate non-PTY exec channel: real exit code, separate stdout/stderr, the user's terminal is untouched. " +
 			"SSH sessions only. Waits up to timeoutMs, then returns an async job_id to poll. Poll with uniterm_exec_result(job_id), stop with uniterm_interrupt(job_id).",
 	}, s.toolUnitermExecBg)
 	addTool(s, srv, &mcp.Tool{
 		Name:        "uniterm_exec_result",
-		Description: "Fetch output (and status/exit code) of a job started by uniterm_exec, by job_id. Supports paging via offset.",
+		Description: "Fetch output (and status/exit code) of a job started by timdft_exec, by job_id. Supports paging via offset.",
 	}, s.toolUnitermResult)
 	addTool(s, srv, &mcp.Tool{
 		Name:        "uniterm_interrupt",
-		Description: "Stop a still-running job started by uniterm_exec (SIGINT/SIGTERM/SIGKILL for background jobs).",
+		Description: "Stop a still-running job started by timdft_exec (SIGINT/SIGTERM/SIGKILL for background jobs).",
 	}, s.toolUnitermInterrupt)
 }
 
-// validateExec checks the fields shared by both modes' uniterm_exec inputs.
+// validateExec checks the fields shared by both modes' timdft_exec inputs.
 func validateExec(sessionID, command string) error {
 	if strings.TrimSpace(sessionID) == "" {
 		return fmt.Errorf("sessionId is required")
@@ -305,20 +303,23 @@ func (s *Server) toolUnitermExecFg(ctx context.Context, req *mcp.CallToolRequest
 	// completed output inline (netdev completions are prompt-based and
 	// fast; no polling needed).
 	if netdev {
+		backup := ""
+		if bp, ok, berr := s.autoBackupIfFirst(in.SessionID); berr != nil {
+			return nil, unitermExecOut{Mode: ModeForeground, State: "error"}, berr
+		} else if ok {
+			backup = bp
+			s.opsAppend("timdft_backup", "auto first-login backup", "ok")
+		}
 		stdout, err := s.execNetdevCommand(ctx, req, in.SessionID, in.Command)
-		out := unitermExecOut{Mode: ModeForeground, State: "exited", Stdout: stdout}
+		out := unitermExecOut{Mode: ModeForeground, State: "exited", Stdout: stdout, SavedBackup: backup}
 		if err != nil {
 			out.State = "error"
-		}
-		if bp, ok, berr := s.autoBackupIfFirst(in.SessionID); berr == nil && ok {
-			out.SavedBackup = bp
-			s.opsAppend("timdft_backup", "auto first-login backup", "ok")
 		}
 		result := "ok"
 		if err != nil {
 			result = "failed"
 		}
-		s.opsAppend("uniterm_exec", in.Command, result)
+		s.opsAppend("timdft_exec", in.Command, result)
 		return nil, out, err
 	}
 	if err := validateLineLimits(in.HeadLines, in.TailLines); err != nil {
@@ -364,7 +365,7 @@ func (s *Server) execBackground(ctx context.Context, req *mcp.CallToolRequest, s
 
 	stdout, stderr, exitCode, cmdID, err := exec.MCPExec(command, syncTimeout, hardTimeout, DefaultMaxOutputBytes)
 	out := unitermExecOut{Mode: ModeBackground, ExitCode: exitCode}
-	s.audit(ctx, req, "uniterm_exec", sessionID, command, &exitCode, err)
+	s.audit(ctx, req, "timdft_exec", sessionID, command, &exitCode, err)
 
 	if cmdID != "" {
 		out.JobID = cmdID
@@ -399,7 +400,7 @@ func (s *Server) execForeground(ctx context.Context, req *mcp.CallToolRequest, s
 	}
 	jobID, err := s.env.Foreground.StartForeground(sessionID, command, wait)
 	out := unitermExecOut{Mode: ModeForeground, JobID: jobID, Async: true, State: "running"}
-	s.audit(ctx, req, "uniterm_exec", sessionID, command, nil, err)
+	s.audit(ctx, req, "timdft_exec", sessionID, command, nil, err)
 	if err != nil {
 		out.State = "error"
 		return nil, out, err
@@ -455,12 +456,12 @@ func (s *Server) toolUnitermResult(ctx context.Context, req *mcp.CallToolRequest
 	}
 	stdout, stderr, exitCode, state, err := exec.MCPLatestOutput(in.JobID, in.Offset, in.MaxBytes)
 	out := unitermResultOut{
-		JobID:      in.JobID,
-		Mode:       ModeBackground,
-		State:      state,
-		Stdout:     string(stdout),
-		Stderr:     string(stderr),
-		ExitCode:   exitCode,
+		JobID:    in.JobID,
+		Mode:     ModeBackground,
+		State:    state,
+		Stdout:   string(stdout),
+		Stderr:   string(stderr),
+		ExitCode: exitCode,
 		// MCPLatestOutput returns raw bytes (no marker), so the offset
 		// advances by exactly what was consumed.
 		NextOffset: in.Offset + len(stdout),

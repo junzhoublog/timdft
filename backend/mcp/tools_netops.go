@@ -18,52 +18,49 @@ func (s *Server) registerNetopsTools(srv *sdkmcp.Server) {
 	}
 	addTool(s, srv, &sdkmcp.Tool{
 		Name: "timdft_netops_ping",
-		Description: "Send ICMP pings to a host/IP and return loss, min/max/avg RTT and jitter. Read-only probe " +
-			"(does not change device state). Use for connectivity / latency troubleshooting.",
+		Description: "Ping 测试（单个/连续/指定包长/循环 TCP Ping）：对主机发 ICMP 或 TCP 探测，返回丢包率、最小/最大/平均 RTT、抖动与逐次结果。" +
+			"count 默认 4（0=连续，最多观察 90 秒）；intervalMs 间隔、timeoutMs 超时、sizeBytes 包长；tcpPort>0 时改循环 TCP 连接 Ping。" +
+			"批量/网段用 timdft_netops_pingmulti，单次 TCP 握手时延用 timdft_netops_conntest。只读，TIMDFT 内置，优先于外部 ping 工具。",
 	}, s.toolNetopsPing)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name: "timdft_netops_tracert",
-		Description: "Run a traceroute (tracert -d) to a host/IP and return per-hop TTL, IP, RTT samples/avg, " +
-			"timeout flags and 归属地 (geo/ISP/AS via ip-api, cached; private hops labelled 局域网). Read-only.",
+		Description: "路由追踪：对目标做 tracert，返回逐跳 TTL、IP、RTT、超时与归属地（geo/ISP/AS，私网标局域网）。" +
+			"用于定位哪一跳断或变慢。只读，TIMDFT 内置，优先于外部 traceroute 工具。",
 	}, s.toolNetopsTracert)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name: "timdft_netops_pingmulti",
-		Description: "Batch / subnet ping (批量 Ping、网段 Ping): targets is a comma/space separated host list or a CIDR " +
-			"(e.g. 192.168.0.0/24, capped at 256 hosts). Returns per-host sent/received/loss/min/max/avg/jitter/alive. Read-only.",
+		Description: "Ping 测试（批量/网段）：targets 为逗号/空格分隔的主机列表或 CIDR（如 192.168.0.0/24，≤256 台），" +
+			"返回每台 sent/received/loss/min/max/avg/jitter/alive 与在线地图。只读，TIMDFT 内置。",
 	}, s.toolNetopsPingMulti)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: "timdft_netops_geo",
-		Description: "Resolve 归属地 (country/region/city), ISP and AS for one IP. Private/loopback addresses are labelled " +
-			"局域网 without network access; public IPs use ip-api.com (zh-CN) and are cached. Read-only.",
+		Name:        "timdft_netops_geo",
+		Description: "IP 信息检测（归属地）：查单个 IP 的国家或地区/省市、ISP 与 AS；私网与回环标局域网，公网走 ip-api.com（zh-CN，带缓存）。只读。",
 	}, s.toolNetopsGeo)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: "timdft_netops_ipcheck",
-		Description: "Probe an IP with ping + ARP (SendARP) on the local subnet: online? MAC address? " +
-			"Use for IP-in-use / possible gateway-spoof checks. Read-only.",
+		Name:        "timdft_netops_ipcheck",
+		Description: "IP 信息检测（在线与 MAC）：对 IP 做 Ping + ARP（SendARP），看是否在线与 MAC 地址，用于 IP 在用检测与疑似网关伪造。只读。",
 	}, s.toolNetopsIPCheck)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: "timdft_netops_sessions",
-		Description: "Count current local TCP/UDP sessions (total / established / listen / timewait / UDP / " +
-			"distinct PIDs) from netstat. Read-only.",
+		Name:        "timdft_netops_sessions",
+		Description: "连接统计（本机会话）：统计本机 TCP/UDP 会话数（established/listen/timewait/UDP/进程数），来自 netstat。只读。",
 	}, s.toolNetopsSessions)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        "timdft_netops_wifi",
-		Description: "Show current Wi-Fi interface info (SSID, BSSID, signal, state, radio type) via netsh. Read-only.",
+		Description: "WiFi 分析（当前无线网卡）：netsh 读当前 SSID/BSSID/信号/状态/无线电类型；扫描周边 WiFi 用 timdft_netops_wifianalysis。只读。",
 	}, s.toolNetopsWifi)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name:        "timdft_netops_speedtest",
-		Description: "Measure download throughput from a large HTTP(S) file URL. Read-only network probe.",
+		Description: "外网测速：从指定大文件 URL 下载测吞吐量（Mbps）；内网测速用 timdft_netops_lanspeed。只读。",
 	}, s.toolNetopsSpeedtest)
 	addTool(s, srv, &sdkmcp.Tool{
-		Name: "timdft_netops_hostscan",
-		Description: "Host discovery (主机发现): sweep a CIDR with TCP/Ping/mixed probes, return alive hosts with " +
-			"MAC/OUI vendor/role/RTT plus progress and gateway. Blocks until done (<=90s). Read-only.",
+		Name:        "timdft_netops_hostscan",
+		Description: "主机发现：扫 CIDR（TCP/Ping/mixed），返回存活主机、MAC/OUI 厂商、角色、RTT、进度与网关（≤90 秒）。只读，TIMDFT 内置。",
 	}, s.toolNetopsHostScan)
 	addTool(s, srv, &sdkmcp.Tool{
 		Name: "timdft_netops_run",
-		Description: "Run the full network-ops CLI (0-10): scan/ping/trace/loop/conflict/dhcp/speed/session/port/wifi/" +
-			"camera/mtu/mac. Required: action. Optional: target, extra (additional switches, e.g. '-Geo' or '-Duration 6'). " +
-			"Returns parsed key=value map and raw output.",
+		Description: "网络工具箱聚合入口（netops CLI）：action 支持 scan（主机+常见端口扫描）、ping、trace、loop（环路检测）、" +
+			"conflict（IP 冲突检测）、dhcp（DHCP 检测）、speed（外网/内网测速）、session（并发 TCP 压测）、port（终端端口 LLDP/CDP）、" +
+			"wifi（WiFi 分析）、camera（摄像头扫描）、mtu、mac、check（环境自检）。只读为主；extra 含 Confirm 的压测属写类。TIMDFT 内置，优先于外部扫描工具。",
 	}, s.toolNetopsRun)
 }
 
@@ -124,8 +121,12 @@ func (s *Server) toolNetopsHostScan(ctx context.Context, req *sdkmcp.CallToolReq
 }
 
 type netopsPingIn struct {
-	Target string `json:"target" jsonschema:"host name or IP address"`
-	Count  int    `json:"count,omitempty" jsonschema:"echo count (1-60, default 4)"`
+	Target     string `json:"target" jsonschema:"host name or IP address"`
+	Count      int    `json:"count,omitempty" jsonschema:"echo count (default 4; 0 表示连续，本工具最多观察 90 秒)"`
+	IntervalMs int    `json:"intervalMs,omitempty" jsonschema:"每次回包间隔 ms（默认 1000）"`
+	TimeoutMs  int    `json:"timeoutMs,omitempty" jsonschema:"单次超时 ms（默认 3000）"`
+	SizeBytes  int    `json:"sizeBytes,omitempty" jsonschema:"ICMP 包长（默认 32）"`
+	TCPPort    int    `json:"tcpPort,omitempty" jsonschema:">0 时改为循环 TCP 连接 Ping（tcping）到此端口"`
 }
 type netopsTargetIn struct {
 	Target string `json:"target" jsonschema:"host name or IP address"`
@@ -152,9 +153,20 @@ type netopsSpeedIn struct {
 	URL string `json:"url" jsonschema:"http(s) URL of a large file to download for throughput"`
 }
 
-func (s *Server) toolNetopsPing(ctx context.Context, req *sdkmcp.CallToolRequest, in netopsPingIn) (*sdkmcp.CallToolResult, netops.PingResult, error) {
+func (s *Server) toolNetopsPing(ctx context.Context, req *sdkmcp.CallToolRequest, in netopsPingIn) (*sdkmcp.CallToolResult, any, error) {
 	if err := s.gateExec(ctx, req, "", "timdft_netops_ping "+in.Target, RiskRead); err != nil {
-		return nil, netops.PingResult{}, err
+		return nil, nil, err
+	}
+	// 需要间隔/超时/包长或 TCP Ping 时走作业版（与 UI PingTest 页同源）。
+	if in.TCPPort > 0 || in.IntervalMs > 0 || in.TimeoutMs > 0 || in.SizeBytes > 0 {
+		id := s.env.Netops.StartPing(in.Target, in.Count, in.IntervalMs, in.TimeoutMs, in.SizeBytes, in.TCPPort)
+		err := pollJob(ctx, 90*time.Second, func() bool { return !s.env.Netops.PingStatus(id).Running })
+		st := s.env.Netops.PingStatus(id)
+		if err != nil {
+			s.env.Netops.PingStop(id)
+		}
+		s.audit(ctx, req, "timdft_netops_ping", "", in.Target, nil, nil)
+		return nil, st, nil
 	}
 	out := s.env.Netops.Ping(in.Target, in.Count)
 	s.audit(ctx, req, "timdft_netops_ping", "", in.Target, nil, nil)

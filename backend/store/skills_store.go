@@ -79,8 +79,8 @@ type SkillsStore struct {
 	// listCache holds the merged result of the most recent List call. F-107:
 	// re-scanning the whole skills tree (every SKILL.md + references/ +
 	// scripts/ probe) per call is wasteful when the frontend polls.
-	listMu      sync.Mutex
-	listCache   []SkillMeta
+	listMu       sync.Mutex
+	listCache    []SkillMeta
 	listCachedAt time.Time
 
 	saveMu        sync.Mutex // serializes savePrefs (incl. lastSavedHash)
@@ -422,8 +422,8 @@ type skillSyncSkill struct {
 }
 
 type skillSyncBundle struct {
-	Version int             `json:"version"`
-	Prefs   []skillPref     `json:"prefs"`
+	Version int              `json:"version"`
+	Prefs   []skillPref      `json:"prefs"`
 	Skills  []skillSyncSkill `json:"skills"`
 }
 
@@ -638,28 +638,30 @@ func (s *SkillsStore) ListSkillFiles(name string) (SkillFileList, error) {
 	if err != nil {
 		return SkillFileList{}, err
 	}
-	var dir string
+	var skillPath string
 	for _, m := range metas {
 		if m.Name == name {
-			dir = m.Dir
+			skillPath = m.Path
 			break
 		}
 	}
-	if dir == "" {
+	if skillPath == "" {
 		return SkillFileList{}, fmt.Errorf("skill %q not found", name)
 	}
 	list := func(sub string) []string {
 		out := []string{}
-		base := filepath.Join(s.skillsRoot(), dir, sub)
-		entries, err := os.ReadDir(base)
-		if err != nil {
-			return out
-		}
-		for _, e := range entries {
-			if !e.IsDir() {
-				out = append(out, sub+"/"+e.Name())
+		base := filepath.Join(skillPath, sub)
+		_ = filepath.WalkDir(base, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
+				return nil
 			}
-		}
+			rel, relErr := filepath.Rel(skillPath, path)
+			if relErr == nil {
+				out = append(out, filepath.ToSlash(rel))
+			}
+			return nil
+		})
+		sort.Strings(out)
 		return out
 	}
 	return SkillFileList{References: list(referencesDir), Scripts: list(scriptsDir)}, nil

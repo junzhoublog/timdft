@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"regexp"
 	"strings"
 )
 
@@ -17,12 +18,23 @@ import (
 //     userdel/usermod/passwd, systemctl/service state changes, package
 //     install/remove, git push/reset/clean/checkout/rebase/rm, docker/kubectl
 //     mutations, file redirection (except >/dev/null), curl/wget
-//   - read: everything else
+//   - write: known mutations and any non-empty command not explicitly known to
+//     be read-only. Unknown commands are never silently treated as read.
+//   - read: an explicit allowlist plus known status/query subcommands.
 func classifyCommand(cmd string) RiskClass {
 	low := strings.ToLower(cmd)
 	// Fork bombs are line-level patterns (":(){ :|:& };:"): pipe-splitting
 	// shreds them, so check before segmentation.
 	if strings.Contains(low, ":|:") || strings.Contains(low, "|:&") {
+		return RiskDangerous
+	}
+	// Line-level anti-bypass patterns span shell separators, so segmentation
+	// would shred them: download/decode-to-interpreter pipes and variable
+	// indirection. Same vocabulary as the frontend localRisk guard
+	// (testdata/risk_contract.json). Kept inside classifyCommand so no caller
+	// can forget to apply it.
+	if classifyDownloadPipe(cmd) || classifyPipeToInterpreter(cmd, []string{"base64"}) ||
+		variableIndirectionRe.MatchString(low) {
 		return RiskDangerous
 	}
 	overall := RiskRead
@@ -37,11 +49,38 @@ func classifyCommand(cmd string) RiskClass {
 	return overall
 }
 
-// splitSegments cuts a command line on ; && || | and newlines.
+// splitSegments cuts command lines on shell delimiters without splitting quoted
+// text such as grep -E 'a|env|b'. Backslash-escaped delimiters stay in place.
 func splitSegments(cmd string) []string {
-	return strings.FieldsFunc(cmd, func(r rune) bool {
-		return r == ';' || r == '\n' || r == '|'
-	})
+	var out []string
+	start := 0
+	var quote rune
+	escaped := false
+	for i, r := range cmd {
+		if escaped {
+			escaped = false
+			continue
+		}
+		if r == '\\' {
+			escaped = true
+			continue
+		}
+		if quote != 0 {
+			if r == quote {
+				quote = 0
+			}
+			continue
+		}
+		if r == '\'' || r == '"' || r == '`' {
+			quote = r
+			continue
+		}
+		if r == ';' || r == '\n' || r == '|' {
+			out = append(out, cmd[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, cmd[start:])
 }
 
 // classifySegment grades one pipeline segment.
@@ -64,6 +103,14 @@ func classifySegment(seg string) RiskClass {
 	}
 	joined := strings.ToLower(seg)
 
+	// Shell -c payloads are commands of their own. The outer segment splitter
+	// deliberately respects their quotes, so inspect the inner command too.
+	if payload := shellCommandPayload(head, joined); payload != "" && payload != joined {
+		if classifyCommand(payload) == RiskDangerous {
+			return RiskDangerous
+		}
+	}
+
 	// Fork bombs: ":(){ :|:& };:" and variants — a segment that pipes a
 	// self-invocation into the background.
 	if strings.Contains(joined, ":|:") || strings.Contains(joined, "|:&") {
@@ -74,7 +121,22 @@ func classifySegment(seg string) RiskClass {
 		return RiskDangerous
 	}
 
+	if matchesBypass(head, words, joined) {
+		return RiskDangerous
+	}
+
 	risk := gradeWrite(head, words, joined)
+
+	// Command substitution carries a command of its own: grade the inner text
+	// too, and never leave the outer line read-only.
+	if payload := substitutionPayload(seg); payload != "" {
+		if classifyCommand(payload) == RiskDangerous {
+			return RiskDangerous
+		}
+		if risk == RiskRead {
+			risk = RiskWrite
+		}
+	}
 
 	// Writes into dangerous paths escalate to RiskDangerous regardless of the
 	// command form — including plain "echo … > /etc/…" whose echo alone would
@@ -93,6 +155,28 @@ func classifySegment(seg string) RiskClass {
 		}
 	}
 	return risk
+}
+
+// shellCommandPayload extracts bash/sh/pwsh/cmd -c (or cmd /c) command text.
+func shellCommandPayload(head, seg string) string {
+	switch head {
+	case "bash", "sh", "zsh", "ksh", "pwsh", "powershell", "powershell.exe", "cmd", "cmd.exe":
+	default:
+		return ""
+	}
+	for _, flag := range []string{"-c", "/c"} {
+		if idx := strings.Index(seg, flag); idx >= 0 {
+			payload := strings.TrimSpace(seg[idx+len(flag):])
+			if len(payload) >= 2 {
+				first, last := payload[0], payload[len(payload)-1]
+				if (first == '\'' && last == '\'') || (first == '"' && last == '"') || (first == '`' && last == '`') {
+					payload = strings.TrimSpace(payload[1 : len(payload)-1])
+				}
+			}
+			return payload
+		}
+	}
+	return ""
 }
 
 // isWriteCommand reports whether head is a command whose target argument is
@@ -138,9 +222,8 @@ func gradeWrite(head string, words []string, joined string) RiskClass {
 		"tee", "userdel", "usermod", "passwd", "visudo", "rm":
 		return RiskWrite
 	case "cp":
-		if containsAnyFlag(words, "-f", "--force") {
-			return RiskWrite
-		}
+		// cp can overwrite an existing target even without -f.
+		return RiskWrite
 	}
 	if head == "systemctl" || head == "service" {
 		for _, sub := range []string{"restart", "stop", "disable", "mask", "kill", "start", "enable"} {
@@ -182,27 +265,133 @@ func gradeWrite(head string, words []string, joined string) RiskClass {
 			return RiskWrite
 		}
 	}
-	return RiskRead
+	if readOnlyHeads[head] || inList(packageManagers, head) {
+		return RiskRead
+	}
+	return RiskWrite
 }
 
-// classifyDownloadPipe detects "curl/wget … | sh" across the full command
-// line and upgrades the whole line to dangerous.
+var readOnlyHeads = map[string]bool{
+	"ls": true, "cat": true, "ps": true, "grep": true, "echo": true,
+	"env": true, "sudo": true, "doas": true, "nohup": true, "time": true, "nice": true,
+	"pwd": true, "whoami": true, "hostname": true, "date": true, "uname": true,
+	"df": true, "du": true, "free": true, "ip": true, "ifconfig": true, "ipconfig": true,
+	"netstat": true, "ss": true, "ping": true, "tracert": true, "traceroute": true,
+	"nslookup": true, "dig": true, "lsblk": true, "find": true, "head": true, "tail": true,
+	"wc": true, "sort": true, "uniq": true, "cut": true, "git": true,
+	"systemctl": true, "service": true, "docker": true, "podman": true, "kubectl": true,
+}
+
+// classifyDownloadPipe detects "curl/wget … | <interpreter>" across the full
+// command line and upgrades the whole line to dangerous.
 func classifyDownloadPipe(cmd string) bool {
+	return classifyPipeToInterpreter(cmd, []string{"curl", "wget", "fetch"})
+}
+
+// pipeInterpreters are the shells and scripting engines a piped payload can be
+// handed to. Kept in sync with the frontend localRisk guard.
+var pipeInterpreters = []string{"sh", "bash", "zsh", "fish", "ksh", "python", "python3", "perl", "ruby"}
+
+// variableIndirectionRe matches VAR="cmd"; $VAR — the real command is assigned
+// to a variable and executed through it, so it cannot be judged statically.
+var variableIndirectionRe = regexp.MustCompile(`\b\w+\s*=\s*["'][^"']*["']\s*[;&|]+\s*\$\w+`)
+
+// classifyPipeToInterpreter reports whether a command containing one of sources
+// pipes into an interpreter. Token-based on each pipe segment so "| show" is
+// not mistaken for "| sh".
+func classifyPipeToInterpreter(cmd string, sources []string) bool {
 	low := strings.ToLower(cmd)
 	if !strings.Contains(low, "|") {
 		return false
 	}
-	for _, left := range []string{"curl", "wget", "fetch"} {
-		if !strings.Contains(low, left) {
+	hasSource := false
+	for _, s := range sources {
+		if strings.Contains(low, s) {
+			hasSource = true
+			break
+		}
+	}
+	if !hasSource {
+		return false
+	}
+	parts := strings.Split(low, "|")
+	for _, p := range parts[1:] {
+		fields := strings.Fields(p)
+		for len(fields) > 0 && (fields[0] == "sudo" || fields[0] == "doas") {
+			fields = fields[1:]
+		}
+		if len(fields) == 0 {
 			continue
 		}
-		for _, right := range []string{"| sh", "|sh", "| bash", "|bash", "| zsh", "|zsh", "| sudo sh", "| sudo bash"} {
-			if strings.Contains(low, right) {
+		head := fields[0]
+		if i := strings.LastIndex(head, "/"); i >= 0 {
+			head = head[i+1:]
+		}
+		for _, interp := range pipeInterpreters {
+			if head == interp {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// matchesBypass covers payloads that hide or batch-destroy: eval, decode pipes
+// handled at line level, kill -9 / killall / pkill, and chmod 777|000 on an
+// absolute path. Plain "kill 1234" and "chmod +x f" stay write.
+func matchesBypass(head string, words []string, joined string) bool {
+	switch head {
+	case "eval", "killall", "pkill":
+		return true
+	case "kill":
+		for _, w := range words[1:] {
+			switch strings.ToLower(w) {
+			case "-9", "-kill", "-sigkill":
+				return true
+			}
+		}
+	case "chmod":
+		mode, abs := false, false
+		for _, w := range words[1:] {
+			switch strings.ToLower(w) {
+			case "777", "000":
+				mode = true
+			}
+			if strings.HasPrefix(w, "/") {
+				abs = true
+			}
+		}
+		if mode && abs {
+			return true
+		}
+	}
+	return false
+}
+
+// substitutionPayload extracts the first $(…) or `…` payload. Nested parens are
+// balanced; an unterminated form yields nothing so the caller keeps its grade.
+func substitutionPayload(seg string) string {
+	if i := strings.Index(seg, "$("); i >= 0 {
+		depth := 1
+		for j := i + 2; j < len(seg); j++ {
+			switch seg[j] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+				if depth == 0 {
+					return strings.TrimSpace(seg[i+2 : j])
+				}
+			}
+		}
+		return ""
+	}
+	if i := strings.Index(seg, "`"); i >= 0 {
+		if j := strings.Index(seg[i+1:], "`"); j >= 0 {
+			return strings.TrimSpace(seg[i+1 : i+1+j])
+		}
+	}
+	return ""
 }
 
 var packageManagers = []string{

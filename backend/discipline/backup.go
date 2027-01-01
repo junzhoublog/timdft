@@ -60,8 +60,95 @@ func (b *BackupStore) HasBackup(device string) bool {
 	return false
 }
 
+// minBackupBytes is the sanity floor below which a capture cannot be a
+// running configuration. The 156-byte malformed capture that became O7 was
+// the error output of a botched command.
+const minBackupBytes = 200
+
+// isBackupPromptLine reports whether a line is a bare CLI prompt echoed at the
+// tail of a read-back ("<H3C>", "[H3C]", "Switch#", "R1(config)#").
+func isBackupPromptLine(line string) bool {
+	s := strings.TrimSpace(line)
+	if s == "" {
+		return false
+	}
+	if strings.HasPrefix(s, "<") && strings.HasSuffix(s, ">") {
+		return true
+	}
+	if strings.HasPrefix(s, "[") && strings.HasSuffix(s, "]") {
+		return true
+	}
+	if strings.HasSuffix(s, "#") && !strings.ContainsAny(s, " \t") {
+		return true
+	}
+	return false
+}
+
+// ValidateBackup refuses a capture that cannot be a complete running
+// configuration (O7): a 156-byte capture of a botched command once got stored
+// as a baseline — it ended in a CLI error and carried no return/end line.
+// Such a file as baseline turns every later diff into noise and a rollback
+// reference into a trap. Save runs this check for every backup, automatic or
+// explicit.
+func ValidateBackup(content string) error {
+	trimmed := strings.TrimSpace(strings.ReplaceAll(content, "\r\n", "\n"))
+	if trimmed == "" {
+		return fmt.Errorf("backup is empty")
+	}
+	if len(trimmed) < minBackupBytes {
+		return fmt.Errorf("backup is unexpectedly small (%d bytes); refusing to store a partial capture", len(trimmed))
+	}
+	lines := strings.Split(trimmed, "\n")
+	end := len(lines) - 1
+	for end >= 0 && (isBackupPromptLine(lines[end]) || strings.TrimSpace(lines[end]) == "") {
+		end--
+	}
+	if end < 0 {
+		return fmt.Errorf("backup carries no configuration text")
+	}
+	last := strings.TrimSpace(lines[end])
+	if low := strings.ToLower(last); low != "return" && low != "end" {
+		return fmt.Errorf("backup does not end with return/end (last line %q); refusing to store a partial capture", last)
+	}
+	for _, ln := range lines {
+		t := strings.TrimSpace(ln)
+		if strings.HasPrefix(t, "%") {
+			msg := t
+			if len(msg) > 80 {
+				msg = msg[:80] + "…"
+			}
+			return fmt.Errorf("backup contains a CLI error line (%q); refusing to store", msg)
+		}
+	}
+	return nil
+}
+
+// trimBackupTail removes trailing blank lines and echoed prompt lines
+// ("<H3C>", "[H3C]", "Switch#") a read-back leaves after return/end (O11).
+func trimBackupTail(content string) string {
+	norm := strings.ReplaceAll(content, "\r\n", "\n")
+	lines := strings.Split(norm, "\n")
+	end := len(lines) - 1
+	for end >= 0 {
+		s := strings.TrimSpace(lines[end])
+		if s == "" || isBackupPromptLine(s) {
+			end--
+			continue
+		}
+		break
+	}
+	if end < 0 {
+		return ""
+	}
+	return strings.Join(lines[:end+1], "\n")
+}
+
 // Save stores a raw configuration capture for device.
 func (b *BackupStore) Save(device, content string) (string, error) {
+	if err := ValidateBackup(content); err != nil {
+		return "", err
+	}
+	content = trimBackupTail(content)
 	if err := os.MkdirAll(b.Dir, 0o755); err != nil {
 		return "", err
 	}

@@ -64,8 +64,12 @@ func TestBuildInstructionsFromSkillFile(t *testing.T) {
 	for _, kw := range []string{
 		"改配置五步法（不可跳步）", "回退不等于复原（真机事故，务必看）", "回退前先取原值",
 		"uniterm_send_key", "timdft_kb_search", "MCP initialize",
+		"timdft_agent_bootstrap", "validation_id", "change_id", "approval_id",
 		"生成配置规范（netcfg-studio", "判定厂商 + 设备类型 + 能力",
 		"知识库检索策略（survey-delivery-fault-kb", "泛化问题优先 query 联合检索",
+		// 本机诊断优先：抓包/探测工具指引必须随 initialize / bootstrap 下发。
+		"wireshark_capture_guide", "wireshark_capture_live", "timdft_netops_ping", "timdft_netops_run",
+		"不要另找外部抓包软件",
 	} {
 		if !strings.Contains(got, kw) {
 			t.Fatalf("dynamic instructions missing %q", kw)
@@ -79,12 +83,38 @@ func TestBuildInstructionsFromSkillFile(t *testing.T) {
 	}
 }
 
+func TestBootstrapRefreshesRulesVersionFromCurrentSkills(t *testing.T) {
+	current := sampleSurvey
+	s := NewServer(Env{SkillRead: func(name, relPath string) (string, error) {
+		if name == "survey-delivery-fault-kb" {
+			return current, nil
+		}
+		return fakeSkillRead(t)(name, relPath)
+	}})
+	first, err := s.Bootstrap()
+	if err != nil {
+		t.Fatal(err)
+	}
+	current = strings.Replace(sampleSurvey, "多关键词收窄。", "多关键词收窄并记录数据版本。", 1)
+	second, err := s.Bootstrap()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.RulesVersion == second.RulesVersion {
+		t.Fatal("rules version did not change after the skill changed")
+	}
+	if !strings.Contains(second.Instructions, "记录数据版本") {
+		t.Fatal("bootstrap did not use the current skill content")
+	}
+}
+
 func TestBuildInstructionsFallbackWhenSkillUnavailable(t *testing.T) {
 	s := NewServer(Env{})
 	got := s.buildInstructions()
 	for _, kw := range []string{
 		"五步法", "dry_run", "timdft_config_diff", "timdft_save_gate", "回退不等于复原",
 		"timdft_skill_read", "生成配置（netcfg-studio）", "知识库检索（survey-delivery-fault-kb）",
+		"wireshark_capture_guide", "timdft_netops_ping", "不要另找外部抓包软件",
 	} {
 		if !strings.Contains(got, kw) {
 			t.Fatalf("fallback instructions missing %q", kw)

@@ -402,6 +402,47 @@ func TestSkillsStore_SyncRoundTripIsStable(t *testing.T) {
 
 // 带 UTF-8 BOM 的 SKILL.md（Windows 记事本产物）必须能被识别，否则拷进
 // 目录的 skill 被静默跳过（issue #1180）。
+func TestSkillsStore_ListSkillFiles_RecursesAndResolvesSystem(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, "alpha", "user skill", "body")
+	for _, rel := range []string{"references/nested/rule.md", "scripts/nested/check.py"} {
+		path := filepath.Join(dir, "skills", "alpha", filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("test"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	systemDir := filepath.Join(dir, "skills", systemDirName, "beta")
+	if err := os.MkdirAll(filepath.Join(systemDir, "references", "nested"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(systemDir, skillEntryFile), []byte("---\nname: beta\ndescription: system skill\n---\nbody"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(systemDir, "references", "nested", "system.md"), []byte("rule"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	s := NewSkillsStore(dir)
+	userFiles, err := s.ListSkillFiles("alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(userFiles.References, ",") != "references/nested/rule.md" || strings.Join(userFiles.Scripts, ",") != "scripts/nested/check.py" {
+		t.Fatalf("nested user files = %+v", userFiles)
+	}
+	systemFiles, err := s.ListSkillFiles("beta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(systemFiles.References, ",") != "references/nested/system.md" {
+		t.Fatalf("system files = %+v", systemFiles)
+	}
+}
+
 func TestSkillsStore_List_StripsBOM(t *testing.T) {
 	dir := t.TempDir()
 	s := NewSkillsStore(dir)

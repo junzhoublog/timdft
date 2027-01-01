@@ -1401,6 +1401,17 @@
             </div>
           </div>
 
+          <div v-if="mcp.allowRemote" class="setting-card">
+            <div class="setting-info">
+              <div class="setting-title">TLS 证书与私钥</div>
+              <div class="setting-desc">非本机访问必须使用 PEM 证书和私钥；本机回环地址无需 TLS 配置。</div>
+            </div>
+            <div class="setting-control">
+              <el-input v-model="mcp.tlsCertFile" placeholder="证书 PEM 文件路径" @change="saveMcp()" />
+              <el-input v-model="mcp.tlsKeyFile" placeholder="私钥 PEM 文件路径" @change="saveMcp()" />
+            </div>
+          </div>
+
           <div class="setting-card">
             <div class="setting-info">
               <div class="setting-title">{{ t('settings.mcpExecMode') }}</div>
@@ -1835,7 +1846,7 @@ import { isWebServerMode, pickAndStageLocalFileInBrowser } from '../services/web
 // MCP server exposure); resolve once at setup and reuse in templates.
 const webServerMode = ref(false)
 isWebServerMode().then((v) => { webServerMode.value = v })
-import { FetchModels, ChatCompletion, GetChatGPTAccounts, SignInWithChatGPT, DisconnectChatGPTAccount, GetPlatform, GetAllFonts, GetDefaultSessionLogDir, OpenDirectoryDialog, OpenFileDialogFiltered, SetBackgroundImage, ClearBackgroundImage, GetBackgroundImage, RelaunchApp, ListExternalEditors, GenerateMCPToken, RevokeMCPToken, ListMCPTokens, GetMCPStatus, ListMCPClients, SaveMCPClient, UpdateMCPClient, RemoveMCPClient, TestMCPClient, MCPClientStatuses, SaveTerminalHistory } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { FetchModels, ChatCompletion, GetChatGPTAccounts, SignInWithChatGPT, DisconnectChatGPTAccount, GetPlatform, GetAllFonts, GetDefaultSessionLogDir, OpenDirectoryDialog, OpenFileDialogFiltered, SetBackgroundImage, ClearBackgroundImage, GetBackgroundImage, RelaunchApp, ListExternalEditors, RevokeMCPToken, ListMCPTokens, GetMCPStatus, ListMCPClients, SaveMCPClient, UpdateMCPClient, RemoveMCPClient, TestMCPClient, MCPClientStatuses, SaveTerminalHistory, GenerateMCPToken } from '../../bindings/github.com/junzhoublog/timdft/app'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSyncStore, SYNC_FILE_ITEMS, LEGACY_SCOPE } from '../stores/syncStore'
 import { useLocalStateStore } from '../stores/localStateStore'
@@ -2237,7 +2248,9 @@ async function saveMcp() {
         allowRemote: mcp.allowRemote ?? false,
         port: mcpPort.value,
         policy: mcp.policy,
-        execMode: mcp.execMode || 'background',
+        tlsCertFile: mcp.tlsCertFile || '',
+        tlsKeyFile: mcp.tlsKeyFile || '',
+        execMode: mcp.execMode || 'foreground',
         maxConcurrentCommands: mcp.maxConcurrentCommands,
       },
     })

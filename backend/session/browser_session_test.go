@@ -1,9 +1,56 @@
 package session
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+// F51: Edge relaunches itself (compat layer), so the launched process can exit
+// while the browser still answers CDP on the same port. browserAlive is what
+// keeps the session connected in that case.
+func TestBrowserAliveProbesCDPEndpoint(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"webSocketDebuggerUrl":"ws://127.0.0.1/devtools/browser/x"}`))
+	}))
+	u, err := url.Parse(ts.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, _ := strconv.Atoi(u.Port())
+	if !browserAlive(port) {
+		t.Fatal("browserAlive must see a live CDP endpoint")
+	}
+	ts.Close()
+	if browserAlive(port) {
+		t.Fatal("browserAlive must report a closed endpoint as gone")
+	}
+}
+
+func TestBrowserHasLiveWindow(t *testing.T) {
+	s := NewBrowserSession("b1")
+	if s.hasLiveWindow() {
+		t.Fatal("fresh session must not report a live window")
+	}
+	s.setStatus(StatusConnected)
+	if s.hasLiveWindow() {
+		t.Fatal("no process handle must not count as a live window")
+	}
+	s.mu.Lock()
+	s.cmd = &exec.Cmd{}
+	s.mu.Unlock()
+	if !s.hasLiveWindow() {
+		t.Fatal("connected session with a process handle must count as live")
+	}
+	s.setStatus(StatusDisconnected)
+	if s.hasLiveWindow() {
+		t.Fatal("disconnected session must not count as live")
+	}
+}
 
 func TestBrowserURL(t *testing.T) {
 	cases := []struct {

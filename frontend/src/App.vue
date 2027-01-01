@@ -282,7 +282,7 @@ import { useDuplicateSession } from './composables/useDuplicateSession'
 import { useTunnelCredentials } from './composables/useTunnelCredentials'
 import type { ShortcutAction } from './types/settings'
 import { useI18n } from './i18n'
-import { CreateSession, CloseSession, RecordRecentConnection, GetPlatform, GetBackgroundImage, SessionStart, RelaunchApp, ResolveMCPApproval, SessionGetCwd, EmbeddedWebviewDestroy } from '../bindings/github.com/junzhoublog/timdft/app'
+import { CreateSession, CloseSession, RecordRecentConnection, GetPlatform, GetBackgroundImage, SessionStart, RelaunchApp, ResolveMCPApproval, SessionGetCwd, EmbeddedWebviewDestroy, McpBrowserOpened } from '../bindings/github.com/junzhoublog/timdft/app'
 import { waitForTerminalSize } from './services/terminalManager'
 import { msg } from './services/message'
 import { unregisterTransferRoute } from './services/transferTaskCenter'
@@ -607,6 +607,7 @@ const mcpApprovalVisible = ref(false)
 const mcpApprovalRequest = ref<MCPApprovalRequest | null>(null)
 let unsubMcpApproval: (() => void) | null = null
 let unsubMcpSessionCreated: (() => void) | null = null
+let unsubMcpOpenBrowser: (() => void) | null = null
 
 function onMcpApprovalResolve(approved: boolean, reason: string) {
   const req = mcpApprovalRequest.value
@@ -637,9 +638,12 @@ async function onMcpSessionCreated(payload: { sessionId: string; type: string; n
     ? tabStore.replaceStartTab(tabStore.activeTab.id, title, panel.id)
     : tabStore.createTerminalTab(title, panel.id)
   panelStore.movePanelToTab(panel.id, tab.id)
-  // TCP sessions already connect during CreateSession; other text terminals
-  // wait for measured dimensions before starting their PTY.
-  if (payload.type === 'tcp') return
+  // TCP sessions already connect during CreateSession; browser sessions
+  // launch their window inside CreateSession too — a second Connect on the
+  // same profile hands off to the running browser and exits at once, which
+  // flips the session to disconnected (F49). Other text terminals wait for
+  // measured dimensions before starting their PTY.
+  if (payload.type === 'tcp' || payload.type === 'browser') return
   try {
     const size = await waitForTerminalSize(payload.sessionId)
     cfg.initialCols = size.cols
@@ -649,6 +653,30 @@ async function onMcpSessionCreated(payload: { sessionId: string; type: string; n
     console.error('Failed to start MCP terminal:', e)
     CloseSession(payload.sessionId).catch(() => {})
   }
+}
+
+// MCP connect on a browser connection: open the in-app embedded browser tab by
+// default (same view the sidebar opens) and report its session id back so the
+// backend can return it from connect. Reports "" when the embedded view could
+// not be created — the backend then falls back to an external browser window.
+async function onMcpOpenBrowser(payload: { requestId: string; config: ConnectionConfig }) {
+  let sid = ''
+  try {
+    await launchConnection({ ...payload.config, type: 'browser' }, { persist: false })
+    const tab = tabStore.activeTab as any
+    const pid: string | undefined = tab?.panelId
+    if (pid) {
+      // BrowserTabContent creates the embedded WebView2 session in its
+      // onMounted (EmbeddedWebviewAttach) — poll briefly for the bound id.
+      const deadline = Date.now() + 4000
+      while (Date.now() < deadline) {
+        const p = panelStore.getPanel(pid)
+        if (p?.sessionId) { sid = p.sessionId; break }
+        await new Promise(r => setTimeout(r, 50))
+      }
+    }
+  } catch { /* fall back to the external browser */ }
+  try { await McpBrowserOpened(payload.requestId, sid) } catch { /* backend already gave up */ }
 }
 
 
@@ -1081,6 +1109,9 @@ onMounted(async () => {
   unsubMcpSessionCreated = Events.On('mcp:session-created', (ev) => {
     void onMcpSessionCreated(ev.data)
   })
+  unsubMcpOpenBrowser = Events.On('mcp:open-browser', (ev) => {
+    void onMcpOpenBrowser(ev.data)
+  })
   // Remember every terminal session's last reported cwd (OSC 7) regardless of
   // the file sidebar's follow toggle — enabling follow or opening an SFTP view
   // jumps straight to this directory.
@@ -1410,6 +1441,7 @@ onUnmounted(() => {
   unsubDeepLink?.()
   unsubMcpApproval?.()
   unsubMcpSessionCreated?.()
+  unsubMcpOpenBrowser?.()
   unsubTerminalCwd?.()
   settingsStore.dispose?.()
   connectionStore.dispose?.()

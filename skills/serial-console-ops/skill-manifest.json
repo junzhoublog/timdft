@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "layers": ["discipline"],
+  "dependsOn": ["kb"],
+  "coreSections": ["改配置五步法", "回退不等于复原"],
+  "requiredTools": ["timdft_agent_bootstrap", "timdft_script", "timdft_backup", "timdft_config_diff", "timdft_save_gate", "timdft_kb_search", "timdft_kb_query"],
+  "requiredGates": ["backup", "validation", "dry_run", "approval", "execute", "config_diff", "save"]
+}

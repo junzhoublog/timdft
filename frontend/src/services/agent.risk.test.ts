@@ -25,6 +25,8 @@ vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   ChatCompletion: vi.fn(),
   GetSkillFile: vi.fn(),
   ListSkillFiles: vi.fn(),
+  GetAgentBootstrap: vi.fn().mockResolvedValue({ instructions: '', rulesVersion: 'v1', skills: [] }),
+  GetAgentSkillContext: vi.fn().mockResolvedValue({ route: { kind: 'general', skill: '', workflow: [] }, text: '', chars: 0 }),
   SessionWrite: vi.fn(),
 }))
 

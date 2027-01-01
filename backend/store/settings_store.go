@@ -203,13 +203,17 @@ type MCPSettings struct {
 	// confirm_write when the policy is evaluated (mcpPolicy in app_mcp.go).
 	Policy string `json:"policy,omitempty"`
 	// ExecMode selects which terminal-execution toolset the MCP server
-	// exposes: "background" (default, non-PTY SSH exec with real exit codes)
-	// or "foreground" (types into any live terminal, screen-resolved output,
-	// plus capture/send-key tools). The user picks the mode — the agent never
-	// chooses at call time. Unknown or empty values fall back to background
-	// (mcpExecMode in app_mcp.go). Takes effect on the next MCP server start
-	// (StartMCP runs after every SaveLocalState).
+	// exposes: "foreground" (default — types into any live terminal,
+	// screen-resolved output, plus capture/send-key tools) or "background"
+	// (non-PTY SSH exec with real exit codes). The user picks the mode — the
+	// agent never chooses at call time. Unknown or empty values fall back to
+	// foreground (mcpExecMode in app_mcp.go). Takes effect on the next MCP
+	// server start (StartMCP runs after every SaveLocalState).
 	ExecMode string `json:"execMode,omitempty"`
+	// TLSCertFile and TLSKeyFile are required only when AllowRemote is true.
+	// Loopback HTTP remains available without certificate setup.
+	TLSCertFile string `json:"tlsCertFile,omitempty"`
+	TLSKeyFile  string `json:"tlsKeyFile,omitempty"`
 	// MaxConcurrentCommands applies independently to the global background command
 	// and foreground job budgets. 0 uses the default; valid limits are 1–64.
 	MaxConcurrentCommands int `json:"maxConcurrentCommands,omitempty"`

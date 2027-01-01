@@ -15,7 +15,7 @@ import { usePanelStore } from '../stores/panelStore'
 import { useSessionStore } from '../stores/sessionStore'
 import { useSkillStore } from '../stores/skillStore'
 import { loadRemoteMCPTools, toAgentToolEntry, callRemoteMCPTool, isRemoteMCPTool } from './mcpTools'
-import { GetSkillFile, ListSkillFiles, GetDependencyStatus } from '../../bindings/github.com/junzhoublog/timdft/app'
+import { GetSkillFile, ListSkillFiles, GetDependencyStatus, GetAgentBootstrap, GetAgentSkillContext } from '../../bindings/github.com/junzhoublog/timdft/app'
 import type { AIAttachment, AIMessage } from '../types/ai'
 import { Events } from '@wailsio/runtime'
 import {
@@ -150,17 +150,15 @@ export function getRisk(tu: { name: string; input: Record<string, unknown> }): R
 }
 
 // `echoed` means the command was observed in untrusted tool output (terminal,
-// skill file, MCP result). Such a command always requires the normal
-// confirmation dialog in Confirm modes, regardless of its declared/local risk.
-// This only ever adds confirmation: bypass stays bypass, confirm_all is
-// already true, and getRisk() is untouched.
+// skill file, MCP result). Such a command always requires confirmation,
+// including bypass mode; getRisk() itself is untouched.
 function shouldConfirm(risk: RiskLevel, echoed = false): boolean {
   const store = useAIStore()
   switch (store.mode) {
     case 'confirm_all': return true
     case 'confirm_write': return echoed || risk !== 'read'
     case 'confirm_dangerous': return echoed || risk === 'dangerous'
-    case 'bypass': return false
+    case 'bypass': return echoed
     default: return echoed || risk !== 'read'
   }
 }
@@ -474,7 +472,7 @@ function buildDynamicContext(): string {
  * Build the system prompt: static rules from store + lightweight shell guidance.
  * Dynamic context (shell banner, switch notices) goes into the user message.
  */
-function buildSystemPrompt(): string {
+function buildSystemPrompt(sharedInstructions = ''): string {
   const store = useAIStore()
   const activePanel = getActivePanel()
   const shellPath = activePanel?.config?.shellPath
@@ -484,7 +482,8 @@ function buildSystemPrompt(): string {
     shellPath.toLowerCase().includes('cmd')
   )
   const isWindowsOpenSSH = isWindowsOpenSSHPanel(activePanel)
-  return store.systemPrompt + getShellGuidance(shellPath, isWindowsShell, isWindowsOpenSSH) + buildSkillIndex() + buildBrowserGuidance() + buildWiresharkGuidance()
+  const shared = sharedInstructions.trim() ? `\n\n${sharedInstructions.trim()}` : ''
+  return store.systemPrompt + shared + getShellGuidance(shellPath, isWindowsShell, isWindowsOpenSSH) + buildSkillIndex() + buildBrowserGuidance() + buildWiresharkGuidance()
 }
 
 /**
@@ -549,6 +548,37 @@ export async function runAgent(userInput: string, skillName?: string, skillBody?
 
   // A menu change applies to the next run, never halfway through a tool loop.
   const configuration = captureChatConfiguration()
+  let sharedInstructions = ''
+  try {
+    sharedInstructions = (await GetAgentBootstrap()).instructions || ''
+  } catch {
+    // The existing static rules remain a safe fallback if stores are not ready.
+  }
+  // Skills whose full text is already in this turn's context. use_skill checks
+  // this so an auto-loaded (or explicitly selected) skill is not injected twice.
+  const loadedSkillsThisTurn = new Set<string>()
+  if (skillName) loadedSkillsThisTurn.add(skillName)
+  let routedSkillName = ''
+  let routedSkillBody = ''
+  if (!skillName) {
+    try {
+      // Graded cross-layer context: the primary layer's full text plus a
+      // pointer to the supporting layers, whose core sections already ride in
+      // the shared instructions every turn and are not repeated here.
+      const ctx = await GetAgentSkillContext(userInput)
+      if (ctx?.text) {
+        const names = (ctx.route?.skills?.length ? ctx.route.skills : [ctx.route?.skill]).filter(Boolean) as string[]
+        names.forEach((n) => loadedSkillsThisTurn.add(n))
+        // A domain-vocabulary fallback is a heuristic, not a confident keyword
+        // hit; say so in the header so the model verifies the scenario first.
+        const hint = ctx.route?.match === 'domain' ? '（域词兜底判定，请先确认场景）' : ''
+        routedSkillName = names.join(' + ') + hint
+        routedSkillBody = ctx.text
+      }
+    } catch {
+      // Routing is an enhancement, never a reason to block the user's task.
+    }
+  }
 
   // Auto-reject any pending command/question from previous turn
   if (userInput && store.pendingCommand) {
@@ -618,6 +648,10 @@ export async function runAgent(userInput: string, skillName?: string, skillBody?
     if (commandBody) {
       const cmdCtx = `[Command]\n${commandBody}`
       header = header ? `${cmdCtx}\n\n${header}` : cmdCtx
+    }
+    if (routedSkillBody) {
+      const routeCtx = `[Auto skill: ${routedSkillName}]\n${routedSkillBody}`
+      header = header ? `${routeCtx}\n\n${header}` : routeCtx
     }
     // 仅选 skill/命令未输入文字时，给一句明确指令作为 content，避免发送空的 user 消息。
     // 只有附件没有文字时 content 保持为空——附件块本身就是完整内容。
@@ -752,7 +786,7 @@ export async function runAgent(userInput: string, skillName?: string, skillBody?
 
     const chatOptions: any = {
       configuration,
-      system: buildSystemPrompt(),
+      system: buildSystemPrompt(sharedInstructions),
       messages: [],
       tools: mergedTools,
       onChunk: (chunk: string) => {
@@ -1231,6 +1265,15 @@ export async function runAgent(userInput: string, skillName?: string, skillBody?
         throw e
       }
       const name = validated.name
+      if (loadedSkillsThisTurn.has(name)) {
+        store.addMessage({
+          id: `msg-${Date.now()}`,
+          role: 'tool',
+          content: `[Skill already loaded this turn: ${name}] 其全文已在本轮上下文中，不重复加载。请直接依据已加载内容行动；需要具体参考文件时用 read_skill_file。`,
+          tool_call_id: tu.id
+        })
+        continue
+      }
       try {
         const skillStore = useSkillStore()
         const meta = skillStore.skills.find(s => s.name === name)
@@ -1246,6 +1289,7 @@ export async function runAgent(userInput: string, skillName?: string, skillBody?
           files.scripts.length ? `\n\nSCRIPTS:\n${files.scripts.map((f: string) => `- ${f}`).join('\n')}` : '',
         ].join('')
         noteObservedOutput(manifest)
+        loadedSkillsThisTurn.add(name)
         store.addMessage({
           id: `msg-${Date.now()}`,
           role: 'tool',

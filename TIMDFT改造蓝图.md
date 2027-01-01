@@ -109,7 +109,7 @@ MCP 工具面新增（沿用现有 uniterm_* 命名风格，装维组改名 timd
 | 组 | 工具 | 来源 |
 |---|---|---|
 | 连接 | list_connections / list_sessions / connect（含串口） | 底座原样 |
-| 执行-前台 | uniterm_exec / exec_result / interrupt / capture / collect_output / send_key | 底座（M1 改完成判定） |
+| 执行-前台 | timdft_exec / exec_result / interrupt / capture / collect_output / send_key | 底座（M1 改完成判定） |
 | 执行-后台 | exec_command / get_command_output（SSH 模式） | 底座原样 |
 | 文件 | list_remote_dir / download / upload | 底座原样 |
 | **装维** | **timdft_script / timdft_backup / timdft_audit / timdft_save_gate** | M2 新增 |

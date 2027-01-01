@@ -3,8 +3,8 @@ package mcp
 import (
 	"testing"
 
-	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/junzhoublog/timdft/backend/netops"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Every netops tool must register without panicking. The MCP SDK requires each

@@ -15,19 +15,34 @@ const disciplineInstructionsHeader = `TIMDFT 网络设备操作纪律（必须�
 
 const disciplineInstructionsTail = `
 
-3. 只读命令可视图自动重试（用户视图→system-view→return 再 system-view）；
-   写命令（含 undo）刻意不自动重试，避免重复下发。
-   网络设备单条查询不要用 uniterm_exec（无 shell 退出码会等到超时）：
-   用 uniterm_send_key + uniterm_capture/uniterm_collect_output，成组命令用 timdft_script。
+3. 视图重试只在「设备解析拒绝」后发生一次（用户视图→system-view，系统视图→return，
+   深层→return 再 system-view）：读/写命令都可能被换视图重试；危险命令、以及已被接受后
+   执行失败的命令不重试（避免重复改状态）。写命令不会预先对齐视图，配置脚本首行仍必须
+   显式 system-view，深层切换靠脚本自身 quit/return。
+   网络设备单条查询可用 timdft_exec：netdev 会话（无登录 shell 的串口/telnet 等）走厂商执行器
+   （提示符 + 静默窗口完成判定、自动翻页、解析被拒后换视图重试，按风险闸门审批）；
+   交互应答未定时先用 uniterm_capture 看屏、uniterm_send_key 发键，成组命令用 timdft_script。
    Y/N 悬挂期间绝不发下一条业务命令；确认用脚本中单独一行 y。
+   dry_run 获批后决定不做、或脚本失败后不再继续：用 timdft_change_cancel 放弃该 change
+   （planned/approved/failed/stale 可取消），释放设备互斥并允许直接 save；已执行的 change
+   不能取消，仍需 config_diff 复核 + save_gate。重启后未执行的计划自动作废，重新 dry_run 即可。
 
 4. 串口 / Telnet / SSH（未识别登录 shell）的厂商 CLI 会话已自动启用：
    提示符 + 静默窗口完成判定、More 自动翻页、首登自动备份、按日操作审计。
    采集配置不得依赖窗口宽度；timdft_config_diff 默认剔除版本横幅/时间戳并单独报告。
+   浏览器（browser_* 工具，设备 Web 界面）改完配置后记得点页面上的「保存」保存配置，未保存的配置重启后会丢失。
+   设备 Web 界面任务只查知识库（手册里的界面步骤），不要调 timdft_script / timdft_save_gate / timdft_config_diff / timdft_netcfg_validate 这些 CLI 脚本工具。
 
 5. 排障与交付先查装维知识库：timdft_kb_search / kb_show / kb_query / kb_docs / kb_images。
    需要更细的厂商规范时，再用 timdft_skill_list / timdft_skill_read 读取
    serial-console-ops、netcfg-studio、survey-delivery-fault-kb。
+
+补充（任务级硬约束）：每次新装维任务先调 timdft_agent_bootstrap，获取最新规则版本。
+   正式 App 中，配置脚本先经 timdft_netcfg_validate 获得 validation_id；
+   再传给 timdft_script dry_run 获得 change_id 与 approval_id（计划级审批已取消，
+   执行时每条命令按 4 档命令审批策略过闸门），执行时携带这三个 ID。
+   执行后用 timdft_config_diff 携带 change_id 完成实时全量回读；
+   timdft_save_gate 携带同一 change_id。脚本或规则变化后必须重新校验和预演。
 
 本说明由 TIMDFT 在 MCP initialize 时自动下发，与内置 AI 的纪律约束一致；
 其中五步法与回退原则直接取自 serial-console-ops 当前技能文件。`
@@ -59,30 +74,19 @@ func extractSkillSection(md, start, end string) string {
 }
 
 // buildInstructions 从当前技能文件动态生成 initialize.instructions：
-// 五步法与回退原则直接取 serial-console-ops 的小节，其余为固定口径。
+// 三层核心小节均经 layerSpecs 这一单一来源抽取（见 layers.go），其余为固定口径。
 // 技能不可读时回退到内置兜底文本，保证外接智能体仍能拿到完整纪律指引。
 func (s *Server) buildInstructions() string {
 	var sb strings.Builder
 	sb.WriteString(disciplineInstructionsHeader)
-	dynamic := ""
-	if s.env.SkillRead != nil {
-		if md, err := s.env.SkillRead("serial-console-ops", "SKILL.md"); err == nil {
-			five := extractSkillSection(md, "## 改配置五步法", "## 回退不等于复原")
-			rollback := extractSkillSection(md, "## 回退不等于复原", "## 批量脚本")
-			if five != "" && rollback != "" {
-				dynamic = five + "\n\n" + rollback
-			}
-		}
-	}
-	if dynamic == "" {
-		dynamic = disciplineInstructionsFallback
-	}
+	dynamic, _ := s.layerCoreText(LayerDiscipline)
 	sb.WriteString(dynamic)
 	sb.WriteString(disciplineInstructionsTail)
 	// 生成规范层与知识库层同样按技能文件同源下发（生成配置与排障检索的默认口径）。
 	sb.WriteString(s.buildGenerationSection())
 	sb.WriteString(s.buildKnowledgeSection())
-	sb.WriteString("\n\n以上生成规范与知识库检索策略由 TIMDFT 在 MCP initialize 时按当前技能文件自动下发，\n与内置 AI 的 netcfg-studio / survey-delivery-fault-kb 技能一致。")
+	sb.WriteString(diagnosticsSection)
+	sb.WriteString("\n\n以上生成规范、知识库检索策略（按当前技能文件同源下发）与本机诊断工具指引，\n由 TIMDFT 在 MCP initialize 时自动下发，与内置 AI 一致（netcfg-studio / survey-delivery-fault-kb）。")
 	return sb.String()
 }
 
@@ -98,24 +102,41 @@ const knowledgeFallback = `
    多关键词收窄；取步骤用 kb_show，附件全文用 kb_docs，找图用 kb_images；
    检索不到不得臆造，应如实说明并给出已查到的子节与页码。`
 
+// diagnosticsSection 是本机诊断工具的统一指引（固定口径）：把「需要抓包/本机探测时
+// 先用 TIMDFT 自带工具」写进 initialize 下发与 bootstrap 返回的纪律文本，免得外接
+// 智能体遇到抛包/时延/连通性问题时另找外部抓包软件或其他 MCP 的零星工具。
+const diagnosticsSection = `
+
+8. 名称以 wireshark_ 和 timdft_netops_ 开头的工具是 TIMDFT 内置的本机抓包与网络诊断能力——
+   任务需要抓包、丢包/时延/握手失败分析、本机连通性测量或工具箱功能时优先用它们，
+   不要另找外部抓包软件（Wireshark 命令行、tcpdump）或其他 MCP 的抓包/扫描服务：
+   抓包走两条链：链A（实时抓包）= wireshark_status → wireshark_capture_guide（先完成接线/镜像口与授权确认）→
+   wireshark_list_interfaces（让用户选网卡）→ wireshark_capture_live（记住返回的 file_path）；
+   链B（pcap 分析）= wireshark_get_packet_statistics → wireshark_io_stat / conversation_stats →
+   wireshark_analyze_errors → wireshark_analyze_pcap → wireshark_extract_fields / analyze_protocols；
+   写协议名或过滤器前可查 wireshark_get_protocols；串口/SSH 会话看到的只是设备 CLI，抓设备流量需镜像口/TAP。
+   工具箱（23 项功能都有对应工具，完整映射见 timdft_toolbox_catalog）：
+   Ping 测试 timdft_netops_ping（单个/连续/包长/tcpPort 循环 TCP Ping）与 pingmulti（批量/网段），
+   端口扫描 timdft_netops_portscan，路由追踪 tracert，主机发现 hostscan，
+   终端端口 lldpport，环路 loopdetect，DHCP dhcpdetect，IP 冲突 ipconflict，
+   内网测速 lanspeed，外网测速 speedtest，会话压测 sessiontest（危险动作需同意），
+   WiFi 分析 wifianalysis/wifi，摄像头 camera，子网 subnet，
+   IP 信息 ipinfo/ipquery/geo/ipcheck，MAC mac/arp，WiFi 密码 wifipassword（show 为危险动作），
+   路由表 routes，连接测试 conntest/sites/dns/ssl/mtu/connstats/portproc/sessions，
+   本机设置 localsettings，百宝箱 toolbox，本地服务 localservice（启停为危险动作），
+   防火墙 firewall（enable/disable 等为危险动作），聚合入口 timdft_netops_run。
+   拿不准用哪个时先查 timdft_toolbox_catalog，不要直接换外部工具。`
+
 func (s *Server) buildGenerationSection() string {
-	if s.env.SkillRead != nil {
-		if md, err := s.env.SkillRead("netcfg-studio", "SKILL.md"); err == nil {
-			if sec := extractSkillSection(md, "## 工作流（每次生成必走四步）", "## 红线"); sec != "" {
-				return "\n\n6. 生成配置规范（netcfg-studio，每次生成必走）：\n" + sec
-			}
-		}
+	if sec, ok := s.layerCoreText(LayerGeneration); ok {
+		return "\n\n6. 生成配置规范（netcfg-studio，每次生成必走）：\n" + sec
 	}
 	return generationFallback
 }
 
 func (s *Server) buildKnowledgeSection() string {
-	if s.env.SkillRead != nil {
-		if md, err := s.env.SkillRead("survey-delivery-fault-kb", "SKILL.md"); err == nil {
-			if sec := extractSkillSection(md, "## 检索策略", "## 数据边界"); sec != "" {
-				return "\n\n7. 知识库检索策略（survey-delivery-fault-kb）：\n" + sec
-			}
-		}
+	if sec, ok := s.layerCoreText(LayerKB); ok {
+		return "\n\n7. 知识库检索策略（survey-delivery-fault-kb）：\n" + sec
 	}
 	return knowledgeFallback
 }

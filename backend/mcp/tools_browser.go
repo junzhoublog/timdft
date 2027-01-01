@@ -46,10 +46,11 @@ type browserElement struct {
 }
 
 type browserSnapshotOut struct {
-	Title    string           `json:"title"`
-	URL      string           `json:"url"`
-	Text     string           `json:"text,omitempty"`
-	Elements []browserElement `json:"elements"`
+	Title        string           `json:"title"`
+	URL          string           `json:"url"`
+	Text         string           `json:"text,omitempty"`
+	Elements     []browserElement `json:"elements"`
+	SaveReminder string           `json:"save_reminder,omitempty"`
 }
 
 type browserClickIn struct {
@@ -74,11 +75,12 @@ type browserOpenIn struct {
 }
 
 type browserActionOut struct {
-	OK    bool   `json:"ok"`
-	Ref   string `json:"ref,omitempty"`
-	Name  string `json:"name,omitempty"`
-	Note  string `json:"note,omitempty"`
-	Error string `json:"error,omitempty"`
+	OK       bool   `json:"ok"`
+	Ref      string `json:"ref,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Note     string `json:"note,omitempty"`
+	Reminder string `json:"reminder,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 type browserScreenshotOut struct {
@@ -110,7 +112,9 @@ func (s *Server) registerBrowserTools(srv *mcp.Server) {
 		Description: "Click an element by ref (from browser_snapshot) in the browser session using real mouse events " +
 			"(mousedown / pointer / hover handlers fire; falls back to a DOM click if coordinates are unavailable). " +
 			"Disruptive targets (reboot / factory reset / format …), state-changing labels (save / apply / submit / delete …) " +
-			"and their Chinese equivalents are graded dangerous/write-level and follow the approval policy.",
+			"and their Chinese equivalents are graded dangerous/write-level and follow the approval policy. " +
+			"After changing device settings in a device web UI, click the page's save control (保存) to persist the configuration — " +
+			"unsaved configuration is lost on reboot.",
 	}, s.toolBrowserClick)
 	addTool(s, srv, &mcp.Tool{
 		Name: "browser_fill",
@@ -127,6 +131,60 @@ func (s *Server) registerBrowserTools(srv *mcp.Server) {
 		Description: "Capture a PNG screenshot of the browser session's page. Saves it to a local file and also returns " +
 			"the image itself as MCP image content. Read-only.",
 	}, s.toolBrowserScreenshot)
+}
+
+// browserSaveReminder is attached to write-level browser action responses: a
+// device web UI keeps the running configuration in memory until the page's
+// save control is clicked, so an unsaved configuration is lost on reboot.
+const browserSaveReminder = "如果这一步改动了设备配置，记得在页面上点「保存」保存配置（未保存的配置重启后会丢失）。"
+
+const browserSnapshotSaveReminder = "页面上有未保存的配置改动：请点击页面上的「保存」按钮保存配置，否则重启后会丢失。"
+
+// browserSaveState remembers, per browser session, whether a write-level
+// action has happened since the last save click.
+var browserSaveState = struct {
+	sync.Mutex
+	unsaved map[string]bool
+}{unsaved: map[string]bool{}}
+
+func markBrowserUnsaved(sessionID string) {
+	if sessionID == "" {
+		return
+	}
+	browserSaveState.Lock()
+	browserSaveState.unsaved[sessionID] = true
+	browserSaveState.Unlock()
+}
+
+func clearBrowserUnsaved(sessionID string) {
+	if sessionID == "" {
+		return
+	}
+	browserSaveState.Lock()
+	delete(browserSaveState.unsaved, sessionID)
+	browserSaveState.Unlock()
+}
+
+func browserUnsaved(sessionID string) bool {
+	if sessionID == "" {
+		return false
+	}
+	browserSaveState.Lock()
+	defer browserSaveState.Unlock()
+	return browserSaveState.unsaved[sessionID]
+}
+
+// browserSaveClick reports whether a clicked label is the web UI's own save
+// control (保存 / 保存配置 / Save …) — the action that persists the config.
+func browserSaveClick(name string) bool {
+	return strings.Contains(name, "保存") || strings.Contains(strings.ToLower(name), "save")
+}
+
+// browserSignOutClick reports labels that end a web session (注销 / Logout):
+// they are graded write-level but do not change device configuration.
+func browserSignOutClick(name string) bool {
+	l := strings.ToLower(name)
+	return strings.Contains(name, "注销") || strings.Contains(l, "logout") || strings.Contains(l, "log out") || strings.Contains(l, "sign out")
 }
 
 func (s *Server) browserWS(sessionID string) (string, error) {
@@ -150,19 +208,32 @@ func (s *Server) browserWS(sessionID string) (string, error) {
 }
 
 // resolveBrowserSessionID makes session_id optional for the AI: an explicit
-// live browser session wins; otherwise the only open browser session is used.
-// A wrong id falls back the same way when exactly one browser session exists.
+// live browser session wins; otherwise the only connected browser session is
+// used. A stale id (unknown session) falls back the same way when exactly one
+// connected browser session exists; an explicit id that names a browser
+// session which is not connected reports why it is unusable.
+// Only connected sessions count as live: a closed browser window keeps its
+// last cdpPort in the session row, and counting those made a dead window look
+// like a second open browser session (F48).
 func (s *Server) resolveBrowserSessionID(sessionID string) (string, error) {
 	sid := strings.TrimSpace(sessionID)
 	if sid != "" {
-		if _, err := s.env.BrowserPort(sid); err == nil {
+		_, err := s.env.BrowserPort(sid)
+		if err == nil {
 			return sid, nil
+		}
+		if s.env.ListSessions != nil {
+			for _, row := range s.env.ListSessions() {
+				if row.ID == sid && row.Type == "browser" {
+					return "", fmt.Errorf("browser session %s is not usable: %v", sid, err)
+				}
+			}
 		}
 	}
 	var live []SessionSummary
 	if s.env.ListSessions != nil {
 		for _, row := range s.env.ListSessions() {
-			if row.Type == "browser" && (row.Status == "connected" || row.CDPPort > 0) {
+			if row.Type == "browser" && row.Status == "connected" {
 				live = append(live, row)
 			}
 		}
@@ -209,6 +280,9 @@ func (s *Server) toolBrowserSnapshot(ctx context.Context, req *mcp.CallToolReque
 	// the agent copies out of the page later trips the echoed rule.
 	s.noteObservedOutput(out.Text, "")
 	s.audit(ctx, req, "browser_snapshot", in.SessionID, out.URL, nil, nil)
+	if sid, rerr := s.resolveBrowserSessionID(in.SessionID); rerr == nil && browserUnsaved(sid) {
+		out.SaveReminder = browserSnapshotSaveReminder
+	}
 	return nil, out, nil
 }
 
@@ -261,7 +335,8 @@ func (s *Server) toolBrowserClick(ctx context.Context, req *mcp.CallToolRequest,
 		return nil, browserActionOut{}, fmt.Errorf("element %s is no longer on the page — take a fresh browser_snapshot", in.Ref)
 	}
 	name := target.Name
-	if err := s.gateExec(ctx, req, in.SessionID, "browser_click "+in.Ref+" "+name, classifyBrowserTarget(name)); err != nil {
+	risk := classifyBrowserTarget(name)
+	if err := s.gateExec(ctx, req, in.SessionID, "browser_click "+in.Ref+" "+name, risk); err != nil {
 		return nil, browserActionOut{}, err
 	}
 	// Prefer native CDP mouse events at the element's center: unlike
@@ -285,7 +360,19 @@ func (s *Server) toolBrowserClick(ctx context.Context, req *mcp.CallToolRequest,
 	}
 	waitPageSettled(ws, 2*time.Second)
 	s.audit(ctx, req, "browser_click", in.SessionID, in.Ref+" "+name, nil, nil)
-	return nil, browserActionOut{OK: true, Ref: in.Ref, Name: name, Note: "clicked"}, nil
+	out := browserActionOut{OK: true, Ref: in.Ref, Name: name, Note: "clicked"}
+	if sid, rerr := s.resolveBrowserSessionID(in.SessionID); rerr == nil {
+		switch {
+		case browserSaveClick(name):
+			clearBrowserUnsaved(sid)
+		case risk >= RiskWrite && !browserSignOutClick(name):
+			// Write-level click without a label match still likely changed
+			// settings: remind the AI to click the page's save control.
+			markBrowserUnsaved(sid)
+			out.Reminder = browserSaveReminder
+		}
+	}
+	return nil, out, nil
 }
 
 func (s *Server) toolBrowserFill(ctx context.Context, req *mcp.CallToolRequest, in browserFillIn) (*mcp.CallToolResult, browserActionOut, error) {

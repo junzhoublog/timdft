@@ -174,7 +174,11 @@ export function useTerminalInput(terminal: Terminal | null, options: UseTerminal
         // Always prefer terminal buffer (has server echo + tab completion),
         // only fall back to local lineBuffer if terminal buffer is unreadable.
         if (options.enableHistory !== false && !isPasswordPrompt) {
-          const command = getCurrentCommandFromTerminal()
+          let command = getCurrentCommandFromTerminal()
+          // Prompt detection can fail on custom/transient prompts. The local
+          // line buffer still holds exactly what the user typed, so use it as
+          // a fallback instead of silently losing the history entry.
+          if (!command) command = lineChars.value.join('').trim()
           if (command && options.onHistoryExtract) {
             options.onHistoryExtract(command)
           }

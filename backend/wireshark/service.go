@@ -64,10 +64,12 @@ type commandResult struct {
 type Service struct {
 	lookPath   func(string) (string, error)
 	runCommand func(context.Context, string, ...string) (commandResult, error)
+	// runStream 用于按「匹配报文数」截断的分析类工具（O14）；nil 时用真实进程。
+	runStream func(context.Context, string, int, packetStreamMode, ...string) (commandResult, error)
 }
 
 func NewService() *Service {
-	return &Service{lookPath: exec.LookPath, runCommand: runProcess}
+	return &Service{lookPath: exec.LookPath, runCommand: runProcess, runStream: runProcessLimited}
 }
 
 func missing(operation string, err error) Result {
@@ -109,7 +111,7 @@ func (s *Service) CaptureGuide() Result {
 	return Result{
 		Status:    "user_connection_required",
 		Operation: "capture_guide",
-		Message:   "实时抓包前，先让用户确认已授权抓包并完成接线；不要只在串口/SSH 会话里执行抓包命令后声称已抓到设备流量。",
+		Message:   "实时抓包前，先让用户确认已授权抓包并完成接线；不要只在串口/SSH 会话里执行抓包命令后声称已抓到设备流量。TIMDFT 已内置本机抓包（wireshark_* 工具，本机 tshark + Wireshark GUI，无需另装抓包 MCP）；需要抓包排查时优先走本流程，不要另找外部抓包软件。",
 		Steps: []string{
 			"确认故障点和要观察的双向流量：终端本机、设备物理端口、上联链路，或某条 VLAN。",
 			"优先让现场人员把电脑接到交换机的镜像目的端口（源端口/源 VLAN 镜像到该口），或在设备与上联之间串入以太网 TAP；普通直连网卡只能看到本机及广播/组播流量，看不到其他端口的单播流量。",
@@ -174,6 +176,28 @@ func (s *Service) run(ctx context.Context, operation string, timeout time.Durati
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	out, err := s.runCommand(ctx, path, args...)
+	return finishRun(ctx, operation, path, out, err)
+}
+
+// runLimited 与 run 相同，区别在于 limit 限制的是「匹配报文数」而不是 tshark
+// -c 的读取报文数（O14）：-c 先只读 N 个报文、显示过滤器只在其中生效，带过滤
+// 器时会漏掉后面的匹配帧；这里由 stream 在读到第 limit+1 个匹配报文时结束进程。
+func (s *Service) runLimited(ctx context.Context, operation string, timeout time.Duration, limit int, mode packetStreamMode, args ...string) Result {
+	path, err := s.findTShark()
+	if err != nil {
+		return missing(operation, err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	stream := s.runStream
+	if stream == nil {
+		stream = runProcessLimited
+	}
+	out, err := stream(ctx, path, limit, mode, args...)
+	return finishRun(ctx, operation, path, out, err)
+}
+
+func finishRun(ctx context.Context, operation, path string, out commandResult, err error) Result {
 	r := Result{Status: "success", Operation: operation, TSharkPath: path, Output: strings.TrimSpace(out.stdout), Truncated: out.truncated}
 	if err != nil {
 		r.Status = "error"
@@ -243,9 +267,11 @@ func (s *Service) CaptureLive(ctx context.Context, iface string, duration int, f
 	_ = os.MkdirAll(dir, 0o755)
 	pcap := filepath.Join(dir, fmt.Sprintf("capture-%d.pcapng", time.Now().UnixMilli()))
 	args = append(args, "-w", pcap, "-T", "json", "-c", strconv.Itoa(limit))
-	// R1：本机装有 Wireshark GUI 时自动拉起并尾随显示本次抓包（未运行才启动，
-	// 避免重复开窗；停止后窗口保留供回看，pcap 路径同时返回供 analyze 复读）。
-	launchWiresharkGui(pcap)
+	// R1（v1.5.74 纠正）：本机装有 Wireshark GUI 时自动开一个实时抓包窗口——
+	// 同网卡、同 duration/filter，界面能看到包在进入（未运行才启动，避免重复开窗；
+	// 停止后窗口保留供回看，pcap 路径同时返回供 analyze 复读）。
+	// 旧写法 "Wireshark -k -r <pcapng>" 在 Wireshark 4.4.7 直接 exit 1，窗口打不开。
+	launchWiresharkGui(iface, duration, filter)
 	if filter = strings.TrimSpace(filter); filter != "" {
 		args = append(args, "-f", filter)
 	}
@@ -272,22 +298,38 @@ func validatePCAP(path string) (string, error) {
 	return path, nil
 }
 
-// launchWiresharkGui starts Wireshark in tail-read mode on the freshly written
-// pcapng. Only starts when the GUI is installed and not already running (so
-// repeated captures don't open duplicate windows); the window stays open for
-// review after capture stops. Missing GUI simply means tshark-only output.
-func launchWiresharkGui(pcap string) {
+// wiresharkGuiPath / wiresharkGuiIsActive / launchGuiProcess are variables so
+// tests can stub the desktop side effects.
+var (
+	wiresharkGuiPath     = `C:\Program Files\Wireshark\Wireshark.exe`
+	wiresharkGuiIsActive = wiresharkGuiRunning
+	launchGuiProcess     = func(gui string, args []string) { _ = exec.Command(gui, args...).Start() }
+)
+
+// launchWiresharkGui opens Wireshark in live-capture mode on the same
+// interface / duration / filter as the tshark capture, so the user sees the
+// packets live in the Wireshark window. Only starts when the GUI is installed
+// and not already running (so repeated captures don't open duplicate windows);
+// the window stays open for review after the capture stops. Missing GUI simply
+// means tshark-only output.
+//
+// 之前这里用 "Wireshark -k -r <pcapng>" 想“尾随读文件”，但实测该组合在
+// Wireshark 4.4.7 直接退出（exit 1），窗口根本打不开；改为抓包模式。
+func launchWiresharkGui(iface string, duration int, filter string) {
 	if runtime.GOOS != "windows" {
 		return
 	}
-	gui := `C:\Program Files\Wireshark\Wireshark.exe`
-	if _, err := os.Stat(gui); err != nil {
+	if _, err := os.Stat(wiresharkGuiPath); err != nil {
 		return
 	}
-	if wiresharkGuiRunning() {
+	if wiresharkGuiIsActive() {
 		return
 	}
-	_ = exec.Command(gui, "-k", "-r", pcap).Start()
+	args := []string{"-k", "-i", iface, "-a", "duration:" + strconv.Itoa(duration)}
+	if filter = strings.TrimSpace(filter); filter != "" {
+		args = append(args, "-f", filter)
+	}
+	launchGuiProcess(wiresharkGuiPath, args)
 }
 
 // wiresharkGuiRunning reports whether a Wireshark.exe GUI process exists.
@@ -315,11 +357,11 @@ func (s *Service) AnalyzePCAP(ctx context.Context, path, filter string, maxPacke
 	if err != nil {
 		return Result{}, err
 	}
-	args := []string{"-r", path, "-T", "json", "-c", strconv.Itoa(limit)}
+	args := []string{"-r", path, "-T", "json"}
 	if filter = strings.TrimSpace(filter); filter != "" {
 		args = append(args, "-Y", filter)
 	}
-	return s.run(ctx, "analyze_pcap", 50*time.Second, args...), nil
+	return s.runLimited(ctx, "analyze_pcap", 50*time.Second, limit, streamJSON, args...), nil
 }
 
 func (s *Service) GetProtocols(ctx context.Context) Result {
@@ -405,14 +447,14 @@ func (s *Service) ExtractFields(ctx context.Context, path string, fields []strin
 	if err != nil {
 		return Result{}, err
 	}
-	args := []string{"-r", path, "-T", "fields", "-c", strconv.Itoa(limit)}
+	args := []string{"-r", path, "-T", "fields"}
 	for _, field := range fields {
 		args = append(args, "-e", field)
 	}
 	if filter = strings.TrimSpace(filter); filter != "" {
 		args = append(args, "-Y", filter)
 	}
-	return s.run(ctx, "extract_fields", 50*time.Second, args...), nil
+	return s.runLimited(ctx, "extract_fields", 50*time.Second, limit, streamFields, args...), nil
 }
 
 func validFieldName(s string) bool {
@@ -437,11 +479,11 @@ func (s *Service) AnalyzeProtocols(ctx context.Context, path, protocol string, m
 	if err != nil {
 		return Result{}, err
 	}
-	args := []string{"-r", path, "-T", "json", "-c", strconv.Itoa(limit)}
+	args := []string{"-r", path, "-T", "json"}
 	if protocol = strings.ToLower(strings.TrimSpace(protocol)); protocol != "" {
 		args = append(args, "-Y", protocol)
 	}
-	return s.run(ctx, "analyze_protocols", 50*time.Second, args...), nil
+	return s.runLimited(ctx, "analyze_protocols", 50*time.Second, limit, streamJSON, args...), nil
 }
 
 func (s *Service) AnalyzeErrors(ctx context.Context, path, kind string, maxPackets int) (Result, error) {
@@ -469,7 +511,7 @@ func (s *Service) AnalyzeErrors(ctx context.Context, path, kind string, maxPacke
 	if !ok {
 		return Result{}, fmt.Errorf("error_type 仅支持 all/malformed/tcp/retransmission/duplicate_ack/lost_segment")
 	}
-	return s.run(ctx, "analyze_errors", 50*time.Second, "-r", path, "-Y", filter, "-T", "json", "-c", strconv.Itoa(limit)), nil
+	return s.runLimited(ctx, "analyze_errors", 50*time.Second, limit, streamJSON, "-r", path, "-Y", filter, "-T", "json"), nil
 }
 
 // cappedBuffer discards excess output while continuing to drain the child

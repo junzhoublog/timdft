@@ -27,6 +27,7 @@ build/darwin/*
 !build/darwin/*.lproj/
 !build/darwin/*.lproj/*
 uniTerm.exe
+timdft.exe
 __debug*
 
 # Build output (Wails v3 emits the compiled app + runtime data into bin/)
@@ -110,3 +111,5 @@ uniterm-data/
 # fixed local toolchain (Git, build tools)
 .tools/
 
+
+__pycache__/

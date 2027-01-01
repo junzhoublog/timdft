@@ -83,7 +83,8 @@ watch(() => props.visible, v => {
 const url = computed(() => {
   const host = props.allowRemote ? remoteHost.value.trim() || 'YOUR_HOST_IP' : '127.0.0.1'
   const authority = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host
-  return `http://${authority}:${props.port}/mcp`
+  const scheme = props.allowRemote ? 'https' : 'http'
+  return `${scheme}://${authority}:${props.port}/mcp`
 })
 
 const clients = computed(() => [

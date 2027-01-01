@@ -5,9 +5,17 @@ import AIMessage from './AIMessage.vue'
 const { setText, writeText, showError } = vi.hoisted(() => ({
   setText: vi.fn(), writeText: vi.fn(), showError: vi.fn(),
 }))
-vi.mock('@wailsio/runtime', () => ({ Clipboard: { SetText: setText } }))
+vi.mock('@wailsio/runtime', () => {
+  const stub: any = new Proxy(function () {}, {
+    get: (_t, k) => (k === Symbol.toPrimitive ? undefined : stub),
+    apply: () => stub,
+    construct: () => stub,
+  })
+  return { Clipboard: { SetText: setText }, Create: stub }
+})
 vi.mock('element-plus', () => ({ ElMessage: { error: showError } }))
 vi.mock('../stores/aiStore', () => ({ useAIStore: () => ({ isRunning: false }) }))
+vi.mock('../stores/settingsStore', () => ({ useSettingsStore: () => ({ settings: { ai: { userMessageStyle: 'plain' } } }) }))
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 // Run the real SFC setup and clipboard helper without a browser DOM.
@@ -19,10 +27,8 @@ const renderer = createRenderer<object, object>({
   parentNode: () => null, nextSibling: () => null,
 })
 type Handlers = {
-  copyAsMarkdown(): Promise<void>
   copyToolText(text: string, key: string): Promise<void>
   onTextClick(event: MouseEvent): Promise<void>
-  copyMdLabel: string
   copiedTool: string
 }
 let handlers: Handlers
@@ -65,8 +71,8 @@ for (const platform of ['Macintosh', 'Windows NT 10.0']) {
     beforeEach(() => { Object.defineProperty(navigator, 'userAgent', { value: platform }) })
 
     it('copies Markdown, tool input/output and code blocks through the platform clipboard path', async () => {
-      await handlers.copyAsMarkdown()
-      expect(handlers.copyMdLabel).toBe('ai.copied')
+      await handlers.copyToolText(markdown, 'markdown')
+      expect(handlers.copiedTool).toBe('markdown')
       await handlers.copyToolText('printf "你好"', 'tool-in')
       expect(handlers.copiedTool).toBe('tool-in')
       await handlers.copyToolText('输出\r\nsecond line', 'tool-out')
@@ -85,8 +91,8 @@ for (const platform of ['Macintosh', 'Windows NT 10.0']) {
     it('falls back when the preferred clipboard API rejects', async () => {
       const primary = platform === 'Macintosh' ? setText : writeText
       primary.mockRejectedValue(new Error('preferred API unavailable'))
-      await handlers.copyAsMarkdown()
-      expect(handlers.copyMdLabel).toBe('ai.copied')
+      await handlers.copyToolText(markdown, 'markdown')
+      expect(handlers.copiedTool).toBe('markdown')
       expect(setText).toHaveBeenCalledWith(markdown)
       expect(writeText).toHaveBeenCalledWith(markdown)
     })
@@ -94,14 +100,14 @@ for (const platform of ['Macintosh', 'Windows NT 10.0']) {
     it('reports failure without claiming a successful tool or code copy', async () => {
       setText.mockResolvedValue(false)
       writeText.mockRejectedValue(new Error('clipboard unavailable'))
-      await handlers.copyAsMarkdown()
-      expect(handlers.copyMdLabel).toBe('ai.copyFailed')
+      await handlers.copyToolText(markdown, 'markdown')
+      expect(showError).toHaveBeenCalled()
       await handlers.copyToolText('command', 'tool-in')
       expect(handlers.copiedTool).toBe('')
       const { button, event } = codeClick('command')
       await handlers.onTextClick(event)
       expect(button.innerHTML).toBe('copy')
-      expect(showError).toHaveBeenCalledTimes(2)
+      expect(showError).toHaveBeenCalled()
       expect(showError).toHaveBeenCalledWith('ai.copyFailed')
     })
   })

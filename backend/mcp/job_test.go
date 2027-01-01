@@ -485,6 +485,67 @@ func TestJobAnswersSaveMultiPromptFlow(t *testing.T) {
 	}
 }
 
+// F32: on the wire the device's Y/N question usually has NO trailing
+// newline — it sits on the cursor row while the device waits for input.
+// The armed answerer must act on that unterminated tail (ending with ":")
+// instead of waiting for a newline that only arrives after the device times
+// the question out; the late answer then lands on the <Prompt> and is
+// rejected as an unknown command (2026-12-31 MSR1000 serial save).
+func TestJobAnswersDevicePromptWithoutTrailingNewline(t *testing.T) {
+	reg := NewRegistry()
+	pty := &fakePty{alive: true}
+	job, err := reg.Start(pty, "s1", "save", "\n", 5*time.Second, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.answerYN = true
+
+	// Question without a trailing newline: must be answered immediately.
+	pty.emit("<H3C>save\nThe current configuration will be written to the device. Are you sure? [Y/N]:")
+	if n := strings.Count(strings.Join(pty.wrote, ""), "y"); n != 1 {
+		t.Fatalf("unterminated Y/N question not answered once, writes=%v", pty.wrote)
+	}
+	// The device echoes the answer onto the same line (still no newline) —
+	// the state machine must not answer the same question twice.
+	pty.emit("y\r\n")
+	if n := strings.Count(strings.Join(pty.wrote, ""), "y"); n != 1 {
+		t.Fatalf("unterminated prompt answered twice, writes=%v", pty.wrote)
+	}
+	// File-name question: row 1 is informational (newline), the actionable
+	// row ends with ":" and has no trailing newline — answer with Enter.
+	pty.wrote = nil
+	pty.emit("Please input the file name(*.cfg)[flash:/startup.cfg]\n(To leave the existing filename unchanged, press the enter key):")
+	if n := strings.Count(strings.Join(pty.wrote, ""), "\n"); n != 1 {
+		t.Fatalf("unterminated file-name question not answered with Enter, writes=%v", pty.wrote)
+	}
+}
+
+// O4: when the device has already moved past an earlier prompt, several
+// prompt-looking lines can sit in one read (stale "overwrite? [Y/N]:" plus
+// the re-asked "Before pressing ENTER … [Y/N]:"). Only the LATEST prompt may
+// be answered — answering each sent a second "y" after the save completed,
+// which the device printed as "% Unrecognized command".
+func TestJobAnswersOnlyLatestPromptInBuffer(t *testing.T) {
+	reg := NewRegistry()
+	pty := &fakePty{alive: true}
+	job, err := reg.Start(pty, "s1", "save", "\n", 5*time.Second, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.answerYN = true
+
+	pty.emit("flash:/startup.cfg exists, overwrite? [Y/N]:\r\nBefore pressing ENTER you must choose 'YES' or 'NO'[Y/N]:")
+	if n := strings.Count(strings.Join(pty.wrote, ""), "y"); n != 1 {
+		t.Fatalf("want exactly one answer for the latest prompt, writes=%v", pty.wrote)
+	}
+	// The device echoes the answer and finishes; the remaining output must not
+	// trigger any further answer.
+	pty.emit("y\r\nValidating file. Please wait...\r\nSaved the current configuration to mainboard device successfully.\r\n<H3C>")
+	if n := strings.Count(strings.Join(pty.wrote, ""), "y"); n != 1 {
+		t.Fatalf("answered again after completion, writes=%v", pty.wrote)
+	}
+}
+
 func (f *fakePty) Write(data []byte) error {
 	f.wrote = append(f.wrote, string(data))
 	return nil

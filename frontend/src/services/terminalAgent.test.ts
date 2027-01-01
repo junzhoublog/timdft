@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // Use vi.hoisted to allow factory references to variables defined at top level
-const { mockSessionWrite, mockStartForeground, mockPollForeground, mockInterruptForeground, mockCaptureScreen, mockSendKey, mockStartForegroundCapture } = vi.hoisted(() => {
+const { mockSessionWrite, mockStartForeground, mockPollForeground, mockInterruptForeground, mockCaptureScreen, mockSendKey, mockStartForegroundCapture, mockStartBuiltinAgentCommand } = vi.hoisted(() => {
   const mockSessionWrite = vi.fn().mockResolvedValue(undefined)
   // Backend execution-engine bindings (executeCommand/startCommand now run
   // through the MCP foreground job registry instead of the raw session:data stream).
@@ -11,7 +11,10 @@ const { mockSessionWrite, mockStartForeground, mockPollForeground, mockInterrupt
   const mockCaptureScreen = vi.fn().mockResolvedValue('screen output')
   const mockSendKey = vi.fn().mockResolvedValue(undefined)
   const mockStartForegroundCapture = vi.fn().mockResolvedValue('fg-observer')
-  return { mockSessionWrite, mockStartForeground, mockPollForeground, mockInterruptForeground, mockCaptureScreen, mockSendKey, mockStartForegroundCapture }
+  const mockStartBuiltinAgentCommand = vi.fn().mockImplementation(async (...args: any[]) => ({
+    job_id: await mockStartForeground(...args), state: 'running', exit_code: 0,
+  }))
+  return { mockSessionWrite, mockStartForeground, mockPollForeground, mockInterruptForeground, mockCaptureScreen, mockSendKey, mockStartForegroundCapture, mockStartBuiltinAgentCommand }
 })
 
 // ---- mock wailsjs modules ----
@@ -25,7 +28,7 @@ vi.mock('../../bindings/github.com/junzhoublog/timdft/app', () => ({
   CaptureScreen: mockCaptureScreen,
   SendKey: mockSendKey,
   StartForegroundCapture: mockStartForegroundCapture,
-  StartForeground: (...args: any[]) => mockStartForeground(...args),
+  StartBuiltinAgentCommand: (...args: any[]) => mockStartBuiltinAgentCommand(...args),
   PollForeground: async (...args: any[]) => {
     const [out, err, code, state] = await mockPollForeground(...args)
     const encode = (s: string) => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(''))
@@ -202,6 +205,16 @@ describe('executeCommand', () => {
     expect(result.exitCode).toBe(0)
     expect(result.timedOut).toBe(false)
     expect(result.output).toContain('hello')
+  })
+
+  it('returns a completed vendor result without starting the shell poll loop', async () => {
+    mockStartBuiltinAgentCommand.mockResolvedValueOnce({ job_id: '', stdout: 'vendor output', state: 'exited', exit_code: 0 })
+
+    const result = await executeCommand('display current-configuration')
+
+    expect(result.output).toBe('vendor output')
+    expect(result.completed).toBe(true)
+    expect(mockPollForeground).not.toHaveBeenCalled()
   })
 
   it('sends no newline and no leading space for Windows OpenSSH (the engine appends CR)', async () => {

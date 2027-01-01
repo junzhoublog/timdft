@@ -3,16 +3,17 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
-"io"
-"net"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
-"strings"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,9 +31,9 @@ func TestClassifyCommand(t *testing.T) {
 		{"grep -r foo .", RiskRead},
 		{"echo hello", RiskRead},
 		{"curl -s https://example.com", RiskWrite}, // downloader = write
-		{"touch file", RiskRead},                   // touch: no rule, read by design
-		{"mkdir dir", RiskRead},
-		{"mkdir -p dir/sub", RiskRead},
+		{"touch file", RiskWrite},
+		{"mkdir dir", RiskWrite},
+		{"mkdir -p dir/sub", RiskWrite},
 		{"mv a b", RiskWrite},
 		{"rm a.txt", RiskWrite},
 		{"rm -rf /", RiskDangerous},
@@ -159,15 +160,27 @@ func newTestServerWithPolicy(t *testing.T, policy Policy) (url, token string) {
 		Approve: func(req ApprovalRequest) error { return nil },
 		Audit:   func(entry AuditEntry) {},
 		Policy:  func() Policy { return policy },
+		// These tests exercise the background toolset (exec_command); pin it
+		// explicitly now that the product default is foreground.
+		ExecMode: func() string { return ModeBackground },
 	}
 	srv := NewServer(env)
 	token, hash := GenerateToken()
 	srv.SetTokens(map[string]TokenInfo{hash: {Name: "test-agent"}})
+	grantRulesReceipt(srv, "test-agent")
 	if err := srv.Start(0, false); err != nil { // :0 → ephemeral port
 		t.Fatal(err)
 	}
 	t.Cleanup(srv.Stop)
 	return "http://127.0.0.1:" + strconv.Itoa(srv.Port()) + "/mcp", token
+}
+
+// grantRulesReceipt simulates the client having called timdft_agent_bootstrap,
+// so tests that exercise write tools are not stopped by the rules gate. The
+// gate's own behaviour is covered in rulesgate_test.go.
+func grantRulesReceipt(srv *Server, client string) {
+	ctx := context.WithValue(context.Background(), tokenNameContextKey{}, client)
+	srv.noteRulesReceipt(ctx, srv.currentRulesVersion())
 }
 
 func TestEndToEndTools(t *testing.T) {
@@ -242,6 +255,7 @@ func TestStartPreservesClientSession(t *testing.T) {
 			port := 0
 			srv = NewServer(Env{
 				Policy:       func() Policy { return PolicyBypass },
+				ExecMode:     func() string { return ModeBackground },
 				ListSessions: func() []SessionSummary { return []SessionSummary{{ID: "s1"}} },
 				Connect: func(id string) (string, error) {
 					return "s1", srv.Start(port, false)
@@ -249,6 +263,7 @@ func TestStartPreservesClientSession(t *testing.T) {
 			})
 			token, hash := GenerateToken()
 			srv.SetTokens(map[string]TokenInfo{hash: {Name: "test-agent"}})
+			grantRulesReceipt(srv, "test-agent")
 			if err := srv.Start(0, false); err != nil {
 				t.Fatal(err)
 			}
@@ -322,10 +337,13 @@ func TestDeniedApprovalBlocksExec(t *testing.T) {
 		Approve:      func(req ApprovalRequest) error { return fmt.Errorf("denied by user: no") },
 		Audit:        func(entry AuditEntry) {},
 		Policy:       func() Policy { return PolicyConfirmAll },
+		// Pins the background toolset: this test asserts exec_command behaviour.
+		ExecMode: func() string { return ModeBackground },
 	}
 	srv := NewServer(env)
 	token, hash := GenerateToken()
 	srv.SetTokens(map[string]TokenInfo{hash: {Name: "deny-agent"}})
+	grantRulesReceipt(srv, "deny-agent")
 	if err := srv.Start(0, false); err != nil {
 		t.Fatal(err)
 	}
@@ -415,6 +433,7 @@ func TestFileTools(t *testing.T) {
 	srv := NewServer(env)
 	token, hash := GenerateToken()
 	srv.SetTokens(map[string]TokenInfo{hash: {Name: "file-agent"}})
+	grantRulesReceipt(srv, "file-agent")
 	if err := srv.Start(0, false); err != nil {
 		t.Fatal(err)
 	}
@@ -475,7 +494,6 @@ func TestFileTools(t *testing.T) {
 	}
 }
 
-
 // Use a real TCP listener: SDK localhost protection depends on LocalAddrContextKey,
 // which is not populated by a plain httptest recorder.
 func TestRemoteAccess(t *testing.T) {
@@ -484,6 +502,11 @@ func TestRemoteAccess(t *testing.T) {
 			srv := NewServer(Env{})
 			token, hash := GenerateToken()
 			srv.SetTokens(map[string]TokenInfo{hash: {Name: "remote-agent"}})
+			grantRulesReceipt(srv, "remote-agent")
+			if remote {
+				cert, key := testCertificate(t)
+				srv.SetTLSFiles(cert, key)
+			}
 			if err := srv.Start(0, remote); err != nil {
 				t.Fatal(err)
 			}
@@ -493,8 +516,15 @@ func TestRemoteAccess(t *testing.T) {
 				t.Fatalf("remote=%v: unexpected listener %v", remote, srv.ln.Addr())
 			}
 
-			endpoint := "http://127.0.0.1:" + strconv.Itoa(srv.Port()) + "/mcp"
+			scheme := "http"
+			wrongScheme := "https"
 			client := &http.Client{Timeout: 5 * time.Second}
+			if remote {
+				scheme = "https"
+				wrongScheme = "http"
+				client.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+			}
+			endpoint := scheme + "://127.0.0.1:" + strconv.Itoa(srv.Port()) + "/mcp"
 			remoteStatus := http.StatusForbidden
 			if remote {
 				remoteStatus = http.StatusOK
@@ -508,15 +538,15 @@ func TestRemoteAccess(t *testing.T) {
 				{"forwarded-hostname", "POST", "dev.example:61207", "", token, remoteStatus},
 				{"missing-token", "POST", "172.16.35.152:61207", "", "", http.StatusUnauthorized},
 				{"invalid-token", "POST", "172.16.35.152:61207", "", "wrong", http.StatusUnauthorized},
-				{"same-origin", "POST", "127.0.0.1", "http://127.0.0.1", token, http.StatusOK},
-				{"remote-same-origin", "POST", "dev.example:61207", "http://dev.example:61207", token, remoteStatus},
+				{"same-origin", "POST", "127.0.0.1", scheme + "://127.0.0.1", token, http.StatusOK},
+				{"remote-same-origin", "POST", "dev.example:61207", scheme + "://dev.example:61207", token, remoteStatus},
 				{"cross-origin-post", "POST", "dev.example:61207", "https://evil.example", token, http.StatusForbidden},
 				{"cross-origin-get", "GET", "dev.example:61207", "https://evil.example", token, http.StatusForbidden},
 				{"null-origin", "POST", "127.0.0.1", "null", token, http.StatusForbidden},
 				{"malformed-origin", "POST", "127.0.0.1", "://", token, http.StatusForbidden},
 				{"origin-with-path", "POST", "127.0.0.1", "http://127.0.0.1/other", token, http.StatusForbidden},
 				{"origin-with-credentials", "POST", "127.0.0.1", "http://user@127.0.0.1", token, http.StatusForbidden},
-				{"wrong-scheme", "POST", "127.0.0.1", "https://127.0.0.1", token, http.StatusForbidden},
+				{"wrong-scheme", "POST", "127.0.0.1", wrongScheme + "://127.0.0.1", token, http.StatusForbidden},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`
@@ -553,6 +583,8 @@ func TestRemoteAccess(t *testing.T) {
 
 func TestRemoteAccessCanBeDisabled(t *testing.T) {
 	srv := NewServer(Env{})
+	cert, key := testCertificate(t)
+	srv.SetTLSFiles(cert, key)
 	if err := srv.Start(0, true); err != nil {
 		t.Fatal(err)
 	}
@@ -609,6 +641,7 @@ func TestRecoverMiddleware(t *testing.T) {
 	srv := NewServer(env)
 	token, hash := GenerateToken()
 	srv.SetTokens(map[string]TokenInfo{hash: {Name: "recover-agent"}})
+	grantRulesReceipt(srv, "recover-agent")
 	if err := srv.Start(0, false); err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,7 @@ create_source: super-agent-skill-creator
 
 ### 第 1 步：判定厂商 + 设备类型 + 能力
 
-- **厂商七选一**：华为 VRP / 华三 Comware / 锐捷 RGOS / 中兴 ZXROS / 迈普 MyPower / TP-Link / 电信专属。用户没说厂商时先问，绝不猜。
+- **厂商七选一**：华为 VRP / 华三 Comware / 锐捷 RGOS / 中兴 ZXROS / 迈普 MyPower / TP-Link / 电信专属。**有已连接的设备 CLI 会话（serial / telnet / SSH）时，先调 `timdft_device_vendor(session_id)` 从设备的 `display version` 读厂商/型号/版本，按它判定；没有会话或读不到时，用户没说厂商再先问，绝不猜。**
 - **设备类型六选一**：交换机 / 路由器 / 防火墙 / 无线WLAN / OLT / BRAS-SR。根据用户描述的设备型号或业务场景判定；不确定时问。
 - **电信专属**不是独立厂商，而是叠加在对应厂商上的四川电信内部规范（BRAS/SR 叠加华为 ME60；OLT 叠加华为/中兴/烽火）。判定电信专属时同时确定底层厂商。
 - **识别能力**（可叠加）：
@@ -34,7 +34,7 @@ create_source: super-agent-skill-creator
 | bras | BRAS、SR、ME60、城域网、IP RAN |
 | 其他 | 任意配置需求（VLAN、OSPF、ACL、NAT、VPN 等）同样按本技能规范生成 |
 
-- **型号/版本**：用户给了就按该型号真实命令差异处理；没给按该厂商该设备类型通用写法，并在脚本开头注释注明假设。
+- **型号/版本**：用户给了就按该型号真实命令差异处理（或取 `timdft_device_vendor` 读到的型号/版本）；没给按该厂商该设备类型通用写法，并在脚本开头注释注明假设。
 
 ### 第 2 步：读规范与示例
 

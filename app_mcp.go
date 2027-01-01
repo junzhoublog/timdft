@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,7 +27,8 @@ import (
 // approval bridge (Wails events ↔ dialog component), audit logging, and the
 // Env glue between backend/mcp and the session/connection stores.
 
-// MCPTokenRecord is one persisted token (hash only).
+// MCPTokenRecord is one persisted token (hash only). Tokens identify the
+// client; they carry no per-tool permission profile.
 type MCPTokenRecord struct {
 	Name string `json:"name"`
 	Hash string `json:"hash"`
@@ -52,39 +56,44 @@ func (a *App) mcpTokensPath() string {
 // external HTTP endpoint and the built-in AI's in-process browser tool server).
 func (a *App) mcpEnv() mcp.Env {
 	return mcp.Env{
-		Sessions:        a.mcpSessionExec,
-		Commands:        a.mcpCommandOwner,
-		ListSessions:    a.mcpListSessions,
-		ListConnections: a.mcpListConnections,
-		Connect:         a.mcpConnect,
-		OpenTerminal:    a.mcpOpenTerminal,
-		Approve:         a.mcpApprove,
-		Audit:           a.mcpAudit,
-		Policy:          a.mcpPolicy,
-		BrowserPort:     a.mcpBrowserPort,
-		Netops:          &netops.Service{},
-		NetopsPSRun:     a.NetopsPSRun,
-		NetcfgValidate:  a.netcfgValidate,
+		Sessions:             a.mcpSessionExec,
+		Commands:             a.mcpCommandOwner,
+		ListSessions:         a.mcpListSessions,
+		ListConnections:      a.mcpListConnections,
+		Connect:              a.mcpConnect,
+		OpenTerminal:         a.mcpOpenTerminal,
+		Approve:              a.mcpApprove,
+		Audit:                a.mcpAudit,
+		Policy:               a.mcpPolicy,
+		BrowserPort:          a.mcpBrowserPort,
+		Netops:               &netops.Service{},
+		NetopsPSRun:          a.NetopsPSRun,
+		NetopsCameraSnapshot: a.NetopsCameraSnapshot,
+		NetopsLocalService:   a.mcpLocalService,
+		NetopsFirewall:       a.mcpFirewall,
+		NetcfgValidate:       a.netcfgValidate,
 		BrowserFocus: func(port int) {
 			if p := a.ensureCDPProxy(); p != nil {
 				p.SetTarget(port)
 			}
 		},
-		ResolveToken:    a.mcpResolveToken,
-		FileSession:     a.mcpFileSession,
-		Foreground:      a,
-		ExecMode:        a.mcpExecMode,
-		Capture:         a.CaptureScreen,
-		SendKey:         a.SendKey,
-		Collect:         a.StartForegroundCapture,
-		SessionShell:    a.mcpSessionShell,
-		DeviceName:      a.mcpDeviceName,
-		OpsLogDir:       a.mcpOpsDir,
-		BackupsDir:      a.mcpBackupsDir,
-		SkillsList:      a.mcpListSkills,
-		SkillRead:       a.mcpReadSkill,
-		DrawioDir:       a.mcpDrawioDir,
-		DrawioOutputDir: a.mcpDrawioOutputDir,
+		ResolveToken:     a.mcpResolveToken,
+		ResolveTokenInfo: a.mcpResolveTokenInfo,
+		FileSession:      a.mcpFileSession,
+		Foreground:       a,
+		ExecMode:         a.mcpExecMode,
+		Capture:          a.CaptureScreen,
+		SendKey:          a.SendKey,
+		Collect:          a.StartForegroundCapture,
+		SessionShell:     a.mcpSessionShell,
+		DeviceName:       a.mcpDeviceName,
+		OpsLogDir:        a.mcpOpsDir,
+		StateDir:         func() string { return a.dataDir },
+		BackupsDir:       a.mcpBackupsDir,
+		SkillsList:       a.mcpListSkills,
+		SkillRead:        a.mcpReadSkill,
+		DrawioDir:        a.mcpDrawioDir,
+		DrawioOutputDir:  a.mcpDrawioOutputDir,
 	}
 }
 
@@ -157,16 +166,20 @@ func (a *App) EnsureMCPRunning() error {
 	limit := 0
 	port := mcp.DefaultPort
 	allowRemote := false
+	tlsCertFile, tlsKeyFile := "", ""
 	if cfg != nil {
 		limit = cfg.MaxConcurrentCommands
 		if cfg.Port > 0 {
 			port = cfg.Port
 		}
 		allowRemote = cfg.AllowRemote
+		tlsCertFile = cfg.TLSCertFile
+		tlsKeyFile = cfg.TLSKeyFile
 	}
 	session.SetMCPMaxConcurrentCommands(limit)
 	a.jobRegistry().SetMaxConcurrent(limit)
 	srv.SetTokens(a.mcpLoadTokens())
+	srv.SetTLSFiles(tlsCertFile, tlsKeyFile)
 	if err := srv.Start(port, allowRemote); err != nil {
 		return err
 	}
@@ -183,8 +196,9 @@ func (a *App) GetMCPStatus() MCPStatus {
 	return MCPStatus{Running: a.mcpServer.Running(), Port: a.mcpServer.Port()}
 }
 
-// GenerateMCPToken creates a new named token, persists its hash, returns the
-// plaintext exactly once.
+// GenerateMCPToken creates a client token. Every token exposes the same
+// toolset; the approval policy decides which calls need user confirmation.
+// A legacy "scope" field left in mcp.json is ignored and dropped on rewrite.
 func (a *App) GenerateMCPToken(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -295,7 +309,7 @@ func (a *App) mcpLoadTokens() map[string]mcp.TokenInfo {
 // mcpResolveToken backs Env.ResolveToken: resolves a token hash to its name,
 // re-reading mcp.json when its mtime changed (tokens generated/revoked from
 // the UI hot-reload; the file is also authoritative for external writers).
-func (a *App) mcpResolveToken(hash string) string {
+func (a *App) mcpResolveTokenInfo(hash string) mcp.TokenInfo {
 	a.mcpTokenCacheMu.Lock()
 	defer a.mcpTokenCacheMu.Unlock()
 	fi, err := os.Stat(a.mcpTokensPath())
@@ -309,9 +323,13 @@ func (a *App) mcpResolveToken(hash string) string {
 		a.mcpTokenCacheMtime = fi.ModTime()
 	}
 	if info, ok := a.mcpTokenCache[hash]; ok {
-		return info.Name
+		return info
 	}
-	return ""
+	return mcp.TokenInfo{}
+}
+
+func (a *App) mcpResolveToken(hash string) string {
+	return a.mcpResolveTokenInfo(hash).Name
 }
 
 // ── Env glue ─────────────────────────────────────────────────────
@@ -394,8 +412,13 @@ func (a *App) mcpSessionShell(sessionID string) string {
 
 // mcpDeviceName resolves the device's name from the session: the vendor
 // hostname in its login prompt (from the capture emulator's seed or a fresh
-// screen capture), falling back to the session title. Used for backup file
-// naming.
+// screen capture). It returns "" when the prompt is not visible yet — it must
+// NOT fall back to the session title ("COM3@9600"): that made a fresh session
+// register device_key=device:com3@9600 while the same device resolves to
+// device:h3c once its prompt is seen, so the device interlock could be held
+// under two different keys, and the first-login backup got the session title
+// as its file name (O6). An empty name makes deviceKey fall back to the
+// documented per-session key (device_identified=false).
 func (a *App) mcpDeviceName(sessionID string) string {
 	if a.sessionManager == nil {
 		return ""
@@ -407,17 +430,30 @@ func (a *App) mcpDeviceName(sessionID string) string {
 	if cap := a.sessionCaptureFor(s); cap != nil {
 		cap.mu.Lock()
 		seed := cap.screen.PromptSeed()
+		carried := cap.carriedSeed
 		cap.mu.Unlock()
 		if name := vendorHostname(seed.Line); name != "" {
 			return name
 		}
-	}
-	if txt, err := a.CaptureScreen(sessionID, 5); err == nil {
-		if name := vendorHostname(lastLineOf(txt)); name != "" {
+		// A resize recreates the capture emulator blank and carries only the
+		// prompt row over (see SessionResize). Without reading it, a freshly
+		// connected SSH/telnet session resolves no device name and its change
+		// falls back to a session-scoped interlock key (F50).
+		if name := vendorHostname(carried.Line); name != "" {
 			return name
 		}
 	}
-	return s.Title()
+	if txt, err := a.CaptureScreen(sessionID, 5); err == nil {
+		// Scan from the bottom up: the prompt is usually the last line, but a
+		// trailing blank/prompt cursor row may push it one line up.
+		lines := strings.Split(txt, "\n")
+		for i := len(lines) - 1; i >= 0; i-- {
+			if name := vendorHostname(lines[i]); name != "" {
+				return name
+			}
+		}
+	}
+	return ""
 }
 
 // vendorHostname extracts the device hostname from a vendor prompt line:
@@ -427,40 +463,36 @@ func vendorHostname(prompt string) string {
 	if p == "" {
 		return ""
 	}
-	switch {
-	case strings.HasPrefix(p, "<") && strings.HasSuffix(p, ">"):
-		return strings.TrimSuffix(strings.TrimPrefix(p, "<"), ">")
-	case strings.HasPrefix(p, "["):
-		inner := strings.TrimPrefix(strings.TrimSuffix(p, "]"), "[")
-		// Huawei commit-mode prompt "[*HUAWEI]" and edit-mode "[~HUAWEI]" both
-		// carry a marker prefix; without stripping "*" the same device gets a
-		// second identity and its backups drift apart.
-		inner = strings.TrimPrefix(inner, "~")
-		inner = strings.TrimPrefix(inner, "*")
-		if i := strings.Index(inner, "-"); i > 0 {
-			head := inner[:i]
-			if strings.Contains(inner[i+1:], "/") || strings.Contains(inner[i+1:], "Gigabit") {
-				return head
-			}
+	// "<name>…" / "[name]…" forms: take the text up to the closing bracket.
+	// The line may carry an echoed command after the prompt ("<H3C>display
+	// clock"); the fallback branch below used to cut at the '>' and return
+	// "<H3C" — a bogus device name that broke the device interlock key.
+	if strings.HasPrefix(p, "<") {
+		if j := strings.Index(p, ">"); j > 1 {
+			return strings.TrimSpace(p[1:j])
 		}
-		return inner
-	default:
-		if i := strings.IndexAny(p, "#>"); i > 0 {
-			name := p[:i]
-			if j := strings.Index(name, "("); j > 0 {
-				name = name[:j]
+	}
+	if strings.HasPrefix(p, "[") {
+		if j := strings.Index(p, "]"); j > 1 {
+			inner := strings.TrimLeft(p[1:j], "~*")
+			if i := strings.Index(inner, "-"); i > 0 {
+				head := inner[:i]
+				rest := strings.ToLower(inner[i+1:])
+				if strings.Contains(rest, "/") || strings.Contains(rest, "gigabit") {
+					return head
+				}
 			}
-			return strings.TrimSpace(name)
+			return inner
 		}
+	}
+	if i := strings.IndexAny(p, "#>"); i > 0 {
+		name := p[:i]
+		if j := strings.Index(name, "("); j > 0 {
+			name = name[:j]
+		}
+		return strings.TrimSpace(name)
 	}
 	return ""
-}
-
-func lastLineOf(s string) string {
-	if i := strings.LastIndex(s, "\n"); i >= 0 {
-		return s[i+1:]
-	}
-	return s
 }
 
 // mcpOpsDir returns the per-day operation log directory under the app's
@@ -470,6 +502,25 @@ func (a *App) mcpOpsDir() string {
 		return filepath.Join(dir, "TIMDFT", "operations")
 	}
 	return ""
+}
+
+// GetAgentBootstrap returns the shared skill-derived rules for the built-in AI.
+// External MCP agents receive the same snapshot through timdft_agent_bootstrap.
+func (a *App) GetAgentBootstrap() (mcp.AgentBootstrap, error) {
+	return a.ensureMCPServer().Bootstrap()
+}
+
+// GetAgentTaskRoute returns the shared deterministic skill route for a task.
+func (a *App) GetAgentTaskRoute(input string) mcp.AgentRoute {
+	return mcp.ClassifyAgentTask(input)
+}
+
+// GetAgentSkillContext returns the graded cross-layer skill context for a task.
+// The built-in AI uses this instead of loading a single skill's full text, so a
+// fault-handling task also carries the generation/discipline core rules and a
+// configuration task also carries the KB retrieval rules.
+func (a *App) GetAgentSkillContext(input string) mcp.AgentSkillContext {
+	return a.ensureMCPServer().BuildSkillContext(mcp.ClassifyAgentTask(input))
 }
 
 // mcpListSkills lists installed skills for the MCP tool surface.
@@ -483,11 +534,36 @@ func (a *App) mcpListSkills() ([]mcp.SkillMeta, error) {
 	}
 	out := make([]mcp.SkillMeta, 0, len(metas))
 	for _, m := range metas {
-		out = append(out, mcp.SkillMeta{
+		if !m.Enabled || !m.ModelInvocable {
+			continue
+		}
+		item := mcp.SkillMeta{
 			Name: m.Name, Description: m.Description, IsSystem: m.IsSystem,
 			HasReferences: m.HasReferences, ScriptCount: m.ScriptCount,
-			ModelInvocable: m.ModelInvocable,
-		})
+			ModelInvocable: m.ModelInvocable, Enabled: m.Enabled,
+		}
+		if content, readErr := a.mcpReadSkill(m.Name, "SKILL.md"); readErr == nil {
+			hash := sha256.Sum256([]byte(content))
+			item.ContentHash = hex.EncodeToString(hash[:])
+		}
+		if manifest, readErr := a.mcpReadSkill(m.Name, "skill-manifest.json"); readErr == nil {
+			var doc struct {
+				CoreSections  []string `json:"coreSections"`
+				RequiredTools []string `json:"requiredTools"`
+				RequiredGates []string `json:"requiredGates"`
+				Layers        []string `json:"layers"`
+				DependsOn     []string `json:"dependsOn"`
+			}
+			if json.Unmarshal([]byte(manifest), &doc) == nil {
+				item.ManifestPath = "skill-manifest.json"
+				item.CoreSections = doc.CoreSections
+				item.RequiredTools = doc.RequiredTools
+				item.RequiredGates = doc.RequiredGates
+				item.Layers = doc.Layers
+				item.DependsOn = doc.DependsOn
+			}
+		}
+		out = append(out, item)
 	}
 	return out, nil
 }
@@ -918,6 +994,53 @@ func (a *App) mcpConnect(connectionID string) (string, error) {
 	return a.mcpOpenTerminal(connectionID, "", "")
 }
 
+// mcpBrowserOpenWaiters maps an mcp:open-browser request id to the channel the
+// MCP connect call blocks on until the frontend answers with the embedded
+// browser's session id ("" when the embedded view could not be created).
+var mcpBrowserOpenWaiters = struct {
+	sync.Mutex
+	m map[string]chan string
+}{m: map[string]chan string{}}
+
+// mcpOpenEmbeddedBrowser asks the UI to open an embedded browser tab for this
+// connection and waits for its session id. It returns "" when the frontend
+// could not start the embedded view (no answer within the timeout, or an empty
+// answer) — the caller then falls back to an external browser window.
+func (a *App) mcpOpenEmbeddedBrowser(config session.ConnectionConfig) string {
+	reqID := fmt.Sprintf("browser-open-%d", time.Now().UnixNano())
+	ch := make(chan string, 1)
+	mcpBrowserOpenWaiters.Lock()
+	mcpBrowserOpenWaiters.m[reqID] = ch
+	mcpBrowserOpenWaiters.Unlock()
+	defer func() {
+		mcpBrowserOpenWaiters.Lock()
+		delete(mcpBrowserOpenWaiters.m, reqID)
+		mcpBrowserOpenWaiters.Unlock()
+	}()
+	a.emit("mcp:open-browser", map[string]interface{}{"requestId": reqID, "config": config})
+	select {
+	case sid := <-ch:
+		return sid
+	case <-time.After(8 * time.Second):
+		return ""
+	}
+}
+
+// McpBrowserOpened is the frontend's answer to an mcp:open-browser request:
+// the embedded browser session id, or "" when the embedded view is unavailable.
+func (a *App) McpBrowserOpened(requestID, sessionID string) {
+	mcpBrowserOpenWaiters.Lock()
+	ch := mcpBrowserOpenWaiters.m[requestID]
+	mcpBrowserOpenWaiters.Unlock()
+	if ch == nil {
+		return
+	}
+	select {
+	case ch <- sessionID:
+	default:
+	}
+}
+
 func (a *App) mcpOpenTerminal(connectionID, terminalType, shellPath string) (string, error) {
 	var config session.ConnectionConfig
 	if connectionID != "" {
@@ -951,6 +1074,14 @@ func (a *App) mcpOpenTerminal(connectionID, terminalType, shellPath string) (str
 	mode := a.mcpExecMode()
 	if !mcpTerminalAllowed(mode, terminalType) {
 		return "", fmt.Errorf("terminal type %s is unavailable in this execution mode", terminalType)
+	}
+	// AI-opened browser connections default to the in-app embedded browser tab
+	// (the same view the sidebar opens). The external browser window is only
+	// the fallback for when the embedded view cannot be created.
+	if terminalType == "browser" {
+		if sid := a.mcpOpenEmbeddedBrowser(config); sid != "" {
+			return sid, nil
+		}
 	}
 	info, err := a.CreateSession(terminalType, config)
 	if err != nil {
@@ -1123,8 +1254,8 @@ func (a *App) mcpPolicy() mcp.Policy {
 }
 
 // mcpExecMode returns the user-configured execution mode, defaulting to
-// background. Read once per MCP server Start (which re-runs after every
-// SaveLocalState) to pick the registered toolset.
+// foreground (any terminal). Read once per MCP server Start (which re-runs
+// after every SaveLocalState) to pick the registered toolset.
 func (a *App) mcpExecMode() string {
 	// Default to foreground (any terminal); only an explicit background choice
 	// switches to the SSH-only background toolset.
@@ -1379,6 +1510,37 @@ func sessionScreenSize(s session.Session) (int, int) {
 	return screenCols, screenRows
 }
 
+// StartBuiltinAgentCommand is the Wails-only bridge for the built-in AI's
+// approved execute_command. Shell commands keep their async job flow; network
+// devices use the shared vendor executor and first-login baseline gate.
+func (a *App) StartBuiltinAgentCommand(sessionID, command string, hardLimitMs int) (mcp.BuiltinAgentResult, error) {
+	if a.mcpSessionShell(sessionID) != "" {
+		jobID, err := a.StartForeground(sessionID, command, hardLimitMs)
+		return mcp.BuiltinAgentResult{JobID: jobID, State: "running"}, err
+	}
+	if hardLimitMs <= 0 {
+		hardLimitMs = 60000
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(hardLimitMs)*time.Millisecond)
+	defer cancel()
+	stdout, err := a.ensureMCPServer().ExecuteBuiltinAgentCommand(ctx, sessionID, command)
+	result := mcp.BuiltinAgentResult{Stdout: stdout, State: "exited", ExitCode: 0}
+	if err != nil {
+		result.State = "error"
+		result.ExitCode = -1
+	}
+	return result, err
+}
+
+// prepareForegroundCommand applies the shared device baseline gate to both the
+// built-in AI and external MCP execution paths.
+func (a *App) prepareForegroundCommand(sessionID, command string) error {
+	if a.mcpServer == nil {
+		return nil
+	}
+	return a.mcpServer.PrepareForegroundCommand(sessionID, command)
+}
+
 // StartForeground implements mcp.ForegroundJobs and is the single execution
 // entry for the live-terminal path: the MCP server's foreground toolset and
 // the built-in AI panel's execute path both come through here, so MCP foreground job's
@@ -1390,6 +1552,9 @@ func (a *App) StartForeground(sessionID, command string, hardLimitMs int) (strin
 	s, ok := a.sessionManager.Get(sessionID)
 	if !ok {
 		return "", errors.New("session not found: " + sessionID)
+	}
+	if err := a.prepareForegroundCommand(sessionID, command); err != nil {
+		return "", err
 	}
 	return a.startForegroundJob(s, sessionID, command, hardLimitMs, false)
 }
@@ -1406,6 +1571,9 @@ func (a *App) StartForegroundWithPrompts(sessionID, command string, hardLimitMs 
 	s, ok := a.sessionManager.Get(sessionID)
 	if !ok {
 		return "", errors.New("session not found: " + sessionID)
+	}
+	if err := a.prepareForegroundCommand(sessionID, command); err != nil {
+		return "", err
 	}
 	return a.startForegroundJob(s, sessionID, command, hardLimitMs, true)
 }

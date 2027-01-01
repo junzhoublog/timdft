@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "layers": ["generation"],
+  "dependsOn": ["kb"],
+  "coreSections": ["工作流（每次生成必走四步）"],
+  "requiredTools": ["timdft_agent_bootstrap", "timdft_skill_read", "timdft_device_vendor", "timdft_netcfg_validate", "timdft_kb_search", "timdft_kb_query", "timdft_kb_show"],
+  "requiredGates": ["vendor_device_capability", "syntax_rules", "examples", "kb_supplement", "validation"]
+}

@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -72,6 +73,9 @@ func TestResolveBrowserSessionIDSingleSessionFallback(t *testing.T) {
 			BrowserPort: func(sid string) (int, error) {
 				for _, r := range rows {
 					if r.Type == "browser" && r.ID == sid {
+						if r.Status != "connected" {
+							return 0, fmt.Errorf("browser session is not connected")
+						}
 						return 9222, nil
 					}
 				}
@@ -102,6 +106,25 @@ func TestResolveBrowserSessionIDSingleSessionFallback(t *testing.T) {
 	if _, err := two.resolveBrowserSessionID(""); err == nil {
 		t.Fatal("two browser sessions without session_id should error")
 	}
+
+	// F48: a disconnected browser row keeps its last cdpPort but is NOT live
+	// — it must neither be offered as a choice nor hide the real error of an
+	// explicitly named dead session.
+	deadLive := mk(
+		SessionSummary{ID: "dead", Type: "browser", Status: "disconnected", CDPPort: 9222},
+		SessionSummary{ID: "live1", Type: "browser", Status: "connected", CDPPort: 9223},
+	)
+	if got, err := deadLive.resolveBrowserSessionID(""); err != nil || got != "live1" {
+		t.Fatalf("disconnected browser session must not count as live: got %q, err %v", got, err)
+	}
+	if _, err := deadLive.resolveBrowserSessionID("dead"); err == nil || !strings.Contains(err.Error(), "not usable") {
+		t.Fatalf("explicit disconnected browser id should report why it is unusable, got %v", err)
+	}
+	if _, err := mk(
+		SessionSummary{ID: "dead", Type: "browser", Status: "disconnected", CDPPort: 9222},
+	).resolveBrowserSessionID(""); err == nil {
+		t.Fatal("only a disconnected browser session must report no browser session is open")
+	}
 }
 
 func TestBrowserKeysIncludeEnter(t *testing.T) {
@@ -111,5 +134,29 @@ func TestBrowserKeysIncludeEnter(t *testing.T) {
 	}
 	if _, ok := browserKeys["tab"]; !ok {
 		t.Fatal("tab key missing")
+	}
+}
+
+func TestBrowserSaveReminderHelpers(t *testing.T) {
+	for _, n := range []string{"保存", "保存配置", "Save", "Save changes", "确定并保存"} {
+		if !browserSaveClick(n) {
+			t.Errorf("browserSaveClick(%q) = false, want true", n)
+		}
+	}
+	for _, n := range []string{"刷新", "登录", "系统工具"} {
+		if browserSaveClick(n) {
+			t.Errorf("browserSaveClick(%q) = true, want false", n)
+		}
+	}
+	if !browserSignOutClick("注销") || !browserSignOutClick("Logout") {
+		t.Error("sign-out labels must be excluded from the unsaved reminder")
+	}
+	markBrowserUnsaved("sid-save-test")
+	if !browserUnsaved("sid-save-test") {
+		t.Fatal("session must be marked unsaved after a write-level click")
+	}
+	clearBrowserUnsaved("sid-save-test")
+	if browserUnsaved("sid-save-test") {
+		t.Fatal("session must be clean after the save click")
 	}
 }

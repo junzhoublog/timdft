@@ -15,6 +15,8 @@ import (
 // (gateExec) and every call is audited.
 func (s *Server) registerTools(srv *mcp.Server) {
 	s.resetArgSchemas()
+	s.registerBootstrapTool(srv)
+	s.registerAgentRouteTool(srv)
 	connectionsDesc := "List saved connection profiles with safe metadata only. Use connectionId with connect. " +
 		"Browser connections (type=browser) can also be opened with connect, then driven with the browser_* tools."
 	sessionsDesc := "List live sessions. SSH sessions take exec_command; browser sessions (type=browser) take session_id with " +
@@ -38,12 +40,12 @@ func (s *Server) registerTools(srv *mcp.Server) {
 	if s.execMode() == ModeForeground {
 		addTool(s, srv, &mcp.Tool{
 			Name:        "connect",
-			Description: "Open a visible terminal from connection_id in list_connections (SSH, local, WSL, telnet, mosh, serial, TCP or browser). A browser connection opens its device Web UI window. Without a saved profile, set type=local or wsl and optionally shell_path. Returns session_id; wait for connected status in list_sessions before executing.",
+			Description: "Open a visible terminal from connection_id in list_connections (SSH, local, WSL, telnet, mosh, serial, TCP or browser). A browser connection opens the device Web UI in the app's embedded browser tab by default (an external browser window is the fallback when the embedded view is unavailable). Without a saved profile, set type=local or wsl and optionally shell_path. Returns session_id; wait for connected status in list_sessions before executing.",
 		}, s.toolConnectTerminal)
 	} else {
 		addTool(s, srv, &mcp.Tool{
 			Name:        "connect",
-			Description: "Open a background SSH session from a saved connectionId in list_connections. The user can view the terminal in the MCP sessions menu. A browser connection (type=browser) opens its browser window instead, ready for the browser_* tools. Wait for connected status in list_sessions before executing.",
+			Description: "Open a background SSH session from a saved connectionId in list_connections. The user can view the terminal in the MCP sessions menu. A browser connection (type=browser) opens the device Web UI in the app's embedded browser tab by default (an external browser window is the fallback when the embedded view is unavailable), ready for the browser_* tools. Wait for connected status in list_sessions before executing.",
 		}, s.toolConnect)
 	}
 
@@ -67,7 +69,7 @@ func (s *Server) registerTools(srv *mcp.Server) {
 	}
 
 	// ── Files group (SFTP over the session's connection) ─────────────
-	// ── Unified async-job group (uniterm_exec / result / interrupt) ──
+	// ── Unified async-job group (timdft_exec / result / interrupt) ──
 	s.registerJobTools(srv)
 
 	s.registerFileTools(srv)
@@ -98,6 +100,8 @@ func (s *Server) registerTools(srv *mcp.Server) {
 
 	// ── netops 只读补充工具（子网/IP信息/MAC/路由/连接测试等 Go 实现） ──
 	s.registerNetopsExtraTools(srv)
+	// ── 工具箱 23 项功能独立工具 + 能力目录（v1.5.78 / F64） ──
+	s.registerNetopsFeatureTools(srv)
 }
 
 // ── Inputs / outputs ────────────────────────────────────────────
@@ -350,11 +354,15 @@ func (s *Server) gateExec(ctx context.Context, req *mcp.CallToolRequest, session
 	case PolicyConfirmWrite:
 		needsDialog = risk >= RiskWrite
 	case PolicyConfirmDangerous:
-		needsDialog = risk >= RiskDangerous
+		// Exact dangerous only (F46): RiskUnknown (3) sits after RiskDangerous
+		// numerically, and ">= RiskDangerous" made an unknown-grade command
+		// (e.g. a display … | include … read before the filter fix) prompt
+		// under the dangerous-only tier. Unknown stays covered by
+		// confirm_write (risk >= RiskWrite) and confirm_all.
+		needsDialog = risk == RiskDangerous
 	case PolicyBypass:
-		// Bypass all: no dialogs, not even for dangerous commands — same
-		// semantics as the built-in AI panel's 全部免确认 (agent.ts returns
-		// false for every risk class).
+		// Ordinary commands bypass approval, including dangerous ones. The
+		// echoed-output backstop below still confirms copied commands.
 		needsDialog = false
 	}
 	// confirm_all 下只读浏览（browser_* 的读取类工具）免审批，其它只读命令仍逐条审批。
@@ -362,10 +370,19 @@ func (s *Server) gateExec(ctx context.Context, req *mcp.CallToolRequest, session
 	if policy == PolicyConfirmAll && risk == RiskRead && strings.HasPrefix(command, "browser_") {
 		needsDialog = false
 	}
+	// F66：网络工具箱与抓包工具的**只读**调用在所有档位都免命令审批——
+	// timdft_netops_*（ping/子网/ARP/扫描/分析等只读探测）与 wireshark_*（状态、接口、
+	// 引导、pcap 统计与解码）不改设备或本机状态，无需逐条弹窗。
+	// 不豁免：压测、服务启停、WiFi 密码 show、防火墙启停、全端口扫描、capture_live、
+	// netops_run 的 Confirm 压测（RiskWrite/RiskDangerous，仍按原策略确认）。
+	// 反注入回显防线（commandEchoesObservedOutput）仍优先于本豁免。
+	if risk == RiskRead && (strings.HasPrefix(command, "timdft_netops_") || strings.HasPrefix(command, "wireshark_")) {
+		needsDialog = false
+	}
 	// Echoed rule (anti-injection): a command copied out of recently observed
 	// tool output is a replay of injected content — confirm it regardless of
-	// graded risk. Only ever adds confirmation (bypass stays bypass, matching
-	// the panel's shouldConfirm).
+	// graded risk. Both the built-in AI and external MCP keep this backstop
+	// active even in bypass mode.
 	if s.commandEchoesObservedOutput(command) {
 		needsDialog = true
 	}
@@ -447,6 +464,13 @@ func (s *Server) gateConnect(ctx context.Context, req *mcp.CallToolRequest, conn
 }
 
 func (s *Server) requestApproval(ctx context.Context, req *mcp.CallToolRequest, target, command string) error {
+	_, err := s.requestApprovalResult(ctx, req, target, command)
+	return err
+}
+
+// requestApprovalResult returns the approval identity so a full change plan can
+// bind the user's decision to its change_id and script hash.
+func (s *Server) requestApprovalResult(ctx context.Context, req *mcp.CallToolRequest, target, command string) (string, error) {
 	id := uuid.New().String()
 	areq := ApprovalRequest{
 		ID:         id,
@@ -459,9 +483,9 @@ func (s *Server) requestApproval(ctx context.Context, req *mcp.CallToolRequest, 
 	approved := err == nil
 	s.auditApproval(req, areq, approved)
 	if err != nil {
-		return fmt.Errorf("user did not approve: %v", err)
+		return "", fmt.Errorf("user did not approve: %v", err)
 	}
-	return nil
+	return id, nil
 }
 
 // clientLabel names the calling agent for dialogs: the token name injected by

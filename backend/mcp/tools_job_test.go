@@ -43,7 +43,7 @@ func TestForegroundToolSchemaUsesUnifiedParameters(t *testing.T) {
 	}
 	expected := map[string][]string{
 		"connect":                {"connection_id", "type", "shell_path"},
-		"uniterm_exec":           {"session_id", "command", "timeout_ms", "head_lines", "tail_lines"},
+		"timdft_exec":           {"session_id", "command", "timeout_ms", "head_lines", "tail_lines"},
 		"uniterm_collect_output": {"session_id", "timeout_ms", "head_lines", "tail_lines"},
 		"uniterm_capture":        {"session_id", "tail_lines"},
 		"uniterm_send_key":       {"session_id", "input", "control", "send_enter"},
@@ -78,7 +78,7 @@ func TestForegroundToolSchemaUsesUnifiedParameters(t *testing.T) {
 	if len(expected) != 0 {
 		t.Fatalf("missing tools: %v", expected)
 	}
-	result, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "uniterm_exec", Arguments: map[string]any{
+	result, err := cs.CallTool(ctx, &sdk.CallToolParams{Name: "timdft_exec", Arguments: map[string]any{
 		"sessionId": "s1", "command": "ls", "timeoutMs": 10,
 	}})
 	if err == nil && !result.IsError {
@@ -299,14 +299,18 @@ func TestUnitermExecForegroundUnsupported(t *testing.T) {
 	}
 }
 
-func TestExecModeDefaultsToBackground(t *testing.T) {
+func TestExecModeDefaultsToForeground(t *testing.T) {
 	srv := newJobTestServer(nil, &jobFakeExec{}, nil)
-	if srv.execMode() != ModeBackground {
-		t.Fatal("nil ExecMode must fall back to background")
+	if srv.execMode() != ModeForeground {
+		t.Fatal("nil ExecMode must fall back to the foreground default")
 	}
 	srv2 := newJobTestServer(nil, &jobFakeExec{}, func() string { return "weird" })
-	if srv2.execMode() != ModeBackground {
-		t.Fatal("unknown ExecMode value must fall back to background")
+	if srv2.execMode() != ModeForeground {
+		t.Fatal("unknown ExecMode value must fall back to the foreground default")
+	}
+	srv3 := newJobTestServer(nil, &jobFakeExec{}, func() string { return ModeBackground })
+	if srv3.execMode() != ModeBackground {
+		t.Fatal("an explicit background choice must still be honored")
 	}
 }
 
